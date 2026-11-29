@@ -2,6 +2,7 @@ package billing_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,6 +49,12 @@ func TestPremiumCheckout(t *testing.T) {
 	if f.Get("line_items[0][price]") != "price_premium" || f.Get("metadata[plan]") != "premium" ||
 		f.Get("subscription_data[metadata][plan]") != "premium" || f.Get("line_items[0][quantity]") != "1" {
 		t.Fatalf("premium checkout: %v", f)
+	}
+	// opendesk is the seller: checkout never hands the sale to Stripe Managed Payments.
+	for k := range f {
+		if strings.HasPrefix(k, "managed_payments") {
+			t.Fatalf("checkout asks for managed payments: %v", f)
+		}
 	}
 	expect(t, owner.do("POST", "/v1/billing/checkout", map[string]any{"plan": "collab"}), 422, "")
 	// Pro still opens on the pro price.
