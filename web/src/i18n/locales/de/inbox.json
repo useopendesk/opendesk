@@ -405,6 +405,7 @@
   },
   "props": {
     "bar": "Ticket-Eigenschaften",
+    "properties": "Eigenschaften",
     "contact": "Kontakt",
     "changeContact": "Kontakt ändern",
     "searchContacts": "Kontakte suchen",

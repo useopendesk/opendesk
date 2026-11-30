@@ -100,6 +100,9 @@ func (p SidebarPrefs) normalized() SidebarPrefs {
 	if p.ShowWaitingChats == nil {
 		p.ShowWaitingChats = new(bool)
 	}
+	if p.TicketDetails != nil && p.TicketDetails.Folded == nil {
+		p.TicketDetails = &TicketDetailsPrefs{Folded: []string{}}
+	}
 	for i := range p.Sections {
 		if p.Sections[i].Items == nil {
 			p.Sections[i].Items = []SidebarItem{}
@@ -218,7 +221,7 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 			// A client that does not know the numbers, the tabs, the pins added by themselves,
 			// the member's own sections, their row order, names, icons or the waiting chats row
 			// leaves them as saved.
-			if in.Body.Badges == nil || in.Body.MailTabs == nil || in.Body.AutoPins == nil || in.Body.Sections == nil || in.Body.RowOrder == nil || in.Body.Names == nil || in.Body.Icons == nil || in.Body.ShowWaitingChats == nil {
+			if in.Body.Badges == nil || in.Body.MailTabs == nil || in.Body.AutoPins == nil || in.Body.Sections == nil || in.Body.RowOrder == nil || in.Body.Names == nil || in.Body.Icons == nil || in.Body.ShowWaitingChats == nil || in.Body.TicketDetails == nil {
 				saved, err := s.loadSidebar(ctx, p.WorkspaceID, p.UserID)
 				if err != nil {
 					return nil, httpx.Wrap(err)
@@ -247,6 +250,9 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 				if in.Body.ShowWaitingChats == nil {
 					in.Body.ShowWaitingChats = saved.ShowWaitingChats
 				}
+				if in.Body.TicketDetails == nil {
+					in.Body.TicketDetails = saved.TicketDetails
+				}
 			}
 			prefs := in.Body.normalized()
 			if err := validateSidebar(prefs); err != nil {
@@ -268,7 +274,11 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 			if len(own) > maxOwnSectionsBytes {
 				return nil, httpx.Validation("Your sections are too large.")
 			}
-			for _, list := range [][]string{prefs.Order, prefs.Hidden, prefs.ExpandedAccounts, prefs.AutoPins} {
+			lists := [][]string{prefs.Order, prefs.Hidden, prefs.ExpandedAccounts, prefs.AutoPins}
+			if prefs.TicketDetails != nil {
+				lists = append(lists, prefs.TicketDetails.Folded)
+			}
+			for _, list := range lists {
 				for _, item := range list {
 					if !sidebarItemOK(item) {
 						return nil, httpx.Validation("Each sidebar item is 1 to 100 characters.")

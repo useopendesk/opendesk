@@ -3762,7 +3762,12 @@ export type SidebarPrefs = {
   icons: Record<string, string>;
   /** The red row on top of the ticket inbox while visitors wait in live chat with nobody on it. Default false. */
   show_waiting_chats: boolean;
+  /** The details column of an open ticket, the member's on every device; null until first saved (contracts/collab.md "Ticket details"). */
+  ticket_details: TicketDetailsPrefs | null;
 };
+
+/** Folded sections of a ticket's details column: "properties", "fields", "ollie", "links", "wiki", "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>". */
+export type TicketDetailsPrefs = { folded: string[] };
 
 /** A row of a member's own section: a Space row of this workspace. */
 export type SidebarItem = Omit<SpaceItem, "workspace_id" | "kind" | "rows" | "hidden"> & { kind: Exclude<SpaceItemKind, "section" | "everywhere"> };

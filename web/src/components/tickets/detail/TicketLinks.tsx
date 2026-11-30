@@ -20,6 +20,8 @@ import { ease } from "@/lib/motion";
 import { q, qk, removeFromList, upsertInList } from "@/lib/queries";
 import { Badge } from "@/components/ui/badge";
 import { SetByOllie, useAssistantName } from "../ollie";
+import { useDetailsFold } from "@/lib/ticketDetails";
+import { FoldTitle } from "./DetailsFold";
 
 const stateTone = { backlog: "gray", todo: "gray", in_progress: "blue", done: "green", canceled: "gray" } as const;
 const stateTranslation = {
@@ -86,6 +88,7 @@ export function TicketLinks({ ticketId, canEdit }: { ticketId: string; canEdit: 
     },
   });
 
+  const fold = useDetailsFold("links");
   if (!links?.length && !canEdit) return null;
   const integrationOf = (l: TicketLink) => integrations?.find((x) => x.id === l.integration_id);
   const nameOf = (l: TicketLink) => integrationOf(l)?.name ?? new URL(l.url).host;
@@ -94,15 +97,21 @@ export function TicketLinks({ ticketId, canEdit }: { ticketId: string; canEdit: 
 
   return (
     <section className="border-b border-line-soft px-4 py-3.5" aria-label={t("links.title")}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="label-caps">{t("links.title")}</h3>
-        {canEdit && (
-          <Button variant="ghost" size="xs" icon={<Plus />} onClick={() => setAddOpen(true)}>
-            {t("links.add")}
-          </Button>
-        )}
-      </div>
-      {!!links?.length && (
+      <FoldTitle
+        title={t("links.title")}
+        open={fold.open}
+        onToggle={fold.toggle}
+        summary={links?.length || undefined}
+        className={fold.open ? "mb-2" : undefined}
+        controls={
+          canEdit && (
+            <Button variant="ghost" size="xs" icon={<Plus />} onClick={() => setAddOpen(true)}>
+              {t("links.add")}
+            </Button>
+          )
+        }
+      />
+      {fold.open && !!links?.length && (
         <ul className="flex flex-col gap-0.5">
           <AnimatePresence initial={false}>
             {links.map((l) => {
