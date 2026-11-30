@@ -1612,11 +1612,24 @@ at (`mailbox_id`).
     could have changed the message or replayed a trusted sealer's results onto another one, and its
     own results name any authserv-id it likes.
 
-  A DMARC `fail` that stands opens a
-  new ticket as spam; on an existing conversation the message is stored with `auth_failed`, the
-  ticket's status does not change (it is never reopened; a `status_changed` activity with
-  `from` = `to`, `reason: "sender_unverified"` and the `message_id` records that it was kept), and no
-  `customer_replied` automation, auto-reply or Ollie answer runs.
+  A DMARC `fail` that stands stores the message with `auth_failed`: the sender is unverified, its
+  `Reply-To` and copies are never used for replies, the merge automation never takes its ticket,
+  and no auto-reply, automation reply or Ollie answer runs for it. Such a message is also held: it
+  opens a new ticket as spam; on an existing conversation the ticket's status does not change (it
+  is never reopened; a `status_changed` activity with `from` = `to`, `reason: "sender_unverified"`
+  and the `message_id` records that it was kept), and no `customer_replied` automation runs.
+
+  A DMARC `fail` the receiving server took no action on is unverified, not spam. The same `dmarc`
+  result states that the disposition it applied was none, as the `From` domain's own policy
+  (`p=none`) asks: `dis=NONE` in the result's comment, as Google and OpenDMARC write it, or
+  `action=none`, as Microsoft writes it; every disposition it states is none. The message keeps
+  `auth_failed` and all that comes with it above, but is not held: it opens a normal ticket, and on
+  an existing conversation it reopens the ticket as any reply does and runs `customer_replied`
+  automations. A `fail`
+  whose result states no disposition, or another one (`dis=QUARANTINE`, `action=oreject`), is held.
+  So is one whose `From` is a workspace address or at the registrable domain of one (mailbox
+  addresses, aliases and connected accounts; a public provider such as `gmail.com` counts by the
+  exact address only), whatever its domain's policy.
 - **Bounces.** A delivery report counts as a bounce only with the null envelope sender (the relay's
   `OD-Envelope-From`, the SMTP receiver's `MAIL FROM`, else the delivering server's `Return-Path`),
   and marks a message `bounced` only when it names a `Message-ID` that mailbox sent. Any other
