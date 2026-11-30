@@ -491,6 +491,7 @@
     "status": "<b>{{who}}</b> hat dies als <b>{{status}}</b> markiert",
     "statusKept": "Status bleibt <b>{{status}}</b>: die Antwort hat die Absenderprüfung nicht bestanden",
     "statusThread": "Eine Antwort in einer Nebenunterhaltung hat dieses Ticket wieder geöffnet",
+    "statusNotDelivered": "Eine Antwort, die den Kunden nicht erreicht hat, hat dieses Ticket wieder geöffnet",
     "threadStarted": "<b>{{who}}</b> hat die Nebenunterhaltung <b>{{subject}}</b> mit <m>{{to}}</m> gestartet",
     "threadClosed": "<b>{{who}}</b> hat die Nebenunterhaltung <b>{{subject}}</b> geschlossen",
     "threadReopened": "<b>{{who}}</b> hat die Nebenunterhaltung <b>{{subject}}</b> wieder geöffnet",

@@ -707,6 +707,10 @@
         "label": "Scheduled replies not sent",
         "hint": "A reply you scheduled could not go out and is back in your drafts"
       },
+      "reply_not_delivered": {
+        "label": "Replies not delivered",
+        "hint": "A reply you wrote, or one on a ticket assigned to you, did not reach the customer"
+      },
       "ai_handoff": {
         "label": "Handoffs to a person",
         "hint": "Ollie hands a conversation to the team"

@@ -517,6 +517,7 @@
     "status": "<b>{{who}}</b> marcó esto como <b>{{status}}</b>",
     "statusKept": "El estado se mantuvo en <b>{{status}}</b>: la respuesta no pasó la verificación del remitente",
     "statusThread": "Una respuesta en una conversación lateral volvió a abrir este ticket",
+    "statusNotDelivered": "Una respuesta que no llegó al cliente volvió a abrir este ticket",
     "threadStarted": "<b>{{who}}</b> inició la conversación lateral <b>{{subject}}</b> con <m>{{to}}</m>",
     "threadClosed": "<b>{{who}}</b> cerró la conversación lateral <b>{{subject}}</b>",
     "threadReopened": "<b>{{who}}</b> reabrió la conversación lateral <b>{{subject}}</b>",

@@ -929,6 +929,9 @@ func (s *service) recordBounce(ctx context.Context, wid, mailboxID uuid.UUID, pm
 			if _, err := events.Publish(ctx, tx, domain.MessageUpdatedEvent(wid, msg)); err != nil {
 				return err
 			}
+			if err := replyNotDelivered(ctx, tx, wid, h.id); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

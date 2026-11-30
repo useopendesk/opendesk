@@ -837,6 +837,11 @@ func (s *service) recordDelivery(ctx context.Context, wid, mid, ticketID uuid.UU
 		if tag.RowsAffected() == 0 {
 			return nil
 		}
+		if status == "failed" && detail != domain.DeletedBeforeSent {
+			if err := replyNotDelivered(ctx, tx, wid, mid); err != nil {
+				return err
+			}
+		}
 		if sent != nil {
 			// The message records the address and name it actually went out as (a reply from a
 			// member's own address has no mailbox).

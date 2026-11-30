@@ -722,6 +722,10 @@
         "label": "Respuestas programadas sin enviar",
         "hint": "Una respuesta que programaste no pudo salir y volvió a tus borradores"
       },
+      "reply_not_delivered": {
+        "label": "Respuestas no entregadas",
+        "hint": "Una respuesta que escribiste, o una en un ticket asignado a ti, no llegó al cliente"
+      },
       "ai_handoff": {
         "label": "Traspasos a una persona",
         "hint": "Ollie pasa una conversación al equipo"

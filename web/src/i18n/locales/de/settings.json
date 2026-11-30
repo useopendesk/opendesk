@@ -707,6 +707,10 @@
         "label": "Nicht gesendete geplante Antworten",
         "hint": "Eine Antwort, die du geplant hast, konnte nicht gesendet werden und liegt wieder in deinen Entwürfen"
       },
+      "reply_not_delivered": {
+        "label": "Nicht zugestellte Antworten",
+        "hint": "Eine Antwort von dir oder auf einem dir zugewiesenen Ticket hat den Kunden nicht erreicht"
+      },
       "ai_handoff": {
         "label": "Übergaben an eine Person",
         "hint": "Ollie übergibt eine Unterhaltung an das Team"

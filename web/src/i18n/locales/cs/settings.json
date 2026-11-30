@@ -734,6 +734,10 @@
         "label": "Neodeslané naplánované odpovědi",
         "hint": "Naplánovanou odpověď se nepodařilo odeslat a vrátila se do vašich konceptů"
       },
+      "reply_not_delivered": {
+        "label": "Nedoručené odpovědi",
+        "hint": "Odpověď, kterou jste napsali, nebo odpověď na tiketu přiřazeném vám, nebyla doručena zákazníkovi"
+      },
       "ai_handoff": {
         "label": "Předání člověku",
         "hint": "Ollie předá konverzaci týmu"
