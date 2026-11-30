@@ -83,18 +83,22 @@ type accountRow struct {
 	CategoryBasis  *sortBasis
 	CategoryEngine string
 	CategoryEpoch  int64
+	// FileAnsweredFolderID is where the mail it answers goes once the answer is sent, for
+	// answers sent from FileAnsweredSince on ("Filing answered mail"); nil when off.
+	FileAnsweredFolderID *uuid.UUID
+	FileAnsweredSince    *time.Time
 }
 
 const accountColumns = `id, workspace_id, owner_id, provider, email, name, display_name, color, visibility, handling_enabled, reply_all, signature_html,
 	config, credentials_enc, sync_state, status, reconnect, last_error, last_synced_at, sync_failures, next_sync_at, provider_wait_until, created_at,
-	category_keys, category_sig, category_engine, category_epoch, category_basis`
+	category_keys, category_sig, category_engine, category_epoch, category_basis, file_answered_folder_id, file_answered_since`
 
 func scanAccount(row pgx.Row) (*accountRow, error) {
 	var a accountRow
 	err := row.Scan(&a.ID, &a.WorkspaceID, &a.OwnerID, &a.Provider, &a.Email, &a.Name, &a.DisplayName, &a.Color, &a.Visibility,
 		&a.HandlingEnabled, &a.ReplyAll, &a.SignatureHTML, &a.Config, &a.CredentialsEnc, &a.SyncState, &a.Status, &a.Reconnect, &a.LastError, &a.LastSyncedAt,
 		&a.SyncFailures, &a.NextSyncAt, &a.WaitUntil, &a.CreatedAt, &a.CategoryKeys, &a.CategorySig, &a.CategoryEngine, &a.CategoryEpoch,
-		&a.CategoryBasis)
+		&a.CategoryBasis, &a.FileAnsweredFolderID, &a.FileAnsweredSince)
 	if err != nil {
 		return nil, err
 	}
