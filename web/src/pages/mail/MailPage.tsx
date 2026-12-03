@@ -116,6 +116,17 @@ function BulkButton({ label, shortcut, onClick, children }: { label: string; sho
   );
 }
 
+// The list beside an open conversation (GH#576): shown unless hidden, kept per browser.
+const LIST_KEY = "od-mail-list";
+
+function readList() {
+  try {
+    return localStorage.getItem(LIST_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
 function usePhone() {
   return useSyncExternalStore(
     (cb) => {
@@ -232,6 +243,20 @@ export default function MailPage() {
   );
   const open = useCallback((x: MailThread | undefined) => x && go(x.id), [go]);
   const close = useCallback(() => go(undefined), [go]);
+  // Hiding the list gives an open conversation the full width; it comes back when the conversation closes.
+  const [listOpen, setListOpen] = useState(readList);
+  const toggleList = useCallback(
+    () =>
+      setListOpen((v) => {
+        try {
+          localStorage.setItem(LIST_KEY, v ? "0" : "1");
+        } catch {
+          /* storage unavailable */
+        }
+        return !v;
+      }),
+    [],
+  );
 
   const setQuery = (v: string) => {
     const next: MailSearch = { ...search, q: v.trim() || undefined };
@@ -823,6 +848,7 @@ export default function MailPage() {
     "global.new": () => compose.open({ accountId: account?.id ?? folderAccount?.id }),
     "mail.comment": () => openId && threadRef.current?.comment(),
     "mail.people": () => openId && threadRef.current?.people(),
+    "mail.list": () => openId && toggleList(),
     "mail.search": () => {
       setSearchOpen(true);
       requestAnimationFrame(() => searchRef.current?.focus());
@@ -985,7 +1011,10 @@ export default function MailPage() {
     <div className="relative flex h-full min-h-0">
       <section
         aria-label={title}
-        className={cn("relative flex min-h-0 flex-col", split ? "hidden w-[360px] shrink-0 border-r border-line lg:flex xl:w-[380px]" : "min-w-0 flex-1")}
+        className={cn(
+          "relative flex min-h-0 flex-col",
+          !split ? "min-w-0 flex-1" : listOpen ? "hidden w-[360px] shrink-0 border-r border-line lg:flex xl:w-[380px]" : "hidden",
+        )}
       >
         {compact ? (
           // Beside an open conversation, and on a phone: the page's name, what is waiting, and search when asked for.
@@ -1264,6 +1293,8 @@ export default function MailPage() {
             ref={threadRef}
             threadId={openId}
             onClose={close}
+            listOpen={listOpen}
+            onToggleList={toggleList}
             onPrev={idx > 0 ? () => open(threads[idx - 1]) : undefined}
             onNext={idx >= 0 && idx < threads.length - 1 ? () => open(threads[idx + 1]) : undefined}
             position={idx >= 0 ? { index: idx + 1, total: threads.length } : undefined}
