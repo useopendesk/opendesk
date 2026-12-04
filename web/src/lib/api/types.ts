@@ -19,9 +19,12 @@ export type User = {
   totp_enabled: boolean;
   /** The clock for times in the app and notification emails; "auto" follows the browser's locale in the app and 24-hour in emails. */
   time_format: TimeFormat;
+  /** The inbox on a wide screen: the list beside a preview of the focused ticket, or the list alone. */
+  inbox_layout: InboxLayout;
   created_at: string;
 };
 export type TimeFormat = "auto" | "12h" | "24h";
+export type InboxLayout = "split" | "list";
 export type UserRef = { id: string; name: string; email: string; avatar_url: string | null };
 
 /** POST /v1/signature-images: a stored signature picture, a PNG of at most 600 px on its longer side. */

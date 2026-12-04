@@ -48,7 +48,7 @@ async function setup({ ai = false } = {}) {
   useSession.setState({
     workspaceId: "w1",
     memberships: [{ workspace: { id: "w1", name: "Acme" }, role: "owner" }] as never,
-    user: { id: "u1", name: "Maya", email: "maya@example.test", avatar_url: null, avatar_source: null, email_verified: true, totp_enabled: false, time_format: "auto", created_at: "2026-01-01" },
+    user: { id: "u1", name: "Maya", email: "maya@example.test", avatar_url: null, avatar_source: null, email_verified: true, totp_enabled: false, time_format: "auto", inbox_layout: "split", created_at: "2026-01-01" },
   });
   const rootRoute = createRootRoute({ component: () => <><CommandPalette /><Outlet /></> });
   const home = createRoute({ getParentRoute: () => rootRoute, path: "/", component: () => null });
