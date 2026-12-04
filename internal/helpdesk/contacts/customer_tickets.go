@@ -14,6 +14,11 @@ package contacts
 // form's misspelt address. The ticket itself, deleted tickets, tickets merged into another and
 // tickets of a team the caller may not see are left out. Nothing is merged: the contacts stay
 // apart, since a second address may be a colleague, a forwarder or a supplier in copy.
+//
+// The workspace's own addresses are never the customer: its mailboxes' addresses and aliases and
+// its members' addresses. A ticket often holds an inbound copy of the workspace's own mail (a
+// shipping notice sent from the support address, a member forwarding a thread), and that address's
+// contact can have every ticket the workspace's automatic mail ever opened.
 
 import (
 	"context"
@@ -62,7 +67,8 @@ type customerTicketsOut struct {
 func registerCustomerTickets(d *deps.Deps, api huma.API) {
 	o := op("list-ticket-customer-tickets", http.MethodGet, "/v1/tickets/{id}/customer-tickets", "List the customer's other tickets, from any of their addresses", "Contacts", 0)
 	o.Description = "The tickets of the ticket's contact, of every contact who wrote in it, and of every contact who has one of " +
-		"their addresses (primary, extra, or typed in the chat), and the tickets those contacts wrote in. Not the ticket itself, " +
+		"their addresses (primary, extra, or typed in the chat), and the tickets those contacts wrote in. The workspace's own " +
+		"addresses (its mailboxes, their aliases, its members) are never the customer's. Not the ticket itself, " +
 		"deleted or merged tickets, nor tickets of a team the caller may not see. Newest first, at most 50, with `total`."
 	huma.Register(api, o,
 		func(ctx context.Context, in *struct {
@@ -93,6 +99,14 @@ func registerCustomerTickets(d *deps.Deps, api huma.API) {
 		})
 }
 
+// workspaceAddressesSQL is the workspace's own addresses, lower case, as rows of addr: its
+// mailboxes' addresses, connected accounts and aliases, and its members' addresses. $2 is the
+// workspace.
+const workspaceAddressesSQL = `SELECT lower(mb.email::text) AS addr FROM mailboxes mb WHERE mb.workspace_id = $2
+		UNION SELECT lower(mb.config ->> 'oauth_email') FROM mailboxes mb WHERE mb.workspace_id = $2 AND COALESCE(mb.config ->> 'oauth_email', '') <> ''
+		UNION SELECT lower(a) FROM mailboxes mb, unnest(mb.aliases) a WHERE mb.workspace_id = $2 AND a <> ''
+		UNION SELECT lower(u.email::text) FROM members m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = $2`
+
 // customerTickets answers the customer's other tickets (see the file's comment) and how many
 // there are; not found when the ticket is not in the workspace or the caller may not see it.
 func customerTickets(ctx context.Context, q db.Querier, wid, tid uuid.UUID, hidden []uuid.UUID, uid *uuid.UUID) ([]CustomerPastTicket, int, error) {
@@ -106,9 +120,13 @@ func customerTickets(ctx context.Context, q db.Querier, wid, tid uuid.UUID, hidd
 		return nil, 0, httpx.Wrap(err)
 	}
 
-	// Who wrote in the ticket: its contact and the authors of its inbound messages.
-	rows, err := q.Query(ctx, `SELECT t.contact_id FROM tickets t WHERE t.id = $1 AND t.contact_id IS NOT NULL
-		UNION SELECT m.author_contact_id FROM messages m WHERE m.ticket_id = $1 AND m.direction = 'inbound' AND m.author_contact_id IS NOT NULL`, tid)
+	// Who wrote in the ticket: its contact and the authors of its inbound messages, but for the
+	// workspace's own addresses. A contact without an address (a chat visitor) stays.
+	rows, err := q.Query(ctx, `WITH own AS (`+workspaceAddressesSQL+`),
+		writers AS (SELECT t.contact_id AS id FROM tickets t WHERE t.id = $1 AND t.contact_id IS NOT NULL
+			UNION SELECT m.author_contact_id FROM messages m WHERE m.ticket_id = $1 AND m.direction = 'inbound' AND m.author_contact_id IS NOT NULL)
+		SELECT w.id FROM writers w JOIN contacts c ON c.id = w.id
+		WHERE NOT EXISTS (SELECT 1 FROM own o WHERE o.addr = lower(btrim(c.email::text)))`, tid, wid)
 	if err != nil {
 		return nil, 0, httpx.Wrap(err)
 	}
@@ -120,10 +138,12 @@ func customerTickets(ctx context.Context, q db.Querier, wid, tid uuid.UUID, hidd
 		return []CustomerPastTicket{}, 0, nil
 	}
 
-	// Their addresses: primary, extra, and typed in the chat.
-	rows, err = q.Query(ctx, `SELECT c.email::text FROM contacts c WHERE c.id = ANY($1) AND COALESCE(c.email, '') <> ''
-		UNION SELECT ce.email::text FROM contact_emails ce WHERE ce.contact_id = ANY($1)
-		UNION SELECT c.custom ->> 'widget_email' FROM contacts c WHERE c.id = ANY($1) AND COALESCE(c.custom ->> 'widget_email', '') <> ''`, writers)
+	// Their addresses: primary, extra, and typed in the chat; not the workspace's own.
+	rows, err = q.Query(ctx, `WITH own AS (`+workspaceAddressesSQL+`)
+		SELECT a.addr FROM (SELECT c.email::text AS addr FROM contacts c WHERE c.id = ANY($1) AND COALESCE(c.email, '') <> ''
+			UNION SELECT ce.email::text FROM contact_emails ce WHERE ce.contact_id = ANY($1)
+			UNION SELECT c.custom ->> 'widget_email' FROM contacts c WHERE c.id = ANY($1) AND COALESCE(c.custom ->> 'widget_email', '') <> '') a
+		WHERE NOT EXISTS (SELECT 1 FROM own o WHERE o.addr = lower(btrim(a.addr)))`, writers, wid)
 	if err != nil {
 		return nil, 0, httpx.Wrap(err)
 	}
