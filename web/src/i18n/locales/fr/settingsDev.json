@@ -164,6 +164,15 @@
       "save": "Enregistrer",
       "error": "Impossible de changer le bot de la clé"
     },
+    "organize": {
+      "label": "Trier les e-mails",
+      "accounts": "Comptes de messagerie",
+      "hint": "Choisissez les comptes dans lesquels cette clé peut archiver les conversations et les déplacer vers des dossiers existants.",
+      "required": "Choisissez au moins un compte de messagerie.",
+      "noAccounts": "Aucun compte de messagerie disponible.",
+      "loadError": "Impossible de charger les comptes de messagerie.",
+      "unavailable": "Compte de messagerie indisponible"
+    },
     "scopes": {
       "menu": "Modifier les autorisations",
       "title": "Autorisations de {{name}}",
@@ -189,11 +198,15 @@
         "write": "écriture seule",
         "read": "lecture seule",
         "subscribe": "événements en direct (abonnement)",
-        "draft": "brouillons en votre nom"
+        "draft": "brouillons en votre nom",
+        "organize": "trie les e-mails",
+        "draftOrganize": "rédige des brouillons et trie les e-mails"
       },
       "word": {
         "subscribe": "abonnement",
-        "draft": "brouillons"
+        "draft": "brouillons",
+        "organize": "tri",
+        "draftOrganize": "brouillons et tri"
       },
       "full": "Accès complet",
       "readOnly": "Lecture seule",

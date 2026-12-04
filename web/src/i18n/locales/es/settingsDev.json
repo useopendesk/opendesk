@@ -164,6 +164,15 @@
       "save": "Guardar",
       "error": "No se pudo cambiar el bot de la clave"
     },
+    "organize": {
+      "label": "Organizar correo",
+      "accounts": "Cuentas de correo",
+      "hint": "Elige las cuentas donde esta clave puede archivar conversaciones y moverlas a carpetas existentes.",
+      "required": "Elige al menos una cuenta de correo.",
+      "noAccounts": "No hay cuentas de correo disponibles.",
+      "loadError": "No se pudieron cargar las cuentas de correo.",
+      "unavailable": "Cuenta de correo no disponible"
+    },
     "scopes": {
       "menu": "Editar permisos",
       "title": "Permisos de {{name}}",
@@ -189,11 +198,15 @@
         "write": "solo escritura",
         "read": "solo lectura",
         "subscribe": "eventos en vivo (suscribir)",
-        "draft": "borradores de respuestas como tú"
+        "draft": "borradores de respuestas como tú",
+        "organize": "organiza el correo",
+        "draftOrganize": "redacta borradores y organiza el correo"
       },
       "word": {
         "subscribe": "suscribir",
-        "draft": "borradores como tú"
+        "draft": "borradores como tú",
+        "organize": "organizar",
+        "draftOrganize": "borradores y organización"
       },
       "full": "Acceso completo",
       "readOnly": "Solo lectura",

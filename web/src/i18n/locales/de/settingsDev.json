@@ -163,6 +163,15 @@
       "save": "Speichern",
       "error": "Der Bot des Schlüssels konnte nicht geändert werden"
     },
+    "organize": {
+      "label": "E-Mails sortieren",
+      "accounts": "Mailkonten",
+      "hint": "Wähle die Postfächer aus, in denen dieser Schlüssel Unterhaltungen archivieren und in vorhandene Ordner verschieben darf.",
+      "required": "Wähle mindestens ein Mailkonto aus.",
+      "noAccounts": "Es sind keine Mailkonten verfügbar.",
+      "loadError": "Mailkonten konnten nicht geladen werden.",
+      "unavailable": "Nicht verfügbares Mailkonto"
+    },
     "scopes": {
       "menu": "Berechtigungen bearbeiten",
       "title": "Berechtigungen für {{name}}",
@@ -188,11 +197,15 @@
         "write": "nur schreiben",
         "read": "nur lesen",
         "subscribe": "Live-Ereignisse (abonnieren)",
-        "draft": "entwirft Antworten in Ihrem Namen"
+        "draft": "entwirft Antworten in Ihrem Namen",
+        "organize": "sortiert E-Mails",
+        "draftOrganize": "entwirft Antworten und sortiert E-Mails"
       },
       "word": {
         "subscribe": "abonnieren",
-        "draft": "Entwürfe"
+        "draft": "Entwürfe",
+        "organize": "Sortieren",
+        "draftOrganize": "Entwürfe und Sortieren"
       },
       "full": "Vollzugriff",
       "readOnly": "Nur lesen",

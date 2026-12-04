@@ -163,6 +163,15 @@
       "save": "Save",
       "error": "Couldn't change the key's bot"
     },
+    "organize": {
+      "label": "Organize mail",
+      "accounts": "Mail accounts",
+      "hint": "Choose where this key can archive conversations and move them into existing folders.",
+      "required": "Choose at least one mail account.",
+      "noAccounts": "No mail accounts are available.",
+      "loadError": "Mail accounts could not be loaded.",
+      "unavailable": "Unavailable mail account"
+    },
     "scopes": {
       "menu": "Edit permissions",
       "title": "Permissions for {{name}}",
@@ -188,11 +197,15 @@
         "write": "write only",
         "read": "read only",
         "subscribe": "live events (subscribe)",
-        "draft": "drafts replies as you"
+        "draft": "drafts replies as you",
+        "organize": "organizes mail",
+        "draftOrganize": "drafts replies and organizes mail"
       },
       "word": {
         "subscribe": "subscribe",
-        "draft": "drafts as you"
+        "draft": "drafts as you",
+        "organize": "organize",
+        "draftOrganize": "draft and organize"
       },
       "full": "Full access",
       "readOnly": "Read only",

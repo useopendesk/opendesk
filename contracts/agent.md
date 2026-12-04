@@ -679,12 +679,16 @@ no severity to filter on, set or create with.
 | `find_api` / `describe_api` | any | the API bridge (below): routes by keywords or area; one route's parameters, body and response |
 | `api_read` | any | the API bridge: a documented `GET` |
 | `api_write` | a write scope | the API bridge: a documented `POST`, `PUT`, `PATCH` or `DELETE`. Marked destructive |
-| `list_collab_conversations` | `collab:draft` (API keys only) | the Collab conversations of the key's creator (box, account, text), at most 50; reading changes no read state |
-| `get_collab_conversation` | `collab:draft` (API keys only) | a conversation with its messages and internal comments, as the creator sees it |
+| `list_collab_conversations` | `collab:draft` or `collab:organize` (API keys only) | the Collab conversations of the key's creator (box, account, text), at most 50; reading changes no read state |
+| `get_collab_conversation` | `collab:draft` or `collab:organize` (API keys only) | a conversation with its messages and internal comments, as the creator sees it |
 | `draft_collab_reply` | `collab:draft` (API keys only) | saves a reply (or reply-all) draft to a message, `body` markdown, labelled "AI draft by" the key's name; never sends (contracts/collab.md "AI drafts"); with the `claim_token` of a claim it reports back on it (refused once the claim has expired or passed on) and ends it; an optional `note` (markdown) is saved beside it as an AI note |
 | `claim_collab_conversation` | `collab:draft` (API keys only) | claims the conversation that has waited longest in Needs action with no draft, optionally only in `categories` (inbox category keys, at most 8; mail still waiting to be sorted is held back), for `minutes` (1..15, 5), and returns it like `get_collab_conversation` with its `claim_token`; `claimed: false` when nothing waits (contracts/collab.md "AI queue") |
 | `release_collab_conversation` | `collab:draft` (API keys only) | gives a claimed conversation back; `skip` (with a short `reason`) keeps it from the key until new mail arrives |
 | `add_collab_note` | `collab:draft` (API keys only) | an internal comment (`note` markdown, ≤4000) shown as an AI note under the key's name, never sent, mentioning no one (contracts/collab.md "AI notes") |
+| `list_collab_organization_accounts` | `collab:organize` (API keys only) | lists selected, visible mail accounts |
+| `list_collab_destination_folders` | `collab:organize` (API keys only) | eligible folders in a selected account |
+| `archive_collab_conversation` | `collab:organize` (API keys only) | archives a conversation in a selected account, queues provider sync |
+| `move_collab_conversation` | `collab:organize` (API keys only) | moves a conversation into an eligible folder within that account, queues provider sync |
 | `list_collab_draft_outcomes` | `collab:draft` (API keys only) | what became of the key's drafts after its `cursor` (contracts/collab.md "AI draft outcomes"): outcome, its own last text, `client_ref`, the sent message's id and any feedback, at most 50 |
 
 #### API bridge
@@ -765,7 +769,7 @@ token, secret or verifier.
   the earlier grant.
 - **Scopes**: `tickets:read`, `tickets:write`, `contacts:read`, `contacts:write`, `kb:read`,
   `kb:write`, `wiki:read`, `wiki:write`, `settings:read` (never `settings:write`, `realtime` or,
-  for now, `collab:draft`). On every MCP request the grant is loaded: the tools offered and the
+  for now, `collab:draft` and `collab:organize`). On every MCP request the grant is loaded: the tools offered and the
   API checks use the user's **current** role and the granted scopes together (viewers read only;
   agents and up also write tickets, contacts, articles and wiki pages). Account routes and routes
   API keys may not call refuse a grant.

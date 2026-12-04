@@ -745,7 +745,7 @@ Ollie off for an account they manage (`ai: false`) whatever the workspace locks.
 - A member removed from the workspace, or a deleted user, loses their accounts: private accounts
   are deleted with their mail (the job `collab.cleanup`), shared ones are kept with `owner: null`
   for admins to manage or disconnect.
-- API keys have no access to Collab but "AI drafts" below, and OAuth clients over MCP none: every
+- API keys can access Collab through the explicitly granted scopes in "AI drafts" and "Mail organization" below. OAuth clients over MCP have no Collab scopes. Every
   other route needs a user session. Ollie has none either: every request it makes for a user
   carries `ViaAssistant` (reads included), and Collab refuses it.
 - The one exception is the owner's own consent: a member may let teammates' Ollie ask theirs
@@ -772,8 +772,8 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
   `attachment_ids` or `forward_attachments`) and `PUT /v1/collab/drafts/{id}` for a draft it saved
   that nobody has saved since (`403 ai_draft_not_own` otherwise; no `attachment_ids`), both with an
   optional `client_ref`, the outcome feed ("AI draft outcomes") and `POST
-  /v1/collab/threads/{id}/comments` for an AI note ("AI notes"). Every other Collab route refuses
-  it (`403`): it never sends, discards, marks read or unread, moves, labels, assigns or shares, and
+  /v1/collab/threads/{id}/comments` for an AI note ("AI notes"). Routes outside these grants and the separately enabled organization scope refuse
+  it (`403`): the draft scope cannot send, discard, mark read or unread, move, label, assign or share, and
   never edits or deletes a comment. Reading changes no state, so a conversation the key read stays
   unread for the team.
 - **Attribution**: a draft it saves is the member's (`sent_by`) with `drafted_by_ai`, the key's name
@@ -786,6 +786,13 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
   `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
   `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
+
+### Mail organization
+
+- `collab:organize` is an API-key-only scope, selected explicitly with one or more `mail_account_ids`. Only the key creator adds accounts. The API checks their current membership, role and account visibility. An organization-only key can list and read conversations on these accounts. A key with `collab:draft` also has that scope's usual conversation access.
+- `GET /v1/collab/organize/accounts` lists selected accounts still visible to the creator. `GET /v1/collab/accounts/{id}/folders` lists eligible destinations for a selected account.
+- `POST /v1/collab/threads/actions` with this scope accepts `archive` or `move` for a single selected account, with an agent's role or above. A move uses an existing destination in that account. The same transaction applies the Mail UI action, queues provider sync and audits the actor key, account, conversation ids and destination.
+- Eligible destinations are regular folders (or Gmail labels), Inbox and Archive. Moving to a special folder that invokes another action requires a person in Mail.
 
 ### AI notes
 
