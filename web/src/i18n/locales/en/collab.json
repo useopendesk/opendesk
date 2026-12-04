@@ -610,7 +610,10 @@
       "title": "Replying",
       "hint": "How everyone answers mail from this account",
       "replyAll": "Reply all by default",
-      "replyAllHint": "Reply all comes first for everyone answering from this account. r still replies to the sender and a to everyone."
+      "replyAllHint": "Reply all comes first for everyone answering from this account. r still replies to the sender and a to everyone.",
+      "fileAnswered": "Move answered mail to",
+      "fileAnsweredHint": "When someone replies from opendesk, the message they answered moves out of the inbox to this folder once the reply has gone out. Mail that came in since stays in the inbox. Replies sent from the provider's own apps after you turn this on move it too.",
+      "fileAnsweredOff": "Leave in the inbox"
     },
     "server": "Server settings",
     "serverHint": "New settings are tried before they are saved",
