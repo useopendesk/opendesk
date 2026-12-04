@@ -409,6 +409,7 @@
   },
   "props": {
     "bar": "Ticket properties",
+    "properties": "Properties",
     "contact": "Contact",
     "changeContact": "Change contact",
     "searchContacts": "Search contacts",

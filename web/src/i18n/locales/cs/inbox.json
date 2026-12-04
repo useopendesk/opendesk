@@ -453,6 +453,7 @@
   },
   "props": {
     "bar": "Vlastnosti tiketu",
+    "properties": "Vlastnosti",
     "contact": "Kontakt",
     "changeContact": "Změnit kontakt",
     "searchContacts": "Hledat kontakty",
