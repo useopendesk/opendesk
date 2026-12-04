@@ -154,6 +154,23 @@ type WebhookDeliverArgs struct {
 
 func (WebhookDeliverArgs) Kind() string { return "webhooks.deliver" }
 
+// AutomationWebhookArgs sends one automation.webhook delivery to one webhook for an
+// automation's send_webhook action (contracts/api.md "Automations", contracts/events.md).
+// Queued in the trigger's transaction; RunKey names the trigger run, so a retried trigger,
+// a retried job or a replay never sends twice. Owner: core.
+type AutomationWebhookArgs struct {
+	WorkspaceID    uuid.UUID  `json:"workspace_id"`
+	TicketID       uuid.UUID  `json:"ticket_id"`
+	WebhookID      uuid.UUID  `json:"webhook_id"`
+	AutomationID   uuid.UUID  `json:"automation_id"`
+	AutomationName string     `json:"automation_name"`
+	Trigger        string     `json:"trigger"`
+	MessageID      *uuid.UUID `json:"message_id,omitempty"`
+	RunKey         string     `json:"run_key"`
+}
+
+func (AutomationWebhookArgs) Kind() string { return "webhooks.automation" }
+
 // SupportChannelDispatchArgs mirrors one committed ticket event to configured
 // agent-facing channels. Owner: supportchannels.
 type SupportChannelDispatchArgs struct {
