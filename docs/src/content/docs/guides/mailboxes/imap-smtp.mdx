@@ -108,6 +108,7 @@ Some SMTP servers save what they send in the Sent folder themselves, such as Gma
 | Fastmail | App password | [app.fastmail.com](https://app.fastmail.com/settings/security/apppasswords) | `imap.fastmail.com:993` TLS | `smtp.fastmail.com:465` TLS |
 | Zoho Mail | Email password, or an app password with two-factor authentication on | [accounts.zoho.com](https://accounts.zoho.com/home#security/app_password) | `imap.zoho.com:993` TLS | `smtp.zoho.com:465` TLS |
 | Yandex Mail | App password | [id.yandex.com/security/app-passwords](https://id.yandex.com/security/app-passwords) | `imap.yandex.com:993` TLS | `smtp.yandex.com:465` TLS |
+| Postyard | App password | [app.postyard.dev/mailboxes](https://app.postyard.dev/mailboxes) | `mail.postyard.dev:993` TLS | `mail.postyard.dev:465` TLS |
 | GoDaddy, Namecheap, IONOS, Hostinger, OVHcloud, Migadu, Purelymail, Rackspace, GMX | Email password | | Detected | Detected |
 | Proton Mail | Forwarding only (see [Proton Mail](#proton-mail)) | | | |
 | Any other host | Email password, with detected or typed settings | | Detected when the domain publishes it | Detected when the domain publishes it |
@@ -153,6 +154,12 @@ The IMAP server is used only by a mailbox that receives over IMAP. Zoho uses reg
 1. Open Yandex ID, then **Security** and **App passwords**.
 2. Create a password for **Mail** named **opendesk**.
 3. Copy it and paste it in opendesk. Also allow IMAP in Yandex Mail settings, under **Email clients**.
+
+**Postyard**
+
+1. In Postyard, open **Mailboxes**, choose the mailbox and open **Access**. An admin of the organization does this.
+2. Under **App passwords**, create one named **opendesk** and copy it.
+3. In opendesk, paste the password. The servers are filled in when the domain publishes the SRV records that Postyard lists as optional; otherwise enter them from the table above. The username is the mailbox's primary address.
 
 </Fold>
 
