@@ -60,6 +60,7 @@ type CoreWorkspaceSettings struct {
 	ReportsTeamMembers    *bool   `json:"reports_team_members,omitempty" doc:"In the reports, a team is its people: its figures also count the tickets assigned to its leads and members, and the agents report lists them alone, each with all their work. Default false: a team's figures count the tickets routed to it"`
 	TicketNumberInSubject *bool   `json:"ticket_number_in_subject,omitempty" doc:"Put the ticket number as [#n] in the subjects of emails sent to customers. Default true; false sends subjects without it, and replies are matched to their ticket by their headers. An email that starts a ticket's conversation keeps it when the mailbox sends through Microsoft, Amazon SES or a Gmail connection that cannot read back the Message-ID it went out with, so the answer always finds its ticket. The number stays in the app, the API and the {{ticket.number}} variable"`
 	SeverityEnabled       *bool   `json:"severity_enabled,omitempty" doc:"Tickets have a severity beside their priority. Default true; false leaves severity out of the app (ticket, lists, filters, views, bulk actions, automations, reports) and AI never sets or proposes one. The API still reads and writes it, and tickets keep theirs"`
+	SnoozeHides           *bool   `json:"snooze_hides,omitempty" doc:"A snoozed ticket leaves the ticket lists and their counts until it wakes, as in Gmail: GET /v1/tickets leaves it out unless the request asks with snoozed=true or snoozed=any, or searches with q. The app lists snoozed tickets in a Snoozed folder. Default false: a snoozed ticket stays in every list as on hold"`
 	// SnoozePresets are the times a ticket's snooze menu offers, in order, besides a date picked by hand.
 	SnoozePresets *[]SnoozePreset `json:"snooze_presets,omitempty" maxItems:"8" doc:"The times a ticket's snooze menu offers, in order, on each agent's own clock. Empty (the default): in 1 hour, in 4 hours, tomorrow at 09:00 and next week (Monday) at 09:00"`
 	// StatusLabels and PriorityLabels rename and recolour the fixed values for display only;
@@ -358,6 +359,9 @@ func validateSettings(s *CoreWorkspaceSettings) (map[string]any, error) {
 	}
 	if s.SeverityEnabled != nil {
 		out["severity_enabled"] = *s.SeverityEnabled
+	}
+	if s.SnoozeHides != nil {
+		out["snooze_hides"] = *s.SnoozeHides
 	}
 	if s.SnoozePresets != nil {
 		p, err := validSnoozePresets(*s.SnoozePresets)
