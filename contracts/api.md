@@ -974,7 +974,8 @@ A member's own unsent reply on a ticket, saved as they write so it follows them 
 and survives a refresh. It is the member's alone: no teammate, admin or API key reads it. Saving it sends no event;
 scheduling, moving, cancelling, sending or keeping a scheduled reply sends `reply_draft.updated`
 to the member alone (contracts/events.md). The app saves it a moment after typing stops and fills an empty reply box with it
-when the ticket opens; a reply box that already has text keeps it and replaces the saved one.
+when the ticket opens; a reply box that already has text keeps it and replaces the saved one. The reply box has one text for
+replies and notes, saved only while writing a reply; when that text goes out as a note, the app discards the draft it saved.
 
 ```ts
 type ReplyDraft = { ticket_id: string; body_html: string; attachments: Attachment[]; updated_at: string;
@@ -987,7 +988,9 @@ type ReplyDraft = { ticket_id: string; body_html: string; attachments: Attachmen
 
 - One per member and ticket. The member's reply going out on the ticket (`POST /v1/tickets/{id}/messages`,
   a support channel thread or any other path through `domain.AddMessage`) clears their draft; a teammate's
-  reply does not. `PUT` with nothing in it, or `DELETE`, discards it. It goes with the ticket, or the member.
+  reply does not. Their note in the ticket's own conversation (not a side conversation) clears it too when the note's
+  text, whitespace aside, is the draft's or begins with it; a draft with other words stays. A scheduled reply stays
+  until it goes out. `PUT` with nothing in it, or `DELETE`, discards it. It goes with the ticket, or the member.
 - Its recipients come back with it: the app fills To, Cc, Bcc and the address it goes from as they were. An address
   removed or disabled since, or a Collab account the member no longer sees, reads as `null`, and the reply goes from
   the ticket's address. Recipients without words or files are no draft. Scheduling a reply keeps its recipients in the
