@@ -138,7 +138,8 @@ func TestCustomerTickets(t *testing.T) {
 
 // The workspace's own addresses are never the customer: a copy of a mail sent from a mailbox's
 // address or alias, or a member's forward, in the customer's ticket brings none of that address's
-// tickets, while the customer's own second address still does.
+// tickets, while the customer's own second address still does. A ticket filed under a member's
+// address is that member's, and lists their other tickets.
 func TestCustomerTicketsSkipWorkspaceAddresses(t *testing.T) {
 	e := hdtest.New(t, contacts.Register, tickets.Register)
 	ws := e.NewWorkspace()
@@ -185,7 +186,7 @@ func TestCustomerTicketsSkipWorkspaceAddresses(t *testing.T) {
 	fromWork := newTicket(work, "From work")
 	mailboxTicket := newTicket(mailbox, "Your order is on its way")
 	newTicket(mailboxAlias, "Your invoice")
-	newTicket(member, "Internal question")
+	memberEarlier := newTicket(member, "Internal question")
 
 	inbound(current, mailbox)
 	inbound(current, mailboxAlias)
@@ -204,6 +205,17 @@ func TestCustomerTicketsSkipWorkspaceAddresses(t *testing.T) {
 	// A ticket filed under the workspace's own address has no customer to list tickets for.
 	if got := list(mailboxTicket); got.Total != 0 || len(got.Data) != 0 {
 		t.Fatalf("under the workspace's own address: %+v", got)
+	}
+
+	// A ticket filed under a member's address (a member writing in as a customer, as in an
+	// internal help desk) lists that member's other tickets, never the mailbox's.
+	memberNow := newTicket(member, "My laptop will not start")
+	mine := map[string]bool{}
+	for _, x := range list(memberNow).Data {
+		mine[x.ID] = true
+	}
+	if !mine[memberEarlier] || mine[mailboxTicket] || mine[memberNow] {
+		t.Fatalf("under a member's address: %v, want %s and not the mailbox's %s", mine, memberEarlier, mailboxTicket)
 	}
 
 	// Another workspace's addresses are a customer like any other here.
