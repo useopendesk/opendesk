@@ -284,11 +284,24 @@
       "label": "Diseño de la conversación",
       "hint": "Los mensajes del cliente a la izquierda, y las respuestas y notas de tu equipo a la derecha, como un chat. A ancho completo en una pantalla estrecha."
     },
+    "textSize": {
+      "label": "Tamaño del texto",
+      "hint": "Hace que todo en opendesk sea más grande y fácil de leer, en este navegador. El zoom del navegador también funciona.",
+      "default": "Predeterminado",
+      "large": "Grande",
+      "larger": "Más grande"
+    },
     "conversationWidth": {
       "label": "Ancho de la conversación",
       "hint": "Limitado mantiene los mensajes y el cuadro de respuesta en un ancho fácil de leer en una pantalla ancha. Ancho completo les deja usar todo el ancho del ticket.",
       "limited": "Limitado",
       "full": "Ancho completo"
+    },
+    "mailList": {
+      "label": "Diseño del correo",
+      "hint": "Cómo se abre un correo en una pantalla ancha. El botón de la lista junto a Atrás lo cambia en cualquier momento, y tu elección te sigue en cada navegador.",
+      "beside": "Lista junto al correo",
+      "hidden": "Correo a todo el ancho"
     },
     "properties": {
       "label": "Propiedades del ticket",

@@ -277,11 +277,24 @@
       "label": "Disposition en conversation",
       "hint": "Les messages du client à gauche, les réponses et notes de votre équipe à droite, comme dans un chat. Pleine largeur sur un écran étroit."
     },
+    "textSize": {
+      "label": "Taille du texte",
+      "hint": "Agrandit tout opendesk pour une lecture plus facile, sur ce navigateur. Le zoom du navigateur fonctionne aussi.",
+      "default": "Par défaut",
+      "large": "Grande",
+      "larger": "Très grande"
+    },
     "conversationWidth": {
       "label": "Largeur de la conversation",
       "hint": "Limitée garde les messages et la zone de réponse à une largeur facile à lire sur un grand écran. Pleine largeur leur laisse toute la largeur du ticket.",
       "limited": "Limitée",
       "full": "Pleine largeur"
+    },
+    "mailList": {
+      "label": "Disposition du courrier",
+      "hint": "Comment un e-mail s’ouvre sur un écran large. Le bouton de la liste à côté de Retour le change à tout moment, et votre choix vous suit dans chaque navigateur.",
+      "beside": "Liste à côté de l’e-mail",
+      "hidden": "E-mail en pleine largeur"
     },
     "properties": {
       "label": "Propriétés du ticket",

@@ -991,7 +991,7 @@ func TestAPISend(t *testing.T) {
 		t.Fatalf("Message-ID is not at the account's domain:\n%s", raw)
 	}
 	pendingSync(t, st, func() error {
-		_, err := w.s.storeSent(w.ctx, a, nil, SentRef{}, w.agent.UserID, nil, time.Time{})
+		_, err := w.s.storeSent(w.ctx, a, nil, SentRef{}, w.agent.UserID, nil, afterSend{})
 		return err
 	})
 	if st != 200 || m.ThreadID != tid || m.SentBy == nil || m.SentBy.ID != w.agent.UserID {
@@ -1143,6 +1143,22 @@ func TestAPISidebar(t *testing.T) {
 	off := false
 	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, ShowWaitingChats: &off}, &prefs); st != 200 || *prefs.ShowWaitingChats {
 		t.Fatalf("waiting chats off: %d %v", st, prefs.ShowWaitingChats)
+	}
+	// The mail list sits beside an open conversation until the member hides it, and a client that
+	// leaves it out keeps it.
+	if prefs.MailList == nil || *prefs.MailList != MailListBeside {
+		t.Fatalf("mail list by default: %v", prefs.MailList)
+	}
+	hidden := MailListHidden
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, MailList: &hidden}, &prefs); st != 200 || *prefs.MailList != MailListHidden {
+		t.Fatalf("mail list hidden: %d %v", st, prefs.MailList)
+	}
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}}, &prefs); st != 200 || *prefs.MailList != MailListHidden {
+		t.Fatalf("mail list left out: %d %v", st, prefs.MailList)
+	}
+	below := "below"
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, MailList: &below}, nil); st != 422 {
+		t.Fatalf("mail list unknown place: %d", st)
 	}
 	big := SidebarPrefs{Hidden: make([]string, 0, 450)}
 	for i := range 450 {
