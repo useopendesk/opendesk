@@ -1267,6 +1267,8 @@ export type CollabAccountPatch = {
   /** With handling_enabled turning on: put what is in the inbox now in Needs action (once). */
   mark_inbox_needs_action?: boolean;
   reply_all?: boolean;
+  /** Where answered mail moves from the inbox; "" turns it off. */
+  file_answered_folder_id?: string;
   shared_with?: T.MailAudience;
   imap?: Partial<T.MailImapSettings> & { password?: string; smtp_password?: string };
   /** The address new mail goes out from. */

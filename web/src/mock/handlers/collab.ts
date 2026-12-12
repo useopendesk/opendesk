@@ -1632,6 +1632,7 @@ export function registerCollab() {
       }
     }
     if (typeof b.reply_all === "boolean") a.reply_all = b.reply_all;
+    if (typeof b.file_answered_folder_id === "string") a.file_answered_folder_id = b.file_answered_folder_id || null;
     if (b.shared_with !== undefined) a.shared_with = audienceFrom(b.shared_with, ctx.ws);
     if (a.visibility === "private") {
       a.shared_with = emptyAudience();

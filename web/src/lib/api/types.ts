@@ -3310,6 +3310,8 @@ export type MailAccount = {
   handling_enabled: boolean;
   /** Reply answers everyone on the message by default, for everyone answering from this account. */
   reply_all: boolean;
+  /** The folder the message an answer replies to moves to from the inbox once the answer is sent; null when off. Older servers omit it. */
+  file_answered_folder_id?: string | null;
   /** IMAP accounts, can_manage only. */
   imap?: MailImapSettings;
   created_at: string;

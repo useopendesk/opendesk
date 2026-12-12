@@ -353,6 +353,28 @@ action and comes back to it on its own.
   applies the snooze to the sent message's conversation when it stores the successful send, not
   when it saves the draft. Undo cancels both, and a provider refusal does not set a snooze.
 
+### Filing answered mail
+
+An account may name a folder that the mail it answers moves to (`MailAccount.file_answered_folder_id`,
+Settings → Mail accounts → Replying, "Move answered mail to"), so whoever looks at the inbox next, in
+opendesk or in the provider's own apps, sees what is still open.
+
+- The folder is one of the account's own: a user folder, its Archive, or on Gmail a label; never the
+  inbox, Sent, Drafts, Trash, Spam or Gmail's system labels, and never an Outlook category
+  (`422 validation_failed` otherwise). `""` turns it off; a folder deleted at the provider turns it off too.
+- When an answer of the account is stored, the message it answers (its `In-Reply-To`) moves from the
+  inbox to the folder, as `move` does to that one message ("Actions"): in opendesk at once, at the
+  provider by `collab.apply`. Only that message moves; mail that reached the inbox since, a second email
+  of the same customer for example, stays there, and the answer stays in Sent.
+- Answers sent from opendesk file once the provider has taken them, so a reply held by Undo send files
+  when the hold ends, and one undone never files. Plain replies, replies to a ticket sent from the account
+  ("Answering tickets") and AI drafts a person sends alike.
+- Answers sent elsewhere (Outlook on a phone, Gmail) file when the sync brings them in Sent, if they were
+  sent after the folder was chosen (`file_answered_since`, kept in opendesk): a first sync, a history
+  import or choosing a folder never moves mail answered before.
+- Nothing moves when the answered message is not in the inbox (already filed, archived, or never
+  imported), and it does not change handling: the answer clears Needs action as before.
+
 ### Follow-ups
 
 A send may ask for a follow-up (GH#694): when it is due and nobody has written in the conversation
@@ -948,6 +970,7 @@ interface MailAccount {
   visibility: "private" | "shared"
   handling_enabled: boolean   // shared accounts only; tracks work separately from read state
   reply_all: boolean           // Reply all comes first in a conversation for everyone answering from it (when it adds anyone); r and a keep their meaning
+  file_answered_folder_id: string | null  // the folder the mail it answers moves to from the inbox once the answer is sent ("Filing answered mail"); null when off
   shared_with: Audience        // empty when private
   signature_html: string       // sanitized; added to new mail and replies by the composer
   status: "syncing" | "active" | "error" | "paused"   // paused: Collab is off for the workspace
@@ -1417,7 +1440,7 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | POST | `/v1/collab/accounts/oauth/{provider}/start` | agent+ | `{visibility, shared_with? (at most 40 teams and people: it travels in the signed state; add more afterwards), name?, email? (login hint), account_id? (reconnect, manage), history?: {since: string \| null} (older mail to import once connected, as `PUT …/history`; left out, none; kept when the account already has an import)}` → `{url}`; sets the flow cookie (send with credentials). `422 provider_not_configured` |
 | GET | `/v1/collab/accounts/oauth/{provider}/callback` | provider | redirects to `APP_URL/settings/mail-accounts?connected=<id>` or `?error=<code>`: `oauth_state`, `access_denied`, `provider_error`, `account_conflict` (the address is already connected in this workspace by someone else), `feature_disabled`, `forbidden`, `internal` |
 | POST | `/v1/collab/accounts/imap` | agent+ | `{email, name?, display_name?, imap_host, imap_port, imap_tls, imap_username?, password, smtp_host, smtp_port, smtp_tls, smtp_username?, smtp_password?, visibility, shared_with?, history?}` → `MailAccount` (`history` as on the OAuth start). Both servers are tried first: `422 connection_failed` with `detail`. `409 account_conflict`. `422 imap_unavailable` with `COLLAB_IMAP` off |
-| PATCH | `/v1/collab/accounts/{id}` | manage | `{name?, display_name?, color?, signature_html?, visibility?, handling_enabled?, mark_inbox_needs_action?, reply_all?, shared_with?, imap? {…same fields, password?, smtp_password?}, default_from?}` → `MailAccount`; a shared account's `shared_with` may be empty ("Who sees what"). `handling_enabled` is available on shared accounts only and clears when an account becomes private. `mark_inbox_needs_action` goes only with `handling_enabled` turning on (`422 validation_failed` otherwise, so another save never puts back what was marked done) and puts the conversations now in its inbox whose latest message is from the last 30 days in Needs action, except snoozed ones and those whose latest message the account sent; in opendesk only, audit-logged with the number marked (GH#430). Turning handling off and on again offers it again: the web app asks, with the offer off unless chosen. `reply_all` is kept in opendesk only and applies to everyone answering from the account. `default_from` must be one of its addresses that can send (`422 validation_failed`) and is kept in opendesk (Gmail's own change of its default still comes in, "Addresses"); new IMAP settings are tried first. A changed `signature_html` or `display_name` that syncs `two_way` is made at Gmail first (sanitized): a refusal is `502 provider_error` and nothing of the change is saved. `read_only` and `none` save in opendesk only. A changed `display_name` stops a Microsoft account following its profile name. A `display_name` or `signature_html` with variables ("Who sends") is checked (`422 validation_failed`) and saved in opendesk only, never at Gmail |
+| PATCH | `/v1/collab/accounts/{id}` | manage | `{name?, display_name?, color?, signature_html?, visibility?, handling_enabled?, mark_inbox_needs_action?, reply_all?, file_answered_folder_id?, shared_with?, imap? {…same fields, password?, smtp_password?}, default_from?}` → `MailAccount`; a shared account's `shared_with` may be empty ("Who sees what"). `handling_enabled` is available on shared accounts only and clears when an account becomes private. `mark_inbox_needs_action` goes only with `handling_enabled` turning on (`422 validation_failed` otherwise, so another save never puts back what was marked done) and puts the conversations now in its inbox whose latest message is from the last 30 days in Needs action, except snoozed ones and those whose latest message the account sent; in opendesk only, audit-logged with the number marked (GH#430). Turning handling off and on again offers it again: the web app asks, with the offer off unless chosen. `reply_all` is kept in opendesk only and applies to everyone answering from the account. `file_answered_folder_id` (`""` off) must be one of the account's folders that answered mail can move to ("Filing answered mail", `422 validation_failed`); choosing one files answers sent from then on. `default_from` must be one of its addresses that can send (`422 validation_failed`) and is kept in opendesk (Gmail's own change of its default still comes in, "Addresses"); new IMAP settings are tried first. A changed `signature_html` or `display_name` that syncs `two_way` is made at Gmail first (sanitized): a refusal is `502 provider_error` and nothing of the change is saved. `read_only` and `none` save in opendesk only. A changed `display_name` stops a Microsoft account following its profile name. A `display_name` or `signature_html` with variables ("Who sends") is checked (`422 validation_failed`) and saved in opendesk only, never at Gmail |
 | POST | `/v1/collab/accounts/{id}/identities` | manage | Add an address ("Addresses"): `{email, display_name?, signature_html?, reply_to?}` → `MailAccount`. Microsoft and IMAP only (`422 identities_from_provider` for Gmail); `409 identity_conflict` for the account's own or an existing address; at most 50 |
 | PATCH | `/v1/collab/accounts/{id}/identities/{identity_id}` | manage | `{display_name?, signature_html?, reply_to? (hand-added only)}` → `MailAccount`. Saved in opendesk; a Gmail address's From name and signature are replaced by Gmail's when they next change there (`pull`) |
 | POST | `/v1/collab/accounts/{id}/identities/preview` | manage | `{email?, display_name, signature_html?}` → `{from_name, from, signature_html, from_name_problem, problems: TemplateProblem[]}`: what is typed, filled for the caller and checked, nothing saved ("Who sends"). `email` is the address (default the account's own); an empty `display_name` uses the account's |

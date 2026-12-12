@@ -136,8 +136,11 @@ type MailAccount struct {
 	Unread          int             `json:"unread"`
 	HandlingEnabled bool            `json:"handling_enabled"`
 	ReplyAll        bool            `json:"reply_all" doc:"Reply answers everyone on the message by default"`
-	IMAP            *IMAPSettings   `json:"imap,omitempty"`
-	CreatedAt       time.Time       `json:"created_at"`
+	// FileAnsweredFolderID is the folder or label the mail it answers moves to once the
+	// answer is sent (contracts/collab.md "Filing answered mail"); nil when off.
+	FileAnsweredFolderID *uuid.UUID    `json:"file_answered_folder_id" doc:"The folder the message an answer replies to moves to from the inbox once the answer is sent; null when off"`
+	IMAP                 *IMAPSettings `json:"imap,omitempty"`
+	CreatedAt            time.Time     `json:"created_at"`
 
 	// How its own settings sync with the provider (contracts/collab.md "Account settings").
 	SignatureSync     string       `json:"signature_sync" enum:"two_way,read_only,none"`

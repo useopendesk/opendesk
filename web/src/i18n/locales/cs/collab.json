@@ -648,7 +648,10 @@
       "title": "Odpovídání",
       "hint": "Jak všichni odpovídají na poštu z tohoto účtu",
       "replyAll": "Ve výchozím nastavení odpovídat všem",
-      "replyAllHint": "Pro všechny, kdo odpovídají z tohoto účtu, bude první volbou „Odpovědět všem“. Klávesa r stále odpovídá odesílateli a a všem."
+      "replyAllHint": "Pro všechny, kdo odpovídají z tohoto účtu, bude první volbou „Odpovědět všem“. Klávesa r stále odpovídá odesílateli a a všem.",
+      "fileAnswered": "Přesunout zodpovězenou poštu do",
+      "fileAnsweredHint": "Když někdo odpoví z opendesk, zpráva, na kterou odpověděl, se po odeslání odpovědi přesune z doručené pošty do této složky. Pošta, která mezitím přišla, zůstane v doručené poště. Totéž platí pro odpovědi odeslané z aplikací poskytovatele po zapnutí této volby.",
+      "fileAnsweredOff": "Ponechat v doručené poště"
     },
     "server": "Nastavení serveru",
     "serverHint": "Nové nastavení se před uložením vyzkouší",
