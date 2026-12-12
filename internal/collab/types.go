@@ -475,9 +475,21 @@ type SidebarPrefs struct {
 	// ShowWaitingChats shows the red row on top of the ticket inbox while visitors wait in live
 	// chat with nobody on it. Off until the member turns it on; the ticket lists keep their own notice.
 	ShowWaitingChats *bool `json:"show_waiting_chats" required:"false" doc:"Default false. Left out: the saved value stays"`
+	// TicketDetails is how the member arranges the details column of an open ticket
+	// ("Ticket details"); nil until they first fold a section there.
 	// MailList is where Mail's list goes while a conversation is open on a wide screen: beside
 	// it, or hidden so the conversation takes the full width. The list button and [ switch it.
 	MailList *string `json:"mail_list" required:"false" enum:"beside,hidden" doc:"Default beside. Left out: the saved value stays"`
+	// TicketDetails is how the member arranges the details column of an open ticket
+	// ("Ticket details"); nil until they first fold a section there.
+	TicketDetails *TicketDetailsPrefs `json:"ticket_details" required:"false" doc:"Null until first saved. Left out: the saved value stays"`
+}
+
+// TicketDetailsPrefs is the member's details column of a ticket.
+type TicketDetailsPrefs struct {
+	// Folded are the folded sections: "properties", "fields", "ollie", "links", "wiki",
+	// "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>".
+	Folded []string `json:"folded" maxItems:"100"`
 }
 
 // SidebarSection is one of the member's own sidebar sections.

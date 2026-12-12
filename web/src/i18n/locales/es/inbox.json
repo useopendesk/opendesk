@@ -431,6 +431,7 @@
   },
   "props": {
     "bar": "Propiedades del ticket",
+    "properties": "Propiedades",
     "contact": "Contacto",
     "changeContact": "Cambiar el contacto",
     "searchContacts": "Buscar contactos",
