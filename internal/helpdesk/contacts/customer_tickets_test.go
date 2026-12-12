@@ -205,4 +205,17 @@ func TestCustomerTicketsSkipWorkspaceAddresses(t *testing.T) {
 	if got := list(mailboxTicket); got.Total != 0 || len(got.Data) != 0 {
 		t.Fatalf("under the workspace's own address: %+v", got)
 	}
+
+	// Another workspace's addresses are a customer like any other here.
+	other := e.NewWorkspace()
+	elsewhere := "help-" + crypto.RandomString(6) + "@vendor.test"
+	e.Exec(`INSERT INTO mailboxes (id, workspace_id, name, email, inbound_kind, forwarding_token, outbound_kind, brand_id)
+		VALUES ($1, $2, 'Help', $3, 'forwarding', $4, 'system', $5)`, uuid.New(), other.ID, elsewhere,
+		"t-"+crypto.RandomString(8), other.BrandID)
+	vendor := newContact(elsewhere, "Vendor")
+	vendorTicket := newTicket(vendor, "Vendor question")
+	vendorEarlier := newTicket(vendor, "Vendor earlier")
+	if got := list(vendorTicket); got.Total != 1 || len(got.Data) != 1 || got.Data[0].ID != vendorEarlier {
+		t.Fatalf("another workspace's address: %+v", got)
+	}
 }
