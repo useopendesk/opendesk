@@ -83,6 +83,8 @@ export type WorkspaceSettings = {
   status_labels?: Partial<Record<TicketStatus, DisplayOverride>>;
   priority_labels?: Partial<Record<Priority, DisplayOverride>>;
   /** The times a ticket's snooze menu offers, in order (at most 8). Absent or empty: in 1 hour, in 4 hours, tomorrow and next week, at 09:00. */
+  /** A snoozed ticket leaves the ticket lists and counts until it wakes, waiting in a Snoozed folder (default false). */
+  snooze_hides?: boolean;
   snooze_presets?: SnoozePreset[];
 };
 /** `hidden` (statuses only): left out of the menus agents pick a status from. */
@@ -1803,6 +1805,8 @@ export type TicketCounts = {
   on_hold: number;
   solved: number;
   spam: number;
+  /** Snoozed tickets (spam excluded): the Snoozed folder. */
+  snoozed?: number;
   views: Record<string, number>;
   /** Every team the caller can see. */
   teams?: Record<string, { open: number; unassigned: number }>;
