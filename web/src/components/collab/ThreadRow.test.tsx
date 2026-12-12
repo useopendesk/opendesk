@@ -39,9 +39,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function render(busy = false) {
+async function render(busy = false, pictures?: ReadonlyMap<string, string>, compact = true) {
   const onOpen = vi.fn();
   const onDraft = vi.fn();
+  const onToggle = vi.fn();
   await act(async () =>
     root.render(
       <TooltipProvider>
@@ -51,18 +52,19 @@ async function render(busy = false) {
           focused={false}
           selected={false}
           selecting={false}
-          compact
+          compact={compact}
           labels={[]}
           ownEmails={new Set()}
           onOpen={onOpen}
-          onToggle={() => undefined}
+          onToggle={onToggle}
           onDraft={onDraft}
           draftBusy={busy}
+          pictures={pictures}
         />
       </TooltipProvider>,
     ),
   );
-  return { onOpen, onDraft };
+  return { onOpen, onDraft, onToggle };
 }
 
 const strip = () => [...host.querySelectorAll<HTMLElement>("span")].find((s) => s.textContent === "AI draft by aidevops")!.parentElement!;
@@ -90,4 +92,40 @@ it("keeps Send, Edit and Discard acting on the draft only, even while busy", asy
   await act(async () => button("Send").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(busy.onOpen).not.toHaveBeenCalled();
   expect(busy.onDraft).not.toHaveBeenCalled();
+});
+
+it("leads with the sender's picture when they are a teammate, and their initials otherwise", async () => {
+  thread = { ...thread, participants: [{ name: "Nora Okafor", email: "Nora@Example.com" }] };
+  await render();
+  expect(host.querySelector("[data-thread-id] img")).toBeNull();
+  await render(false, new Map([["nora@example.com", "https://cdn.example.com/nora.png"]]));
+  expect(host.querySelector<HTMLImageElement>("[data-thread-id] img")?.getAttribute("src")).toBe("https://cdn.example.com/nora.png");
+});
+
+it("selects on a click before the sender's name, with Shift for a range, and opens on a click elsewhere (GH#692)", async () => {
+  for (const compact of [true, false]) {
+    const { onOpen, onToggle } = await render(false, undefined, compact);
+    const lead = host.querySelector<HTMLElement>("[data-row-select]")!;
+    // The unread dot, the picture's slot and the space around them, not only the checkbox.
+    await act(async () => lead.click());
+    await act(async () => lead.querySelector<HTMLElement>("[aria-hidden]")!.click());
+    await act(async () => lead.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })));
+    expect(onToggle.mock.calls).toEqual([
+      [thread, false],
+      [thread, false],
+      [thread, true],
+    ]);
+    expect(onOpen).not.toHaveBeenCalled();
+    await act(async () => [...host.querySelectorAll<HTMLElement>("[data-ph-mask]")].find((s) => s.textContent === thread.subject)!.click());
+    expect(onOpen).toHaveBeenCalledWith(thread);
+    expect(onToggle).toHaveBeenCalledTimes(3);
+  }
+});
+
+it("leaves link addresses and rules drawn with punctuation out of the preview", async () => {
+  thread = { ...thread, snippet: "New device login ( https://click.example.com/f/a/lOn~~/AAD4 ) ************ Sentry ------ weekly report" };
+  await render();
+  const text = host.textContent ?? "";
+  expect(text).toContain("New device login Sentry weekly report");
+  expect(text).not.toContain("https://");
 });
