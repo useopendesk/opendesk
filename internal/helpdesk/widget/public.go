@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -412,7 +413,9 @@ func (h *handler) verifyUser(w widgetRow, userID, userHash string) error {
 	if userID == "" || userHash == "" {
 		return httpx.Validation("user_id and user_hash must be sent together")
 	}
-	if len(w.SecretEnc) == 0 {
+	// A user id never holds a control character, so a company_hash (signed over user_id, a line
+	// break and company.id) is never also the user_hash of some other user id.
+	if strings.IndexFunc(userID, unicode.IsControl) >= 0 || len(w.SecretEnc) == 0 {
 		return errInvalidHash
 	}
 	secret, err := h.d.Box.Open(w.SecretEnc)

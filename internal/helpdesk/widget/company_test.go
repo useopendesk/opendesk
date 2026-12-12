@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/useopendesk/opendesk/internal/crypto"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hdtest"
 )
 
 // TestSessionCompanyHash: a company_hash vouching for the user and the company lets identify
@@ -162,6 +163,10 @@ func TestSessionCompanyHash(t *testing.T) {
 	if f := load("77").Fields; len(f) != 0 {
 		t.Fatalf("a user_hash wrote company fields: %v", f)
 	}
+
+	// A company_hash is no user_hash: the user id it would verify holds a line break, refused.
+	e.Do("POST", "/v1/widget/session", hdtest.Auth{}, map[string]any{"key": ws.WidgetKey,
+		"user_id": "user-1\nacct-new", "user_hash": crypto.HMACHex(secret, "user-1\nacct-new")}).Want(t, 401)
 
 	// Without a verified identity a company_hash does nothing.
 	anon := start(t, e, map[string]any{"key": ws.WidgetKey, "company_hash": crypto.HMACHex(secret, "\nacct-anon"),
