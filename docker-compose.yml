@@ -340,7 +340,7 @@ services:
   ollama:
     <<: *hardening
     profiles: [ollama]
-    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.16}
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.19}
     environment:
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
     volumes:
@@ -349,7 +349,7 @@ services:
 
   ollama-init:
     profiles: [ollama]
-    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.16}
+    image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.19}
     restart: "no"
     logging: *logging
     environment:
