@@ -1,14 +1,21 @@
 ---
 import Icon from '../Icon.astro';
 import Ollie from './Ollie.astro';
+import Backdrop from './Backdrop.astro';
 import LiveWidget from './LiveWidget.astro';
 
 const tabs = [
-  { icon: 'chat', label: 'Chat', title: 'Answer live chats', body: 'Ollie answers from your help center in the customer’s language. Try the chat here.' },
-  { icon: 'squarePen', label: 'Drafts', title: 'Draft a reply', body: 'Edit a draft based on the thread, your articles and saved replies before you send it.' },
-  { icon: 'wrench', label: 'Tools', title: 'Take action in your tools', body: 'Ollie can look up orders over MCP and ask for approval before changing them.' },
-  { icon: 'hand', label: 'Handoff', title: 'Bring in a teammate', body: 'When a customer needs a person, Ollie summarizes the conversation and tags the ticket.' },
+  { icon: 'chat', label: 'Chat', title: 'Answer live chats', body: 'Ollie answers from your help center. Try changing the delivery address in this demo.' },
+  { icon: 'squarePen', label: 'Drafts', title: 'Draft a reply', body: 'Turn the thread and saved replies into a draft. Try a shorter or friendlier version.' },
+  { icon: 'wrench', label: 'Tools', title: 'Take action in your tools', body: 'Check an order over MCP and approve a refund without leaving the conversation.' },
+  { icon: 'hand', label: 'Handoff', title: 'Bring in a teammate', body: 'Ollie hands over a summary, tags and the customer’s next question.' },
 ] as const;
+
+const drafts = [
+  ['Original', 'Hi Hugo, sorry about the double charge. I’ve refunded the second payment in full. You’ll see it on your card within 5 to 10 business days. Your team plan is active.'],
+  ['Shorter', 'Hi Hugo, I’ve refunded the duplicate payment. It’ll reach your card in 5 to 10 business days. Your team plan stays active.'],
+  ['Friendlier', 'Hi Hugo, thanks for catching that! I’m sorry we charged you twice. I’ve refunded the extra payment. It should be back on your card in 5 to 10 business days. You’re all set on the team plan.'],
+];
 ---
 <section id="ollie" class="grid items-center gap-5 lg:grid-cols-[2fr_3fr] lg:gap-x-[7%] lg:gap-y-7" data-tabs>
   <div class="lg:self-end">
@@ -16,22 +23,23 @@ const tabs = [
     <h2 class="h-section mt-5">Meet Ollie, your AI teammate.</h2>
     <div role="tablist" aria-label="What Ollie does" aria-orientation="vertical" class="relative mt-6 grid grid-cols-4 lg:block">
       {tabs.map((tab, i) => (
-        <div class="contents lg:block" role="presentation">
+        <div class="contents lg:relative lg:block" role="presentation">
           <button type="button" role="tab" id={`ollie-tab-${i}`} aria-controls={`ollie-panel-${i}`} aria-describedby={`ollie-info-${i}`}
             aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}
-            class="group peer flex w-full flex-col items-center gap-1 border-b-2 border-line py-3 text-[13px] font-medium tracking-[-0.02em] text-muted transition-colors hover:text-fg aria-selected:border-[var(--c-violet)] aria-selected:text-fg lg:flex-row lg:gap-3 lg:border-b-0 lg:border-l-2 lg:pl-5 lg:text-[16px]">
+            class="group peer flex w-full flex-col items-center gap-1 border-b-2 border-line py-3 text-[13px] font-medium tracking-[-0.02em] text-muted transition-colors hover:text-fg aria-selected:border-[var(--c-violet)] aria-selected:text-fg lg:after:absolute lg:after:inset-0 lg:flex-row lg:gap-3 lg:border-b-0 lg:border-l-2 lg:pb-1 lg:pl-5 lg:text-[16px]">
             <Icon name={tab.icon} size={17} class="group-aria-selected:text-[var(--c-violet)]" />
             <span class="lg:hidden">{tab.label}</span><span class="hidden lg:inline">{tab.title}</span>
           </button>
-          <span id={`ollie-info-${i}`} class="col-span-full row-start-2 hidden pt-3 text-[14px] leading-relaxed text-pretty text-muted peer-aria-selected:block lg:border-l-2 lg:border-[var(--c-violet)] lg:pr-3 lg:pb-3 lg:pl-[49px] lg:pt-0">{tab.body}</span>
+          <span id={`ollie-info-${i}`} class="col-span-full row-start-2 hidden pt-3 text-[14px] leading-relaxed text-pretty text-muted peer-aria-selected:block lg:block lg:border-l-2 lg:border-line lg:pr-3 lg:pb-3 lg:pl-[49px] lg:pt-0 lg:peer-aria-selected:border-[var(--c-violet)]">{tab.body}</span>
         </div>
       ))}
     </div>
   </div>
   <a href="/features/#ai" class="link-arrow order-last justify-self-start lg:order-none lg:self-start">Explore AI features<Icon name="arrowRight" size={14} /></a>
 
-  <div class="demo relative h-[540px] overflow-hidden rounded-2xl sm:h-[580px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
-    <div role="tabpanel" id="ollie-panel-0" aria-labelledby="ollie-tab-0" class="relative mx-auto h-full max-w-[440px]">
+  <div class="demo relative isolate h-[540px] overflow-hidden rounded-2xl sm:h-[618px] lg:col-start-2 lg:row-span-2 lg:row-start-1">
+    <Backdrop name="meadow" sizes="(min-width: 1024px) 650px, 100vw" class="absolute inset-0 -z-10 h-full w-full" />
+    <div role="tabpanel" id="ollie-panel-0" aria-labelledby="ollie-tab-0" class="relative mx-auto h-full max-w-[440px] sm:inset-y-4 sm:h-[calc(100%-32px)]">
       <LiveWidget />
     </div>
     <div role="tabpanel" id="ollie-panel-1" aria-labelledby="ollie-tab-1" hidden>
@@ -40,8 +48,14 @@ const tabs = [
         <p class="py-4 text-body"><strong>Hugo Moreau</strong><br />I upgraded to the team plan this morning and my card was charged twice. Can you fix it?</p>
         <div class="rounded-xl border border-[color-mix(in_oklab,var(--c-violet)_35%,var(--line))] p-4">
           <div class="flex items-center gap-2 text-sm font-medium text-[var(--c-violet)]"><Ollie size={18} thinking />Ollie’s draft</div>
-          <p class="mt-3">Hi Hugo, sorry about the double charge. I’ve refunded the second payment in full. You’ll see it on your card within 5 to 10 business days. Your team plan is active.</p>
-          <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs text-muted"><span class="rounded-md bg-fg px-3 py-1.5 text-bg">Send</span> Shorter <span>Friendlier</span></div>
+          <div class="mt-3 grid" aria-live="polite">
+            {drafts.map(([, text], i) => <p class:list={['col-start-1 row-start-1', i !== 0 && 'invisible']} data-draft>{text}</p>)}
+          </div>
+          <div class="mt-4 flex flex-wrap items-center gap-1 border-t border-line pt-3 text-xs text-muted" role="group" aria-label="Rewrite the sample reply">
+            {drafts.map(([label], i) => (
+              <button type="button" class="rounded-md px-2 py-2 hover:bg-surface aria-pressed:bg-fg aria-pressed:text-bg" aria-pressed={i === 0 ? 'true' : 'false'} data-rewrite>{label}</button>
+            ))}
+          </div>
         </div>
       </article>
     </div>
@@ -53,10 +67,17 @@ const tabs = [
             <li class="flex items-center gap-3"><Icon name="checkCircle" size={16} class="shrink-0 text-ok" />{step}</li>
           ))}
         </ol>
-        <div class="rounded-xl border border-warn/20 bg-warn/5 p-4">
+        <div class="rounded-xl border border-warn/20 bg-warn/5 p-4" data-order>
           <strong>Cancel order #4821 and refund $48.00?</strong>
-          <p class="mt-1 text-muted">This will return the payment to the original card.</p>
-          <div class="mt-4 flex items-center gap-4 text-xs text-muted"><span class="rounded-md bg-fg px-3 py-1.5 text-bg">Approve</span> Decline</div>
+          <p class="mt-1 text-muted">Try approving or declining this sample refund.</p>
+          <div class="mt-4 flex items-center gap-4 text-xs text-muted">
+            <button type="button" class="rounded-md bg-fg px-3 py-2 text-bg" data-approve>Approve</button>
+            <button type="button" class="px-2 py-2 hover:text-fg" data-decline>Decline</button>
+          </div>
+        </div>
+        <div hidden class="rounded-xl bg-surface-2 p-4 ring-1 ring-line" data-outcome>
+          <p role="status"></p>
+          <button type="button" class="mt-3 flex items-center gap-2 text-sm text-muted hover:text-fg" data-retry><Icon name="refresh" size={14} />Try again</button>
         </div>
       </article>
     </div>
@@ -74,13 +95,9 @@ const tabs = [
   </div>
 </section>
 <style>
-  .demo {
-    background:
-      radial-gradient(circle, color-mix(in srgb, var(--c-violet) 14%, transparent) .8px, transparent 1px) center / 16px 16px,
-      radial-gradient(ellipse at 50% 70%, color-mix(in srgb, var(--c-violet) 19%, var(--bg)), transparent 75%),
-      color-mix(in srgb, var(--c-violet) 5%, var(--bg));
-  }
-  .demo > div:not(:first-child, [hidden]) { display: grid; height: 100%; place-items: center; padding: 14px; }
+  .demo { background: var(--surface); }
+  :global(.dark) .demo :global(img) { filter: brightness(.6); }
+  .demo > div[role=tabpanel]:not([hidden], #ollie-panel-0) { display: grid; height: 100%; place-items: center; padding: 14px; overflow-y: auto; }
   article {
     width: min(100%, 470px);
     padding: clamp(14px, 2vw, 24px);
@@ -94,5 +111,40 @@ const tabs = [
   }
   h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
   h3, strong { font-weight: 600; }
+  @media (max-width: 375px) {
+    [data-rewrite] { padding-inline: 5px; font-size: 11px; }
+    #ollie-panel-1 article { padding: 12px; }
+  }
   @keyframes appear { from { opacity: 0; transform: translateY(6px); } }
 </style>
+
+<script>
+  const drafts = document.querySelectorAll<HTMLElement>('[data-draft]');
+  const choices = document.querySelectorAll<HTMLButtonElement>('[data-rewrite]');
+  choices.forEach((button, index) => {
+    button.addEventListener('click', () => {
+      drafts.forEach((draft, i) => draft.classList.toggle('invisible', i !== index));
+      choices.forEach((choice, i) => choice.setAttribute('aria-pressed', String(i === index)));
+    });
+  });
+
+  const order = document.querySelector<HTMLElement>('[data-order]')!;
+  const outcome = document.querySelector<HTMLElement>('[data-outcome]')!;
+  const approve = order.querySelector<HTMLButtonElement>('[data-approve]')!;
+  const retry = outcome.querySelector<HTMLButtonElement>('[data-retry]')!;
+  function decide(approved: boolean) {
+    order.hidden = true;
+    outcome.hidden = false;
+    outcome.querySelector('p')!.textContent = approved
+      ? 'Ollie canceled the sample order and refunded $48.00 to Freya’s original card.'
+      : 'Ollie left the order unchanged and asked Freya how she’d like to proceed.';
+    retry.focus({ preventScroll: true });
+  }
+  approve.addEventListener('click', () => decide(true));
+  order.querySelector('[data-decline]')!.addEventListener('click', () => decide(false));
+  retry.addEventListener('click', () => {
+    order.hidden = false;
+    outcome.hidden = true;
+    approve.focus({ preventScroll: true });
+  });
+</script>

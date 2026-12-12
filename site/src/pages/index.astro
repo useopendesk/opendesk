@@ -4,12 +4,15 @@ import Icon from '../components/Icon.astro';
 import CodeTabs from '../components/CodeTabs.astro';
 import Faq from '../components/Faq.astro';
 import Backdrop from '../components/home/Backdrop.astro';
+import Integrations from '../components/home/Integrations.astro';
+import PlanCards from '../components/PlanCards.astro';
+import ProductTour from '../components/home/ProductTour.astro';
 import HeroStage from '../components/home/HeroStage.astro';
 import OllieShowcase from '../components/home/OllieShowcase.astro';
 import AppsStage from '../components/home/AppsStage.astro';
 import CollabStage from '../components/home/CollabStage.astro';
 import { LINKS, SITE } from '../lib/site';
-import { PLANS, PRO_PRICE, PREMIUM_PRICE } from '../lib/pricing';
+import { PRO_PRICE, PREMIUM_PRICE } from '../lib/pricing';
 
 const softwareJsonLd = {
   '@context': 'https://schema.org',
@@ -40,23 +43,11 @@ const faq = [
   { q: 'Can I take my data with me?', a: 'Yes. You can export data through the REST API. If you host opendesk yourself, you also have direct access to your Postgres database.' },
 ];
 
-const features = [
-  { icon: 'inbox', name: 'Shared inbox', body: 'Read email and live chat in one queue. See who’s already replying so nobody answers twice.', href: '/features/#inbox' },
-  { icon: 'book', name: 'Help center', body: 'Publish an answer once. Customers can find it by searching or asking Ollie in chat.', href: '/features/#knowledge-base' },
-  { icon: 'zap', name: 'Automations', body: 'Route tickets to the right team and flag conversations before a reply is overdue.', href: '/features/#automations' },
-] as const;
-
-const benefits = {
-  free: 'One mailbox for one person',
-  pro: 'Unlimited mailboxes and team mail with Collab',
-  premium: 'More AI usage and storage per seat',
-  self_hosted: 'Every feature on your own servers',
-};
 ---
 <Layout
   title="opendesk · The open-source AI helpdesk"
   preload={{ name: 'green-valley', sizes: '100vw' }}
-  cta={false}
+  cta={{ secondary: { href: LINKS.selfHostQuickstart, label: 'Self-host' } }}
   jsonLd={[softwareJsonLd, {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -66,105 +57,85 @@ const benefits = {
   <HeroStage />
 
   <div class="home mx-auto w-(--home-width)">
-    <section id="product" aria-label="Helpdesk features" class="grid gap-8 py-14 md:grid-cols-3 md:gap-[5%] md:py-18">
-      {features.map((feature) => (
-        <a class="group" href={feature.href}>
-          <h2 class="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.025em]">
-            <Icon name={feature.icon} size={18} />{feature.name}
-            <Icon name="arrowRight" size={14} class="text-subtle transition-transform group-hover:translate-x-1 group-hover:text-fg" />
-          </h2>
-          <p class="mt-2 text-[15px] leading-relaxed text-pretty text-muted">{feature.body}</p>
-        </a>
-      ))}
-    </section>
-
+    <Integrations />
     <OllieShowcase />
+    <ProductTour />
 
     <div class="grid gap-10 md:grid-cols-2 md:gap-6">
       <section id="collab">
-        <div class="scene"><CollabStage /></div>
-        <h2 class="mt-6">Share a thread, keep the rest private.</h2>
+        <div class="scene">
+          <Backdrop name="mist-forest" sizes="(min-width: 768px) 570px, 100vw" class="absolute inset-0 h-full w-full" />
+          <CollabStage />
+        </div>
+        <h2 class="mt-6">Private mail, shared when you choose.</h2>
         <p class="description">Connect Google, Microsoft or IMAP with Collab. Invite a teammate to one conversation while the rest of your mail stays private.</p>
         <a href="/features/#collab" class="link-arrow">Explore Collab<Icon name="arrowRight" size={14} /></a>
       </section>
       <section>
-        <div class="scene"><AppsStage /></div>
+        <div class="scene">
+          <Backdrop name="pines" sizes="(min-width: 768px) 570px, 100vw" class="absolute inset-0 h-full w-full" />
+          <AppsStage />
+        </div>
         <h2 class="mt-6">Take your inbox with you.</h2>
-        <p class="description">Work through tickets with keyboard shortcuts on Mac, Windows or Linux. Pick up a conversation on your iPhone.</p>
-        <a href="/download/" class="link-arrow">Get the apps<Icon name="arrowRight" size={14} /></a>
+        <p class="description">Work through tickets with keyboard shortcuts and native notifications on Mac, Windows or Linux. The iPhone app is coming soon.</p>
+        <a href="/download/" class="link-arrow">Get the desktop app<Icon name="arrowRight" size={14} /></a>
       </section>
     </div>
 
     <section id="open-source" class="grid items-center gap-8 lg:grid-cols-[3fr_2fr] lg:gap-[8%]">
       <div class="lg:order-last">
         <a class="mb-5 inline-flex items-center gap-2 text-[14px] font-medium text-muted hover:text-fg" href={LINKS.github}><Icon name="github" size={19} />useopendesk/opendesk<Icon name="arrowUpRight" size={14} /></a>
-        <h2 class="h-section">Host it yourself.</h2>
-        <p class="description">We publish the code behind opendesk Cloud under Apache 2.0. Run it on your server, connect a local AI model and build on the same API our apps use.</p>
-        <div class="flex flex-wrap gap-x-6 gap-y-3">
-          <a class="link-arrow" href={LINKS.selfHostQuickstart}>Self-hosting guide<Icon name="arrowUpRight" size={14} /></a>
-          <a class="link-arrow" href="/open-source/">Open source<Icon name="arrowRight" size={14} /></a>
+        <h2 class="h-section">Open source. Yours to run.</h2>
+        <p class="description">Run the same code as opendesk Cloud on your own server. Keep your data in Postgres, connect a local model and build on the API our apps use.</p>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <a class="btn btn-primary rounded-lg" href={LINKS.selfHostQuickstart}>Self-hosting guide<Icon name="arrowUpRight" size={14} /></a>
+          <a class="link-arrow" href="/open-source/">About the project<Icon name="arrowRight" size={14} /></a>
         </div>
       </div>
-      <CodeTabs />
-    </section>
-
-    <section id="pricing" class="split">
-      <div>
-        <h2 class="h-section">Start free.</h2>
-        <p class="description">Every plan includes Ollie. On paid plans, you only pay for people who reply to customers. Viewers are free.</p>
-        <a href="/pricing/#compare" class="link-arrow">Compare plans and AI usage<Icon name="arrowRight" size={14} /></a>
+      <div class="scene isolate p-3 sm:p-8">
+        <Backdrop name="roadside" sizes="(min-width: 1024px) 640px, 100vw" class="absolute inset-0 -z-10 h-full w-full" />
+        <CodeTabs />
       </div>
-      <ul class="divide-y divide-line">
-        {PLANS.map((plan) => (
-          <li>
-            <a href={plan.id === 'self_hosted' ? plan.cta.href : '/pricing/#plans'} class="group grid grid-cols-[1fr_auto_auto] items-center gap-3 py-5 sm:gap-6">
-              <div>
-                <h3 class="font-semibold tracking-[-0.02em]">{plan.name}</h3>
-                <div class="mt-1 text-[14px] text-muted">{benefits[plan.id]}</div>
-              </div>
-              <div class="text-right">
-                <div class="text-[23px] font-medium tracking-[-0.04em]">{plan.price}</div>
-                <div class="text-[12px] text-muted">{plan.unit}</div>
-              </div>
-              <Icon name={plan.id === 'self_hosted' ? 'arrowUpRight' : 'arrowRight'} size={16} class="text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-fg" />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-
-    <section class="split">
-      <div>
-        <h2 class="h-section">Common questions</h2>
-        <a href="/contact/" class="link-arrow mt-5">Ask us a question<Icon name="arrowRight" size={14} /></a>
-      </div>
-      <Faq items={faq} compact />
     </section>
   </div>
 
-  <section class="closing relative isolate flex flex-col items-center overflow-hidden px-4 text-center">
-    <div class="absolute inset-0 -z-10">
-      <Backdrop name="green-valley" sizes="100vw" class="h-full w-full object-center" />
+  <section id="pricing" class="container-page">
+    <div class="flex flex-col items-center text-center">
+      <div class="label flex items-center gap-2"><span class="dot"></span>Pricing</div>
+      <h2 class="mt-5 text-balance text-[36px] font-semibold leading-[1.02] tracking-[-0.045em] text-fg md:text-[56px]">Start free. Add seats as you grow.</h2>
+      <p class="lede mt-5 max-w-[540px]">Every plan includes Ollie. Choose Pro or Premium for your team’s own mail accounts, or self-host with every feature.</p>
     </div>
-    <h2 class="h-section">Bring your team into one inbox.</h2>
-    <div class="mt-7 flex flex-wrap justify-center gap-3">
-      <a href={LINKS.signup} class="btn btn-primary rounded-lg">Start for free<Icon name="arrowRight" size={15} /></a>
-      <a href={LINKS.selfHostQuickstart} class="btn btn-ghost rounded-lg">Self-host<Icon name="arrowUpRight" size={15} /></a>
+    <PlanCards class="mt-12 md:mt-16" />
+    <div class="mt-8 flex flex-wrap items-center justify-between gap-4 px-1">
+      <p class="text-[14px] text-muted">Pro and Premium are billed per user who answers customers. Viewers are free.</p>
+      <a href="/pricing/" class="link-arrow">Compare plans and AI pricing<Icon name="arrowRight" size={14} /></a>
     </div>
+  </section>
+
+  <section class="split mx-auto w-(--home-width)">
+    <div>
+      <h2 class="h-section">Common questions</h2>
+      <a href="/contact/" class="link-arrow mt-5">Ask us a question<Icon name="arrowRight" size={14} /></a>
+    </div>
+    <Faq items={faq} compact />
   </section>
 </Layout>
 
 <style>
-  .home { --space: clamp(56px, 6vw, 88px); }
-  .home > :global(section), .home > div { scroll-margin-top: var(--header-height); }
-  .home > :global(section:not(:first-child)), .home > div { border-top: 1px solid var(--line); padding-block: var(--space); }
+  .home > :global(:not(:first-child)), .split, #pricing {
+    scroll-margin-top: var(--header-height);
+    border-top: 1px solid var(--line);
+    padding-block: clamp(56px, 6vw, 88px);
+  }
   .home .description { max-width: 48ch; margin-block: 16px 22px; color: var(--muted); line-height: 1.6; text-wrap: pretty; }
   .scene {
+    position: relative;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: 16px;
     background: linear-gradient(135deg, var(--surface-2), color-mix(in srgb, var(--info) 9%, var(--surface)));
     box-shadow: inset 0 0 0 1px var(--line-soft);
   }
+  :global(.dark) .scene > :global(picture img) { filter: brightness(.6); }
   .scene + h2 { font-size: clamp(22px, 2vw, 28px); font-weight: 600; line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
   #collab { scroll-margin-top: calc(var(--header-height) + 24px); }
   .split { display: grid; gap: 24px; }
@@ -172,11 +143,6 @@ const benefits = {
     .split { grid-template-columns: 2fr 3fr; gap: 8%; }
     .split > div { padding-top: 10px; }
   }
-  .closing { padding-block: 64px clamp(115px, 13vw, 215px); }
-  .closing > div:first-child {
-    mask-image: linear-gradient(transparent, #0003 29%, black 80%);
-  }
-  :global(.dark) .closing :global(img) { filter: brightness(.55); }
 </style>
 <script>
   import { initLive } from '../lib/live';

@@ -2,13 +2,15 @@
 import { Code } from 'astro:components';
 import { monoDark } from '../lib/shiki.mjs';
 import { CREATE_TICKET, WEBHOOK, REALTIME } from '../lib/samples';
+import Icon from './Icon.astro';
+import { LINKS } from '../lib/site';
 import CopyCommand from './CopyCommand.astro';
 
 const tabs = [
-  { label: 'Self-host' },
-  { label: 'API', lang: 'bash', code: CREATE_TICKET },
-  { label: 'Webhook', lang: 'http', code: WEBHOOK },
-  { label: 'Realtime', lang: 'js', code: REALTIME },
+  { label: 'Self-host', href: LINKS.selfHosting, link: 'Deployment options' },
+  { label: 'API', lang: 'bash', code: CREATE_TICKET, href: LINKS.apiReference, link: 'API reference' },
+  { label: 'Webhook', lang: 'http', code: WEBHOOK, href: `${LINKS.docs}/api/webhooks/`, link: 'Webhook guide' },
+  { label: 'Realtime', lang: 'js', code: REALTIME, href: `${LINKS.docs}/api/realtime/`, link: 'Realtime guide' },
 ] as const;
 const steps = [
   'Release signature verified',
@@ -27,16 +29,22 @@ const steps = [
     ))}
   </div>
   {tabs.map((t, i) => (
-    <div role="tabpanel" id={`home-code-panel-${i}`} aria-labelledby={`home-code-tab-${i}`} hidden={i !== 0} class="od-code h-[300px] overflow-auto">
-      {'code' in t ? <Code code={t.code} lang={t.lang} theme={monoDark} /> : (
-        <div class="px-4 py-6 font-mono text-[12px] sm:px-6 sm:text-[13px]">
-          <CopyCommand tone="inverse" class="h-auto min-h-11 py-1 [&_code]:whitespace-normal [&_code]:break-all [&_code]:text-[clamp(11px,1.05vw,13px)]" />
-          <ul class="my-6 space-y-2.5 text-body">
-            {steps.map((step) => <li class="flex gap-3"><span class="text-ok">✓</span>{step}</li>)}
-          </ul>
-          <div class="text-muted">Open <span class="text-fg">https://desk.example.com</span><span class="od-caret"></span></div>
-        </div>
-      )}
+    <div role="tabpanel" id={`home-code-panel-${i}`} aria-labelledby={`home-code-tab-${i}`} hidden={i !== 0}>
+      <div class="od-code h-[300px] overflow-auto">
+        {'code' in t ? <Code code={t.code} lang={t.lang} theme={monoDark} /> : (
+          <div class="px-4 py-6 font-mono text-[12px] sm:px-6 sm:text-[13px]">
+            <CopyCommand tone="inverse" class="h-auto min-h-11 py-1 [&_code]:whitespace-normal [&_code]:break-all [&_code]:text-[clamp(11px,1.05vw,13px)]" />
+            <ul class="my-6 space-y-2.5 text-body">
+              {steps.map((step) => <li class="flex gap-3"><span class="text-ok">✓</span>{step}</li>)}
+            </ul>
+            <div class="text-muted">Open <span class="text-fg">https://desk.example.com</span><span class="od-caret"></span></div>
+          </div>
+        )}
+      </div>
+      <div class="flex items-center justify-between border-t border-line px-5 py-3 text-[12px] text-muted">
+        <a href={t.href} class="inline-flex items-center gap-1.5 hover:text-fg">{t.link}<Icon name="arrowUpRight" size={13} /></a>
+        <a class="inline-flex items-center gap-1.5 hover:text-fg" href={LINKS.license}><Icon name="scale" size={14} />Apache 2.0</a>
+      </div>
     </div>
   ))}
 </div>
