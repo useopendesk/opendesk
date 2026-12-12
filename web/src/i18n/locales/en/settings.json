@@ -349,6 +349,15 @@
       "h12": "12-hour (2:05 PM)",
       "h24": "24-hour (14:05)",
       "saved": "Time format saved"
+    },
+    "inbox": {
+      "title": "Inbox",
+      "hint": "Applies to your account, in every browser.",
+      "label": "Inbox layout",
+      "labelHint": "On a wide screen. Split view shows a preview of the focused ticket beside the list. List view shows the list alone, and a click opens the ticket.",
+      "split": "Split view",
+      "list": "List view",
+      "saved": "Inbox layout saved"
     }
   },
   "pages": {

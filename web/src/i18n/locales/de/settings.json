@@ -349,6 +349,15 @@
       "h12": "12 Stunden (2:05 PM)",
       "h24": "24 Stunden (14:05)",
       "saved": "Zeitformat gespeichert"
+    },
+    "inbox": {
+      "title": "Posteingang",
+      "hint": "Gilt für dein Konto, in jedem Browser.",
+      "label": "Posteingang-Layout",
+      "labelHint": "Auf einem breiten Bildschirm. Die geteilte Ansicht zeigt neben der Liste eine Vorschau des ausgewählten Tickets. Die Listenansicht zeigt nur die Liste, ein Klick öffnet das Ticket.",
+      "split": "Geteilte Ansicht",
+      "list": "Listenansicht",
+      "saved": "Posteingang-Layout gespeichert"
     }
   },
   "pages": {

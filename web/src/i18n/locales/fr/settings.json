@@ -339,6 +339,15 @@
       "light": "Clair",
       "dark": "Sombre",
       "system": "Système"
+    },
+    "inbox": {
+      "title": "Boîte de réception",
+      "hint": "S'applique à votre compte, dans tous les navigateurs.",
+      "label": "Disposition de la boîte de réception",
+      "labelHint": "Sur un grand écran. La vue scindée affiche à côté de la liste un aperçu du ticket sélectionné. La vue liste affiche la liste seule, et un clic ouvre le ticket.",
+      "split": "Vue scindée",
+      "list": "Vue liste",
+      "saved": "Disposition de la boîte de réception enregistrée"
     }
   },
   "pages": {
