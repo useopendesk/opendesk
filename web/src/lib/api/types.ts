@@ -899,7 +899,9 @@ export type ActionType =
   | "set_reply_address"
   | "set_field"
   /** value: a procedure id; Ollie runs it on the ticket (contracts/ai.md "Automations"). Not on ticket_updated. */
-  | "run_procedure";
+  | "run_procedure"
+  /** value: a webhook id; one automation.webhook delivery to that webhook alone (contracts/events.md "Automation webhooks"). */
+  | "send_webhook";
 /**
  * set_field: `field` is the ticket field key, `value` its string form ("12.5", "true", "2026-10-11", "a,b"; "" clears).
  * merge_into_open_ticket: `same_subject` merges only into a ticket with the same subject (contracts/api.md).
