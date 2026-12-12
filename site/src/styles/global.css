@@ -11,6 +11,13 @@
  * as small semantic dots and badges, never as brand colour.
  */
 :root {
+  --header-height: 52px;
+  --home-width: min(92%, 1160px);
+  @media (min-width: 1024px) {
+    --header-height: 56px;
+    --home-width: min(84%, 1160px);
+  }
+
   --ink: #0a0a0a;
   --coal: #171717;
   --charcoal: #262626;
