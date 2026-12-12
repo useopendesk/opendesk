@@ -3692,6 +3692,50 @@ export type MailThreadDetail = {
   unused_ai_drafts?: (AIDraftRef & { outcome_at: string })[];
   /** You follow it: it is in your Mentions box (contracts/collab.md "Mentions"). */
   following?: boolean;
+  /** Its next follow-up, whoever scheduled it (contracts/collab.md "Follow-ups"). */
+  follow_up?: MailThreadFollowUp | null;
+};
+
+export type MailThreadFollowUp = {
+  id: string;
+  /** 1 or 2: the second goes after the first when there is still no reply. */
+  step: number;
+  due_at: string;
+  by: UserRef | null;
+  mine: boolean;
+  /** The text it sends. */
+  body_html: string;
+};
+
+/** Your follow-up texts (contracts/collab.md "Follow-ups"). */
+export type MailFollowUpSettings = {
+  /** The first follow-up has text, so a send can ask for follow-ups. */
+  configured: boolean;
+  first_html: string;
+  /** "" no second follow-up. */
+  second_html: string;
+  second_after_hours: number;
+  skip_weekends: boolean;
+};
+
+export type MailFollowUpSettingsBody = Omit<MailFollowUpSettings, "configured">;
+
+export type MailFollowUpStatus = "scheduled" | "sending" | "sent" | "replied" | "stopped" | "cancelled" | "failed";
+
+/** One of your follow-ups. */
+export type MailFollowUp = {
+  id: string;
+  account_id: string;
+  thread_id: string;
+  subject: string;
+  /** Who the email it follows went to. */
+  to: MailAddress[];
+  step: number;
+  due_at: string;
+  status: MailFollowUpStatus;
+  /** Why it failed. */
+  reason: string;
+  ended_at: string | null;
 };
 
 /** One address across the conversations you see (contracts/collab.md "People"). */
@@ -3762,7 +3806,11 @@ export type SidebarPrefs = {
   icons: Record<string, string>;
   /** The red row on top of the ticket inbox while visitors wait in live chat with nobody on it. Default false. */
   show_waiting_chats: boolean;
+  /** Mail's list while a conversation is open on a wide screen: beside it, or hidden so the conversation takes the full width. Default "beside". */
+  mail_list: MailListPlace;
 };
+
+export type MailListPlace = "beside" | "hidden";
 
 /** A row of a member's own section: a Space row of this workspace. */
 export type SidebarItem = Omit<SpaceItem, "workspace_id" | "kind" | "rows" | "hidden"> & { kind: Exclude<SpaceItemKind, "section" | "everywhere"> };
