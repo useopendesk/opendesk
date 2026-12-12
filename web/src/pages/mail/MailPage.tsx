@@ -46,7 +46,7 @@ import { dayLabel } from "@/lib/format";
 import { compose } from "@/lib/collab/compose";
 import { addressNumbers } from "@/lib/collab/badges";
 import { accountCategories, categoryTabs, movableToCategory, PRIMARY, ruleSender } from "@/lib/collab/categories";
-import { assignChanges, useAllFolders, useAssignThreads, useCanAct, useMailAccounts, useSelectEvery, useSidebarPrefs, useThreadAction } from "@/lib/collab/hooks";
+import { assignChanges, useAllFolders, useAssignThreads, useCanAct, useMailAccounts, useSaveSidebarPrefs, useSelectEvery, useSidebarPrefs, useThreadAction } from "@/lib/collab/hooks";
 import { type ComposeMode } from "@/lib/collab/recipients";
 import { identitiesOf, ownEmails as ownEmailsOf } from "@/lib/collab/identities";
 import { useSyncNow } from "@/lib/collab/syncNow";
@@ -84,7 +84,8 @@ import { ThreadView, type ThreadViewHandle } from "@/components/collab/ThreadVie
 
 const NO_LABELS: MailFolder[] = [];
 
-type ActOpts = { folderId?: string; category?: string; label?: string; silent?: boolean; until?: string };
+/** `keepSelection`: the action is on the open conversation, not on the list's selection, which it leaves alone. */
+type ActOpts = { folderId?: string; category?: string; label?: string; silent?: boolean; until?: string; keepSelection?: boolean };
 
 const toastKey: Partial<Record<MailThreadAction, "archived" | "trashed" | "spammed" | "moved" | "inboxed" | "notSpam" | "snoozed" | "done" | "needsAction" | "labeled" | "starred">> = {
   snooze: "snoozed",
@@ -141,6 +142,7 @@ export default function MailPage() {
   const { data: counts } = useQuery(q.mailCounts());
   const { data: workspace } = useQuery(q.workspace());
   const prefs = useSidebarPrefs();
+  const savePrefs = useSaveSidebarPrefs();
   const folderMap = useAllFolders(accounts);
   const action = useThreadAction();
   const confirm = useConfirm();
@@ -232,6 +234,10 @@ export default function MailPage() {
   );
   const open = useCallback((x: MailThread | undefined) => x && go(x.id), [go]);
   const close = useCallback(() => go(undefined), [go]);
+  // Hiding the list gives an open conversation the full width; it comes back when the conversation closes.
+  // The member's choice (SidebarPrefs.mail_list, also in Settings → Profile), so it follows them to every browser.
+  const listOpen = prefs.mail_list !== "hidden";
+  const toggleList = () => savePrefs.mutate({ ...prefs, mail_list: listOpen ? "hidden" : "beside" });
 
   const setQuery = (v: string) => {
     const next: MailSearch = { ...search, q: v.trim() || undefined };
@@ -348,7 +354,16 @@ export default function MailPage() {
         if (next) go(next.id, true, true);
         else close();
       }
-      setSelected((s) => (s.size ? new Set() : s));
+      // What it acted on leaves the selection (all of it, for the selection's own actions); the rest
+      // stays selected, so a row's hover button or the open conversation does not undo a selection (GH#692).
+      if (!opts.keepSelection) {
+        const acted = new Set(all.map((x) => x.id));
+        setSelected((s) => {
+          if (!s.size) return s;
+          const next = new Set([...s].filter((id) => !acted.has(id)));
+          return next.size === s.size ? s : next;
+        });
+      }
       action.mutate(
         { ids, action: a, folderId: opts.folderId, category: opts.category, until: opts.until },
         {
@@ -457,7 +472,8 @@ export default function MailPage() {
     (a: MailThreadAction, opts?: ActOpts) => {
       if (!openId) return;
       const x = threads.find((y) => y.id === openId) ?? qc.getQueryData<{ thread: MailThread }>(qk.mailThread(openId))?.thread;
-      if (x) act([x], a, opts);
+      // Opening reads it (useReadOnOpen) and its header acts on it alone: the list's selection stays.
+      if (x) act([x], a, { ...opts, keepSelection: true });
     },
     [openId, threads, qc, act],
   );
@@ -823,6 +839,7 @@ export default function MailPage() {
     "global.new": () => compose.open({ accountId: account?.id ?? folderAccount?.id }),
     "mail.comment": () => openId && threadRef.current?.comment(),
     "mail.people": () => openId && threadRef.current?.people(),
+    "mail.list": () => openId && toggleList(),
     "mail.search": () => {
       setSearchOpen(true);
       requestAnimationFrame(() => searchRef.current?.focus());
@@ -985,7 +1002,10 @@ export default function MailPage() {
     <div className="relative flex h-full min-h-0">
       <section
         aria-label={title}
-        className={cn("relative flex min-h-0 flex-col", split ? "hidden w-[360px] shrink-0 border-r border-line lg:flex xl:w-[380px]" : "min-w-0 flex-1")}
+        className={cn(
+          "relative flex min-h-0 flex-col",
+          !split ? "min-w-0 flex-1" : listOpen ? "hidden w-[360px] shrink-0 border-r border-line lg:flex xl:w-[380px]" : "hidden",
+        )}
       >
         {compact ? (
           // Beside an open conversation, and on a phone: the page's name, what is waiting, and search when asked for.
@@ -1264,6 +1284,8 @@ export default function MailPage() {
             ref={threadRef}
             threadId={openId}
             onClose={close}
+            listOpen={listOpen}
+            onToggleList={toggleList}
             onPrev={idx > 0 ? () => open(threads[idx - 1]) : undefined}
             onNext={idx >= 0 && idx < threads.length - 1 ? () => open(threads[idx + 1]) : undefined}
             position={idx >= 0 ? { index: idx + 1, total: threads.length } : undefined}
