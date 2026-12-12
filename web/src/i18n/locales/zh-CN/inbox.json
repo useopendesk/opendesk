@@ -469,6 +469,7 @@
     "status": "<b>{{who}}</b> 把工单标记为<b>{{status}}</b>",
     "statusKept": "状态保持为<b>{{status}}</b>：回复未通过发件人验证",
     "statusThread": "侧边会话中的一条答复重新打开了这个工单",
+    "statusNotDelivered": "一条未送达客户的回复重新打开了这个工单",
     "threadStarted": "<b>{{who}}</b> 发起了侧边会话 <b>{{subject}}</b>，收件人为 <m>{{to}}</m>",
     "threadClosed": "<b>{{who}}</b> 关闭了侧边会话<b>{{subject}}</b>",
     "threadReopened": "<b>{{who}}</b> 重新打开了侧边会话<b>{{subject}}</b>",

@@ -541,6 +541,7 @@
     "status": "Označeno jako <b>{{status}}</b> uživatelem <b>{{who}}</b>",
     "statusKept": "Stav ponechán jako <b>{{status}}</b>: odpověď neprošla ověřením odesílatele",
     "statusThread": "Odpověď ve vedlejší konverzaci znovu otevřela tento tiket",
+    "statusNotDelivered": "Odpověď, která nebyla doručena zákazníkovi, znovu otevřela tento tiket",
     "threadStarted": "Vedlejší konverzace <b>{{subject}}</b> s účastníkem <m>{{to}}</m> zahájena uživatelem <b>{{who}}</b>",
     "threadClosed": "Vedlejší konverzace <b>{{subject}}</b> uzavřena uživatelem <b>{{who}}</b>",
     "threadReopened": "Vedlejší konverzace <b>{{subject}}</b> znovu otevřena uživatelem <b>{{who}}</b>",

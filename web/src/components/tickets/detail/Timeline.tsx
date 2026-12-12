@@ -133,6 +133,10 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
         // An answer in a third-party thread brought a waiting ticket back.
         return { icon: <MessagesSquare />, text: line("activity.statusThread") };
       }
+      if (d.reason === "reply_not_delivered") {
+        // A reply that did not reach the customer brought the ticket back.
+        return { icon: <MailX />, hue: "red", text: line("activity.statusNotDelivered") };
+      }
       if (d.reason === "sender_unverified") {
         // A reply that failed sender checks did not reopen the ticket.
         return {
