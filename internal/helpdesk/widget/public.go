@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -261,6 +262,7 @@ type widgetSessionInput struct {
 		Name         string         `json:"name,omitempty" maxLength:"200"`
 		UserID       string         `json:"user_id,omitempty" maxLength:"200"`
 		UserHash     string         `json:"user_hash,omitempty" maxLength:"128"`
+		CompanyHash  string         `json:"company_hash,omitempty" maxLength:"128" doc:"hex HMAC-SHA256(widget_secret, user_id + \"\\n\" + company.id): your server vouches that the user belongs to that company, so identify may create it and set its widget_ fields. A missing or wrong hash leaves the company a claim, linked only"`
 		AvatarURL    string         `json:"avatar_url,omitempty" maxLength:"2000" doc:"https picture of the signed-in user; used only with a valid user_hash"`
 		Phone        string         `json:"phone,omitempty" maxLength:"200" doc:"The signed-in user's phone number (up to 50 characters, else ignored); used only with a valid user_hash, and only when the contact has none yet"`
 		Company      *widgetCompany `json:"company,omitempty" doc:"The signed-in user's account in your product; used only with a valid user_hash"`
@@ -268,12 +270,16 @@ type widgetSessionInput struct {
 	}
 }
 
-// widgetCompany is the account a signed-in user belongs to in the host product. Only the id
-// is read; other keys a page sends along (a name, a domain) are accepted and ignored, so the
-// session never fails over them.
+// widgetCompany is the account a signed-in user belongs to in the host product. The id links
+// the contact; the name, domain and fields are read only when company_hash vouches for the user
+// and this id (syncCompany). They are not typed, and other keys a page sends along are accepted
+// and ignored, so the session never fails over them.
 type widgetCompany struct {
-	_  struct{} `additionalProperties:"true"`
-	ID string   `json:"id" maxLength:"200" doc:"Your own id for the account. The contact is linked to the workspace's company with this external_id; an unknown id links nothing. A company is never created or changed from here"`
+	_      struct{} `additionalProperties:"true"`
+	ID     string   `json:"id" maxLength:"200" doc:"Your own id for the account. The contact is linked to the workspace's company with this external_id; an unknown id links nothing, unless company_hash is valid, which creates the company"`
+	Name   any      `json:"name,omitempty" doc:"A string: the name of a company created with a valid company_hash (else it is named after id). An existing company's name is never changed"`
+	Domain any      `json:"domain,omitempty" doc:"A string: the domain of a company created with a valid company_hash, unless another company has it. An existing company's domain is never changed"`
+	Fields any      `json:"fields,omitempty" doc:"An object: company custom fields to set, by key; used only with a valid company_hash, and only fields whose key starts with widget_ (anything else is ignored)"`
 }
 
 type widgetSession struct {
@@ -380,7 +386,8 @@ func (h *handler) registerPublic(api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "widget-session", Method: http.MethodPost, Path: "/v1/widget/session",
 		Summary: "Start or resume a chat widget session", Tags: []string{"Widget"}, Security: []map[string][]string{},
 		Description: "Returns a visitor token for the widget API and a short-lived realtime token. " +
-			"user_hash = hex HMAC-SHA256(widget_secret, user_id) marks the visitor verified.",
+			"user_hash = hex HMAC-SHA256(widget_secret, user_id) marks the visitor verified. " +
+			"company_hash = hex HMAC-SHA256(widget_secret, user_id + \"\\n\" + company.id) lets a verified identify create that company and set its widget_ fields.",
 		Middlewares: huma.Middlewares{h.withClientIP}},
 		h.session)
 
@@ -407,7 +414,9 @@ func (h *handler) verifyUser(w widgetRow, userID, userHash string) error {
 	if userID == "" || userHash == "" {
 		return httpx.Validation("user_id and user_hash must be sent together")
 	}
-	if len(w.SecretEnc) == 0 {
+	// A user id never holds a control character, so a company_hash (signed over user_id, a line
+	// break and company.id) is never also the user_hash of some other user id.
+	if strings.IndexFunc(userID, unicode.IsControl) >= 0 || len(w.SecretEnc) == 0 {
 		return errInvalidHash
 	}
 	secret, err := h.d.Box.Open(w.SecretEnc)
@@ -540,6 +549,11 @@ func (h *handler) session(ctx context.Context, in *widgetSessionInput) (*widgetS
 				if err := publishContact(ctx, tx, wid, contactID, "contact.updated"); err != nil {
 					return err
 				}
+			}
+		}
+		if verified {
+			if err := h.syncCompany(ctx, tx, g, contactID, userID, b.Company, b.CompanyHash); err != nil {
+				return err
 			}
 		}
 		c, err := domain.LoadContact(ctx, tx, wid, contactID)
