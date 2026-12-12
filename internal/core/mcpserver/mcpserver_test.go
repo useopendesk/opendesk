@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/collab"
 	"github.com/useopendesk/opendesk/internal/core"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk"
@@ -46,6 +47,7 @@ func newEnv(t *testing.T) *env {
 	d := *base
 	cfg := *base.Cfg
 	cfg.CORSOrigins = []string{appOrigin}
+	cfg.Collab = true
 	d.Cfg = &cfg
 	// Rate limits per test, not per process.
 	d.Limiter = httpx.NewLimiter()
@@ -58,6 +60,7 @@ func newEnv(t *testing.T) *env {
 	api := humachi.New(r, huma.DefaultConfig("opendesk test", "test"))
 	core.Register(&d, api, r)
 	helpdesk.Register(&d, api, r)
+	collab.Register(&d, api, r)
 	Register(&d, api, r)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
@@ -259,6 +262,14 @@ func TestToolsFollowScopes(t *testing.T) {
 	if got = toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeSettingsRead))); !slices.Equal(got, []string{"api_read", "describe_api", "find_api"}) {
 		t.Fatalf("settings:read tools: %v", got)
 	}
+	got = toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeCollabDraft)))
+	if !slices.Contains(got, "upload_collab_attachment") || slices.Contains(got, "upload_attachment") || slices.Contains(got, "reply_to_ticket") {
+		t.Fatalf("collab:draft tools: %v", got)
+	}
+	got = toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeTicketsWrite)))
+	if !slices.Contains(got, "upload_attachment") || slices.Contains(got, "upload_collab_attachment") {
+		t.Fatalf("tickets:write tools: %v", got)
+	}
 
 	s := e.session(e.APIKey(e.WS, auth.AllScopes...))
 	res, err := s.ListTools(e.Ctx, nil)
@@ -270,7 +281,7 @@ func TestToolsFollowScopes(t *testing.T) {
 		"search_companies", "get_company", "create_company", "update_company", "search_knowledge", "create_kb_draft",
 		"find_api", "describe_api", "api_read", "api_write",
 		"search_wiki", "get_wiki_page", "create_wiki_page", "update_wiki_page", "get_report",
-		"list_collab_conversations", "get_collab_conversation", "draft_collab_reply", "claim_collab_conversation", "release_collab_conversation",
+		"list_collab_conversations", "get_collab_conversation", "upload_collab_attachment", "draft_collab_reply", "claim_collab_conversation", "release_collab_conversation",
 		"add_collab_note", "list_collab_draft_outcomes"}
 	var names []string
 	for _, tl := range res.Tools {
