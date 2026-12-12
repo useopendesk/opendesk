@@ -178,6 +178,15 @@ Give each contact and company the id your own system uses as its `external_id`. 
 
 Creating a contact whose email or `external_id` another contact already has, or a company whose domain or `external_id` is taken, fails with `already_exists` and returns that record as `existing`, so the client can update it. Pass `if_exists: "update"` to update it in the same call. Updates never drop labels or field values you did not name. Deleting, merging and blocking contacts stay in the app (or the API bridge, with the same permissions).
 
+### Organize OpenDesk Mail
+
+Enable `collab:organize` in **Settings → API keys** and select the mail accounts the key may organize. Presets leave it off. Its access follows the key creator's current role and account visibility. You can give a key this scope independently of `collab:draft`.
+
+- `list_collab_organization_accounts` lists the selected accounts the creator can still see.
+- `list_collab_conversations` and `get_collab_conversation` can find and read conversations on these accounts with an organization-only key.
+- `list_collab_destination_folders` lists eligible folders in a selected account.
+- `archive_collab_conversation` and `move_collab_conversation` use the Mail UI's actions. Moves use existing folders in the conversation's account. OpenDesk queues provider sync and records the action and key in the audit log.
+
 ### The API bridge
 
 The tools above cover the everyday work. For anything else the API can do, such as saved replies, views, automations, SLA policies or merging tickets, the client can use the bridge: `find_api` searches the API's routes, `describe_api` shows one route's parameters and body, and `api_read` and `api_write` call it. Each call runs as the key or the connected person, with the same permissions, checks and history as the API itself.

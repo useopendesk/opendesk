@@ -27,11 +27,14 @@ const (
 
 func collabTools() []*tool {
 	scopes := []string{auth.ScopeCollabDraft}
+	mailReader := func(p *auth.Principal) bool {
+		return p.Kind == auth.KindAPIKey && (p.HasScope(auth.ScopeCollabDraft) || p.HasScope(auth.ScopeCollabOrganize))
+	}
 	return []*tool{
 		{
-			Name: "list_collab_conversations", Title: "List mail conversations", Scopes: scopes, ReadOnly: true, Idempotent: true,
+			Name: "list_collab_conversations", Title: "List mail conversations", Offer: mailReader, ReadOnly: true, Idempotent: true,
 			Description: "List the Collab email conversations the member who created your API key sees, newest activity first: " + collabBoxes + ". " +
-				"Reading changes nothing: a conversation stays unread for the team. Returns up to 50 (default 20) and next_cursor when there are more.",
+				"An organization-only key sees only its selected accounts. Reading changes nothing. Returns up to 50 (default 20) and next_cursor when there are more.",
 			Schema: obj(map[string]any{
 				"box":        enum("Which conversations (default inbox).", "inbox", "unread", "assigned", "shared", "starred", "all"),
 				"account_id": str("Only this mail account's conversations."),
@@ -42,7 +45,7 @@ func collabTools() []*tool {
 			Run: listCollabConversations,
 		},
 		{
-			Name: "get_collab_conversation", Title: "Read a mail conversation", Scopes: scopes, ReadOnly: true, Idempotent: true,
+			Name: "get_collab_conversation", Title: "Read a mail conversation", Offer: mailReader, ReadOnly: true, Idempotent: true,
 			Description: "Read one Collab conversation: its account and send-from addresses, its messages as plain text in order (drafts marked, " +
 				"with drafted_by_ai on drafts an AI key saved) and the team's internal comments. Reading does not mark it read. " +
 				"Long conversations keep the latest 50 messages.",

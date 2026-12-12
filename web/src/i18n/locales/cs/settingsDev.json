@@ -165,6 +165,15 @@
       "save": "Uložit",
       "error": "Bota klíče se nepodařilo změnit"
     },
+    "organize": {
+      "label": "Třídit poštu",
+      "accounts": "Poštovní účty",
+      "hint": "Vyberte účty, ve kterých může tento klíč archivovat konverzace a přesouvat je do stávajících složek.",
+      "required": "Vyberte alespoň jeden poštovní účet.",
+      "noAccounts": "Nejsou k dispozici žádné poštovní účty.",
+      "loadError": "Poštovní účty se nepodařilo načíst.",
+      "unavailable": "Nedostupný poštovní účet"
+    },
     "scopes": {
       "menu": "Upravit oprávnění",
       "title": "Oprávnění klíče {{name}}",
@@ -190,11 +199,15 @@
         "write": "pouze zápis",
         "read": "pouze čtení",
         "subscribe": "živé události (odběr)",
-        "draft": "připravuje koncepty odpovědí vaším jménem"
+        "draft": "připravuje koncepty odpovědí vaším jménem",
+        "organize": "třídí poštu",
+        "draftOrganize": "připravuje koncepty a třídí poštu"
       },
       "word": {
         "subscribe": "odběr",
-        "draft": "připravuje koncepty vaším jménem"
+        "draft": "připravuje koncepty vaším jménem",
+        "organize": "třídění",
+        "draftOrganize": "koncepty a třídění"
       },
       "full": "Plný přístup",
       "readOnly": "Pouze čtení",

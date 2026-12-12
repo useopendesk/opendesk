@@ -271,7 +271,8 @@ func TestToolsFollowScopes(t *testing.T) {
 		"find_api", "describe_api", "api_read", "api_write",
 		"search_wiki", "get_wiki_page", "create_wiki_page", "update_wiki_page", "get_report",
 		"list_collab_conversations", "get_collab_conversation", "draft_collab_reply", "claim_collab_conversation", "release_collab_conversation",
-		"add_collab_note", "list_collab_draft_outcomes"}
+		"add_collab_note", "list_collab_draft_outcomes",
+		"list_collab_organization_accounts", "list_collab_destination_folders", "archive_collab_conversation", "move_collab_conversation"}
 	var names []string
 	for _, tl := range res.Tools {
 		names = append(names, tl.Name)
