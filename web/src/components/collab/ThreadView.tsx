@@ -4,7 +4,8 @@
 // Writing a comment and the reply buttons are pinned under it, whatever its length; while a
 // reply is written the reply buttons step aside for it, and the comment entry and count stay,
 // with feedback on the AI draft being written beside them.
-// Beside it, who it is with: the people panel (] shows and hides it).
+// Beside it, who it is with: the people panel (] shows and hides it). On the other side, the
+// list ([ shows and hides it, so the conversation can take the full width).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -26,6 +27,7 @@ import {
   MessageSquarePlus,
   MessageSquareText,
   MoreHorizontal,
+  PanelLeft,
   PanelRight,
   RefreshCw,
   Reply,
@@ -78,6 +80,7 @@ import { AIDraftFeedbackDialog, UnusedAIDraft } from "./AIDraftFeedback";
 import { AccountDot, LabelPill } from "./bits";
 import { CommentBar, Comments, Count, type CommentBarHandle } from "./Comments";
 import { DraftRow } from "./DraftRow";
+import { FollowUpNotice } from "./FollowUps";
 import { draftFromMessage, MailComposer, startDraft, useForwardBlock } from "./MailComposer";
 import { MailMessageItem } from "./MailMessageItem";
 import { useHeldSends, useUndoneSends } from "./outbox";
@@ -94,6 +97,9 @@ export type ThreadViewHandle = { reply: (mode: ComposeMode) => void; comment: ()
 export type ThreadViewProps = {
   threadId: string;
   onClose: () => void;
+  /** Whether the list shows beside the conversation, and the button that hides or shows it ([). */
+  listOpen?: boolean;
+  onToggleList?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
   position?: { index: number; total: number };
@@ -185,7 +191,7 @@ function folderPills(detail: MailThreadDetail, folders: MailFolder[] | undefined
     .map((f) => ({ id: f.id, name: f.role ? box(f.role) : f.name, color: f.color }));
 }
 
-export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function ThreadView({ threadId, onClose, onPrev, onNext, position, onAction, markReadOnOpen, intent, openDraft, onOpenThread, onShowPerson }, ref) {
+export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function ThreadView({ threadId, onClose, listOpen, onToggleList, onPrev, onNext, position, onAction, markReadOnOpen, intent, openDraft, onOpenThread, onShowPerson }, ref) {
   const { t } = useTranslation("collab");
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -586,6 +592,14 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
         <HeaderButton label={t("thread.back")} shortcut="escape" onClick={onClose}>
           <ArrowLeft />
         </HeaderButton>
+        {onToggleList && (
+          // Only where the list sits beside the conversation; narrower screens already give it the full width.
+          <span className="hidden lg:flex">
+            <HeaderButton label={listOpen ? t("thread.hideList") : t("thread.showList")} shortcut="[" active={listOpen} onClick={onToggleList}>
+              <PanelLeft />
+            </HeaderButton>
+          </span>
+        )}
         <span aria-hidden className="mx-1.5 h-4 w-px bg-line" />
         {canAct && (
           <>
@@ -855,6 +869,10 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
             }
             return <MailMessageItem key={m.id} m={m} picture={pictures.get(normEmail(m.from.email))} open={isOpen(m.id, i)} onToggle={() => (i === last ? setFoldedLast((f) => (f === m.id ? null : m.id)) : toggle(m.id))} />;
           })}
+
+          {/* Its next follow-up, until someone writes (contracts/collab.md "Follow-ups"). It sits right
+              under the sent messages it follows, above any drafts, so it never reads as part of a draft. */}
+          {detail.follow_up && <FollowUpNotice threadId={th.id} followUp={detail.follow_up} canAct={canAct} />}
 
           {drafts.map((m) => (canAct ? <DraftRow key={m.id} m={m} composing={!!composer || !!editing} onOpen={() => editDraft(m)} /> : <MailMessageItem key={m.id} m={m} open={false} onToggle={() => undefined} />))}
 
