@@ -108,6 +108,15 @@ func TestDMARCNoActionOpensTicket(t *testing.T) {
 	if n := w.jobCount("ai.email_answer", "", ""); n != 0 {
 		t.Fatal("Ollie queued for an unverified sender")
 	}
+	// Its Reply-To, even at the sender's own organisation, is never where replies go.
+	redirected := w.messageFor(w.receive(m, mail(none, customer(), "Reply-To: billing@customer.test\r\n")))
+	lm, err := domain.LoadMessage(w.ctx, w.d.DB.Pool, w.wid, redirected.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.ticket(redirected.TicketID).Spam || !lm.AuthFailed || lm.ReplyAddress != "" {
+		t.Fatalf("unverified Reply-To: spam %v, auth_failed %v, reply address %q", w.ticket(redirected.TicketID).Spam, lm.AuthFailed, lm.ReplyAddress)
+	}
 
 	// Their next reply reopens the ticket the team solved, and runs the reply automations.
 	mustExec(t, w.d, `UPDATE tickets SET status = 'solved', solved_at = now() WHERE id = $1`, tk.ID)
