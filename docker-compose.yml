@@ -47,6 +47,9 @@ x-hardening: &hardening
 services:
   opendesk:
     <<: *hardening
+    # A stop lets running background jobs finish (20 s at most) before HTTP closes;
+    # the default 10 s would kill the process first.
+    stop_grace_period: 30s
     # OPENDESK_IMAGE_PIN is "@sha256:<digest>" from the release's images.json (the
     # installer writes it), so the tag can never point at other bytes.
     image: ${OPENDESK_IMAGE:-ghcr.io/useopendesk/opendesk}:${OPENDESK_VERSION:-latest}${OPENDESK_IMAGE_PIN:-}
