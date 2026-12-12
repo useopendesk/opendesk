@@ -356,8 +356,11 @@ func PostMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 	}
 	nm := domain.NewMessage{WorkspaceID: wid, TicketID: tid, Kind: b.Kind, Direction: "outbound", AuthorType: authorType,
 		AuthorUserID: actor.UserID, BodyHTML: bodyHTML, BodyText: bodyText, Subject: replySubject(subject), AttachmentIDs: attIDs}
-	if b.Kind == "reply" && channel == domain.ChannelEmail {
-		if contactEmail == nil || *contactEmail == "" {
+	// A phone or API ticket's reply is emailed when it names the address to send from and the
+	// contact has an email address; otherwise it is recorded (delivery_status "none").
+	hasContactEmail := contactEmail != nil && *contactEmail != ""
+	if b.Kind == "reply" && (channel == domain.ChannelEmail || domain.SendsEmail(channel) && reply != nil && hasContactEmail) {
+		if !hasContactEmail {
 			return domain.Message{}, httpx.Validation("this ticket's contact has no email address to reply to")
 		}
 		cc, err := cleanEmails(b.Cc)

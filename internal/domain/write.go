@@ -270,7 +270,7 @@ type NewMessage struct {
 	// MailboxID is the address the message is sent from (outbound) or arrived at (inbound).
 	MailboxID     *uuid.UUID
 	AttachmentIDs []uuid.UUID // previously uploaded, unattached attachments to link
-	// DeliveryStatus: "pending" queues an email send for outbound replies on email tickets.
+	// DeliveryStatus: "pending" queues an email send for outbound replies on tickets that send email (SendsEmail).
 	DeliveryStatus string
 	// Trigger overrides the job trigger: "" derives it, "none" skips automations.
 	Trigger   string
@@ -365,7 +365,7 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 			return Message{}, err
 		}
 	}
-	if nm.Kind == "reply" && nm.Direction == "outbound" && channel == ChannelEmail && nm.DeliveryStatus == "pending" && nm.CollabAccountID == nil {
+	if nm.Kind == "reply" && nm.Direction == "outbound" && SendsEmail(channel) && nm.DeliveryStatus == "pending" && nm.CollabAccountID == nil {
 		from := nm.MailboxID
 		if from == nil {
 			from = ticketMailbox
@@ -534,7 +534,7 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 		}
 	}
 
-	if sendThread || nm.Kind == "reply" && nm.Direction == "outbound" && channel == ChannelEmail && nm.DeliveryStatus == "pending" {
+	if sendThread || nm.Kind == "reply" && nm.Direction == "outbound" && SendsEmail(channel) && nm.DeliveryStatus == "pending" {
 		var args river.JobArgs = jobs.SendMessageArgs{WorkspaceID: nm.WorkspaceID, MessageID: id}
 		if nm.CollabAccountID != nil && !sendThread {
 			// Sent through the member's own account (contracts/collab.md "Answering tickets").

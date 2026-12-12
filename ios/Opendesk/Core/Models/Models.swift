@@ -418,6 +418,7 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
     var severity: Severity?
     var channel: Channel
     var mailboxID: String?
+    var brandID: String?
     var contact: ContactRef?
     var assignee: UserRef?
     var teamID: String?
@@ -444,6 +445,7 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
         case id, number, alias, subject, status, priority, severity, channel, contact, assignee, tags, fields, sla, spam, csat, custom
         case requiredSkills = "required_skills"
         case mailboxID = "mailbox_id"
+        case brandID = "brand_id"
         case teamID = "team_id"
         case firstRespondedAt = "first_responded_at"
         case solvedAt = "solved_at"
@@ -468,6 +470,7 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
         severity = c.lenient(Severity.self, forKey: .severity)
         channel = c.lenient(Channel.self, forKey: .channel) ?? .email
         mailboxID = c.lenient(String.self, forKey: .mailboxID)
+        brandID = c.lenient(String.self, forKey: .brandID)
         contact = c.lenient(ContactRef.self, forKey: .contact)
         assignee = c.lenient(UserRef.self, forKey: .assignee)
         teamID = c.lenient(String.self, forKey: .teamID)

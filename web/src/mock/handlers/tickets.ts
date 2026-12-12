@@ -598,7 +598,7 @@ export function registerTickets() {
     if (fromNote && ctx.ws.messages[noteIndex].author.user?.id !== db.meId) throw forbidden();
     // A reply from another address makes it the ticket's reply address.
     const from = kind === "reply" ? s(ctx, "mailbox_id") : undefined;
-    const sendsFrom = kind === "reply" && t.channel === "email" ? ctx.ws.mailboxes.find((m) => m.id === (from ?? t.mailbox_id)) : undefined;
+    const sendsFrom = kind === "reply" && (t.channel === "email" || ((t.channel === "api" || t.channel === "phone") && from)) ? ctx.ws.mailboxes.find((m) => m.id === (from ?? t.mailbox_id)) : undefined;
     if (sendsFrom && sendingOf(sendsFrom) === "system_off") throw cannotSend();
     if (from && from !== t.mailbox_id) {
       checkPatch(ctx.ws, t, { mailbox_id: from });
@@ -609,7 +609,7 @@ export function registerTickets() {
     const msg = addMessage(
       ctx.ws,
       t,
-      { kind, direction: "outbound", html, user: myRef, to: kind === "reply" && t.channel === "email" && strArr(ctx.body.to)?.length ? strArr(ctx.body.to) : undefined, cc: strArr(ctx.body.cc), bcc: strArr(ctx.body.bcc), attachments, delivery: "pending" },
+      { kind, byEmail: !!sendsFrom && t.channel !== "email", direction: "outbound", html, user: myRef, to: kind === "reply" && t.channel === "email" && strArr(ctx.body.to)?.length ? strArr(ctx.body.to) : undefined, cc: strArr(ctx.body.cc), bcc: strArr(ctx.body.bcc), attachments, delivery: "pending" },
       { status, actor: myRef },
     );
     if (kind === "reply" && t.channel === "whatsapp") simulateWhatsAppDelivery(ctx.ws, t, msg);
