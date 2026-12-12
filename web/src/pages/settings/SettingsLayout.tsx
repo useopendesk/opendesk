@@ -33,6 +33,7 @@ import {
   MessagesSquare,
   PanelsTopLeft,
   Palette,
+  Repeat,
   Plug,
   Route,
   Shield,
@@ -73,8 +74,10 @@ type NavPath =
   | "/settings/mailboxes"
   | "/settings/support-channels"
   | "/settings/phone"
+  | "/settings/whatsapp"
   | "/settings/mail-accounts"
   | "/settings/mail-categories"
+  | "/settings/mail-follow-ups"
   | "/settings/brands"
   | "/settings/email-design"
   | "/settings/routing"
@@ -149,9 +152,11 @@ const groups: { title: keyof typeof navigation.groups; items: { to: NavPath; lab
     items: [
       { to: "/settings/mailboxes", label: "mailboxes", icon: <Inbox /> },
       { to: "/settings/phone", label: "phone", icon: <Phone /> },
+      { to: "/settings/whatsapp", label: "whatsapp", icon: <MessageCircle /> },
       { to: "/settings/support-channels", label: "supportChannels", icon: <MessageSquareShare /> },
       { to: "/settings/mail-accounts", label: "mailAccounts", icon: <AtSign /> },
       { to: "/settings/mail-categories", label: "mailCategories", icon: <PanelsTopLeft /> },
+      { to: "/settings/mail-follow-ups", label: "mailFollowUps", icon: <Repeat /> },
       { to: "/settings/routing", label: "routing", icon: <Route /> },
       { to: "/settings/brands", label: "brandsAndWidgets", icon: <MessageCircle /> },
       { to: "/settings/email-design", label: "emailDesign", icon: <Palette /> },

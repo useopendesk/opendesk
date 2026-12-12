@@ -342,12 +342,16 @@ type MailComment struct {
 	ParentDeleted bool      `json:"parent_deleted"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
+	// AINoteBy is, for a note an AI key added, the key's name then, shown as its author ("AI notes").
+	AINoteBy *string `json:"ai_note_by"`
 }
 
 // CommentQuote is what a reply shows of the comment it answers: who wrote it and its first line.
 type CommentQuote struct {
 	Author  *domain.UserRef `json:"author"`
 	Excerpt string          `json:"excerpt"`
+	// AINoteBy names the key when the comment is an AI note ("AI notes").
+	AINoteBy *string `json:"ai_note_by"`
 }
 
 // ThreadAccount is the account a conversation belongs to, as its detail shows it.
@@ -375,11 +379,23 @@ type MailThreadDetail struct {
 	// Ticket is the ticket the conversation answered or was answered from, when the caller
 	// sees it ("Answering tickets").
 	Ticket *ThreadTicket `json:"ticket"`
+	// AISkips are the AI keys that looked at the conversation in the queue and handed it
+	// back with skip since its last message, with their reason ("AI queue").
+	AISkips []AISkip `json:"ai_skips"`
 	// UnusedAIDrafts are the conversation's AI drafts that were discarded, replaced or
 	// abandoned and are gone, so feedback on them stays reachable ("AI draft outcomes").
 	UnusedAIDrafts []UnusedAIDraft `json:"unused_ai_drafts"`
 	// Following: the caller follows it, so it is in their Mentions box ("Mentions").
 	Following bool `json:"following"`
+	// FollowUp is its next follow-up, whoever scheduled it; null for none ("Follow-ups").
+	FollowUp *ThreadFollowUp `json:"follow_up"`
+}
+
+// AISkip is an AI key skipping a conversation: "<client> looked at this and did not draft: <reason>".
+type AISkip struct {
+	Client string    `json:"client"`
+	Reason string    `json:"reason"`
+	At     time.Time `json:"at"`
 }
 
 // UnusedAIDraft is an AI draft a person did not use, with when that was known.
@@ -459,6 +475,9 @@ type SidebarPrefs struct {
 	// ShowWaitingChats shows the red row on top of the ticket inbox while visitors wait in live
 	// chat with nobody on it. Off until the member turns it on; the ticket lists keep their own notice.
 	ShowWaitingChats *bool `json:"show_waiting_chats" required:"false" doc:"Default false. Left out: the saved value stays"`
+	// MailList is where Mail's list goes while a conversation is open on a wide screen: beside
+	// it, or hidden so the conversation takes the full width. The list button and [ switch it.
+	MailList *string `json:"mail_list" required:"false" enum:"beside,hidden" doc:"Default beside. Left out: the saved value stays"`
 }
 
 // SidebarSection is one of the member's own sidebar sections.

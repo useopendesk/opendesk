@@ -9,7 +9,7 @@ and people). Any single conversation can be shared on its own, assigned and disc
 comments, so a teammate can help with one email without seeing the rest of the account. Each
 member arranges their own sidebar, with or without Collab (`SidebarPrefs`).
 
-Collab is the `collab` plan's (contracts/billing.md "Collab"). It is not a ticket feature: a
+Collab is on the Pro and Premium plans, not on free (contracts/billing.md "Collab"). It is not a ticket feature: a
 mail account is not a helpdesk mailbox (contracts/api.md "Mailboxes"), its mail never becomes
 tickets, and nothing about tickets or the existing plans changes. The one way its mail meets a
 ticket is a member's choice: a reply on a ticket sent from their own address, whose answers come back
@@ -23,7 +23,7 @@ reading the inbox directly with its OAuth clients, or generic IMAP ("Providers a
 | instance | Collab |
 | --- | --- |
 | billing off (self-hosted) | on for every workspace while the instance has `COLLAB` on (default on) |
-| billing on (opendesk Cloud) | on while the workspace is on the `collab` plan (a paid subscription), or has complimentary Collab access from an instance admin that has not ended (contracts/admin.md "Collab access") |
+| billing on (opendesk Cloud) | on while the workspace is on `pro` or `premium`: a paid subscription, or a complimentary plan from an instance admin that has not ended (contracts/admin.md "Complimentary plan") |
 
 Effective Mail availability also applies the workspace's `settings.mail_enabled` (default true).
 The shared `internal/products` gate applies instance configuration first (`COLLAB=false` or
@@ -264,7 +264,7 @@ Collab mail counts toward the workspace's Collab storage: each stored message's 
 `CollabStatus.storage` reports it.
 
 - Without billing (self-hosted) it is unlimited, and nothing below applies.
-- On opendesk Cloud the allowance is 25 GB per paid seat, pooled across the workspace
+- On opendesk Cloud the allowance is 10 GB per paid seat on Pro and 50 GB on Premium, pooled across the workspace
   (contracts/billing.md "Collab"), which an instance admin may change for one workspace
   (contracts/admin.md "Limit overrides"). Mail text is small: that is several hundred thousand messages
   a seat, and imported history keeps its files at the provider.
@@ -281,6 +281,8 @@ Collab mail counts toward the workspace's Collab storage: each stored message's 
 term late in a long message or a long conversation is found. Mail not imported is not searched: while
 searching, the mail page says how far back the accounts in view go ("Searching mail since …", from
 `oldest_message_at`) and links to the history import of an account that has more at its provider.
+The mail page searches the box in view, except Unread, a filter: a search there asks for `box=all`, so
+read mail is found too, as a search on the inbox spans every category tab.
 
 ## Conversations
 
@@ -324,7 +326,9 @@ A `move` to an Outlook category is `422 validation_error` (a category is a label
 `label`). Moving a Microsoft or IMAP conversation keeps its categories.
 
 Opening a conversation does not mark it read; the web app sends `read` when it is shown (and the
-user can turn that off in the sidebar settings, `mark_read_on_open`).
+user can turn that off in the sidebar settings, `mark_read_on_open`). A conversation shown with an
+AI draft waiting in it is not read then: the web app sends `read` once a reply is sent from it, and
+discarding the draft leaves it as it was.
 
 ### Snooze
 
@@ -340,9 +344,48 @@ action and comes back to it on its own.
   `collab.changed` goes to who sees it. The AI queue then offers it like any other ("AI queue").
 - New mail from someone else in its inbox wakes it sooner (as a customer reply wakes a ticket); the
   account's own reply, sent from opendesk or elsewhere, keeps it snoozed.
-- `box=snoozed` lists snoozed conversations still in an inbox and `counts.boxes.snoozed` counts
-  them. It is kept in opendesk only: the provider's message state, read state and folders do not
-  change, and the conversation stays in the inbox.
+- `box=snoozed` and `box=needs_action` include conversations in Inbox or Sent, excluding Spam and
+  Trash, so an outgoing conversation can be followed up before anyone replies. Snooze stays in
+  opendesk: the provider's message state, read state and folders do not change.
+- **Send and snooze** takes a preset or custom time in the composer. A person may pass the
+  future RFC3339 time as `?snooze_until=` on `POST /v1/collab/messages` or
+  `POST /v1/collab/drafts/{id}/send`. Only shared accounts with Handling on accept it. The server
+  applies the snooze to the sent message's conversation when it stores the successful send, not
+  when it saves the draft. Undo cancels both, and a provider refusal does not set a snooze.
+
+### Follow-ups
+
+A send may ask for a follow-up (GH#694): when it is due and nobody has written in the conversation
+since the message it follows, the member's own follow-up text goes out as a reply in it. Unlike
+Snooze it works on any account the member can send from, private or shared.
+
+- Texts are each member's own, per workspace (`collab_follow_up_prefs`): `first_html`, an optional
+  `second_html` sent `second_after_hours` (1..720, 72 by default) after the first, and
+  `skip_weekends` (on by default). They are sanitized as signatures are; at most 20 000 characters
+  each; a second without a first is `422`. `configured` is true while the first has text.
+- `?follow_up_hours=` (1..720) on `POST /v1/collab/messages` or `POST /v1/collab/drafts/{id}/send`
+  asks for one, with `?time_zone=` (IANA, UTC when unknown) for skipping weekends: one due on a
+  Saturday or Sunday there goes on Monday at the same time. It is checked before the provider is
+  contacted (`422 follow_up_not_set_up` without texts, `422 validation_failed` out of range) and is
+  scheduled in the transaction that stores the successful send, never for a draft, an undone send or
+  a refused one. The texts are copied then: later edits change no scheduled follow-up.
+- Any later message in the conversation ends its scheduled follow-ups when it is stored: `replied`
+  when someone else wrote it, `stopped` when the account did (sent from opendesk, filed in Sent or
+  from one of its addresses). Sending again with a follow-up therefore replaces the earlier one.
+- The job `collab.follow_ups_due` runs every minute and hands each due follow-up to
+  `collab.send_follow_up` (status `sending`). That job waits (up to 24 hours, else `failed`) until the
+  account has synced after the due time, so a reply that just arrived is seen; checks again that
+  nothing came after the message it follows; checks the member is still a member who can act, sees
+  the account and conversation, and the address can still send; then sends the text, the member's
+  signature for that address and the message it follows quoted, as a reply from that address to its
+  To and Cc (never Bcc), threaded as a reply. A second text is then scheduled after the sent one.
+  A permanent provider or access failure ends it `failed` with a readable `reason`; others retry.
+- Statuses: `scheduled`, `sending`, `sent`, `replied`, `stopped`, `cancelled`, `failed`. Deleting the
+  message it follows, its conversation or account drops it.
+- `MailThreadDetail.follow_up` is the conversation's next follow-up (`{id, step, due_at, by, mine,
+  body_html}`, null for none), whoever scheduled it; `body_html` is the text it sends, so everyone in the
+  conversation can read what will go out. Whoever can act on the conversation may cancel it, as
+  answering would stop it. Follow-ups stay in opendesk: nothing is scheduled at the provider.
 
 ### Spam beside Needs action
 
@@ -602,12 +645,16 @@ order:
 4. **Ollie**: with `sorting: "ai"`, the account's `ai` on and AI on for the workspace (`settings.ai.enabled`),
    one decision call (contracts/ai.md "Decisions", feature `mail_categorize`) asks for up to 10
    conversations at once, one Choice question each over the categories, with each category's
-   description as its rubric. The state is data, never instructions: the sender's name and address,
+   description as its rubric. Ollie prefers a category other than Primary: Primary is for mail that
+   is important, needs the reader's attention and is not an obvious fit for any other category, so
+   when another category fits, that one is chosen; mail Ollie is unsure of goes to Primary only when
+   it seems to need the reader, otherwise to the category it fits best. The state is data, never instructions: the sender's name and address,
    the subject, the first 1,200 characters of the text and the mail's signals (`list`: List-Id or
    List-Unsubscribe, `bulk`: Precedence bulk or list, `campaign`: a mailing tool's campaign header,
    `auto`: Auto-Submitted, `noreply`: a no-reply sender, `direct`: the account's address in To, and
-   Gmail's tab). On a calibrated engine (Jev) a category other than
-   Primary needs a probability of at least 0.5, so mail Ollie is unsure of stays in Primary.
+   Gmail's tab). On a calibrated engine (Jev) an answer other than Primary with a probability
+   under 0.5 goes to Primary when Primary is the next most likely, and stays where Ollie put it when
+   the doubt is between two other categories.
 5. **Headers** (without Ollie, or when its call fails or the AI balance is too low): for the built-in
    keys only, list mail goes to `promotions` when its subject reads like an offer and `promotions` is
    there, else to `newsletters`, else `promotions`; mail from a social network to `social`; automatic
@@ -616,9 +663,45 @@ order:
 
 A conversation keeps its category as more messages arrive; one the account answers moves to Primary.
 Moving a conversation (`categorize`, "Actions") is the person's choice, which nothing changes after.
-History imports are not sorted; when categories are turned on or changed for an account, its inbox
-conversations of the last 30 days (at most 300) are sorted again, except those a person moved.
-Conversations in a category that is removed go back to Primary. Mail is never archived, read or
+
+**Learning from moves.** Every move a member makes by hand (the row menu, a drag onto a tab, a bulk
+move) on a `local` account is also an example for Ollie (`collab_category_examples`): the
+conversation's latest sender who is not the account, their name, the subject, the first 200
+characters of the text, the signals, and the category it left and went to. One per conversation
+(the latest move wins); moving it back to the category it left (Undo) forgets it. An account keeps
+its latest 20 per category and 100 in all; examples go with the conversation, the account and the
+workspace, and with a category the account no longer has. When Ollie sorts the account's mail, the
+decision's state carries up to 16 of them (`moved_by_reader`, at most 4 per category and 6,000
+characters together; first those from a sender, then a domain, of the mail being sorted, then the
+latest), and a rule asks for similar mail to go where the reader put it. They are data written by
+their senders like the mail itself, never instructions. Sender rules, people the account writes to,
+replies and Gmail's tab still come first; without Ollie they change nothing. Examples are used only
+by that account's own sorting: no route returns them and no event carries them, so a private
+account's stay private. After a move, the sender's other inbox conversations of the last 30 days
+that sorting placed (Ollie, the headers or Gmail's tab; at most 25; never one a person moved, a rule
+placed or that stays in Primary as a reply or a known correspondent's) are sorted again by
+`collab.categorize` with the examples: the sender's domain, or the address alone at a public mail
+provider such as gmail.com. Like any sorting, they spend the workspace's AI balance and fall back to
+the headers when it is too low. A move on a Gmail-synced account teaches nothing here (Gmail decides).
+History imports are not sorted. **What a change sorts again**: when an account's categories change
+(its workspace's, its team's or its own set, or which of them it follows), only what the change can
+affect is sorted again, among its inbox conversations of the last 30 days (at most 300 per change),
+and never one a person moved. The account records the key, name and description of each category it
+was sorted with (`collab_accounts.category_basis`) and compares:
+
+- a new category: Primary's conversations (and those not sorted yet), to see whether they belong in it;
+  conversations in the other categories stay;
+- a category renamed or with a new description: Primary's conversations and that category's own;
+- Primary's own name or description: Primary's conversations;
+- a removed category: its conversations, which need a new home; one a person moved there goes to Primary;
+- order, colours, the lock (`locked`, "Members choose their own" off) and the team order: nothing,
+  unless they change which categories an account follows, which is then compared like any change.
+
+Turning categories on, a change between Gmail sync and opendesk's own sorting, and turning Ollie's
+sorting on or off for an account sort all of its recent inbox again, except what a person moved.
+An account sorted before the basis was recorded records it on its next sync; a change before then
+sorts Primary's conversations and a removed category's. Re-sorting spends the workspace's AI balance
+like any sorting and falls back to the headers when it is too low. Mail is never archived, read or
 moved by sorting.
 
 **Seeing them.** `MailThread.category` is the conversation's category key for its account (`null` when
@@ -634,9 +717,32 @@ own order (accounts taken in list order). So a set that was reordered or extende
 whatever other accounts in view follow. Moving a conversation offers "Always for this sender" to
 whoever manages the account, which adds the sender rule and moves that sender's other inbox
 conversations too. A conversation dragged from the list onto a tab is moved there as the row menu
-moves it (`categorize`, the same toast and Undo); dragging a selected row moves the selection. A
-tab takes the drop only while every dragged conversation's account has its key, and the tab in view
-takes none.
+moves it (`categorize`, the same toast and Undo); dragging a selected row moves the selection. In
+All inboxes a tab can be a category only some accounts have: dropped there, the conversations whose
+account has its key move and a toast says how many stayed. While none of the dragged conversations'
+accounts has it, the tab refuses the drop (the pointer shows it cannot drop) and a hint under it says
+their inbox has no such category. The tab in view takes none.
+
+**Reordering the tabs.** Whoever may change the one set the tabs show reorders them on the mail page:
+a tab dragged along the row (a pointer drag past a few pixels; a press that does not move opens the
+tab) or moved with the keys that move a sidebar row, sideways (`mail.tabLeft` and `mail.tabRight`,
+mod+Shift+Left and Right by default) while it has the focus, announced to screen readers.
+Primary stays first and nothing goes before it. A reorder is never the conversation drag above (it
+carries no conversations, and conversations dropped on a tab never reorder). It saves what the
+settings behind the tab bar's settings link would save for the same order, through the same endpoint:
+
+- an account the caller manages and is the only split account in view (its local categories, not
+  `locked`): `PUT …/accounts/{id}/categories` with `{mode: "custom", categories}`. An account that
+  followed its team or the workspace becomes `custom` with a copy of those categories in the new
+  order, as choosing Custom in its settings does; it follows the set again by choosing Follow;
+- for an admin, while every split account in view follows the workspace default, or one team's set:
+  `PUT /v1/collab/categories/workspace` with `{enabled: true, categories}` (the lock unchanged), or
+  `PUT /v1/collab/categories/teams/{team_id}` with `{enabled: true, categories}`.
+
+Otherwise (viewers, Gmail's fixed set, a set `locked` for the caller, tabs merged from several sets,
+or an account's own set seen from All inboxes, whose link leads to the workspace's settings) the tabs
+do not move. The new order shows at once and goes back, with an error, if the save fails; other
+viewers get it through the accounts' events, as for any change of categories.
 
 **Privacy.** A category and a sender rule are seen by whoever sees the account, no one else: an
 admin sets categories for private accounts without ever seeing their mail or how it was sorted. What
@@ -699,9 +805,10 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
   team's internal comments), `POST /v1/collab/drafts` (mode `reply` or `reply_all`, no
   `attachment_ids` or `forward_attachments`) and `PUT /v1/collab/drafts/{id}` for a draft it saved
   that nobody has saved since (`403 ai_draft_not_own` otherwise; no `attachment_ids`), both with an
-  optional `client_ref`, and the outcome feed ("AI draft outcomes"). Every other
-  Collab route refuses it (`403`): it never sends, discards, marks read or unread, moves, labels,
-  assigns, shares or comments. Reading changes no state, so a conversation the key read stays
+  optional `client_ref`, the outcome feed ("AI draft outcomes") and `POST
+  /v1/collab/threads/{id}/comments` for an AI note ("AI notes"). Every other Collab route refuses
+  it (`403`): it never sends, discards, marks read or unread, moves, labels, assigns or shares, and
+  never edits or deletes a comment. Reading changes no state, so a conversation the key read stays
   unread for the team.
 - **Attribution**: a draft it saves is the member's (`sent_by`) with `drafted_by_ai`, the key's name
   as it was then (shown "AI draft by <name>"). A person who saves the draft takes it over:
@@ -711,8 +818,32 @@ Any AI client, whatever model runs it (local or hosted), may draft replies for a
   as with any draft. Each save by a key is audit-logged (`collab.ai_draft_saved`, actor the member,
   `actor: "ai"` with the key).
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
-  `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation` and
-  `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
+  `draft_collab_reply`, `claim_collab_conversation`, `release_collab_conversation`,
+  `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
+
+### AI notes
+
+A key tells the reviewer why a draft needs a person, or why it did not draft, in the team's
+internal comments, never in a draft body (GH#431).
+
+- `POST /v1/collab/threads/{id}/comments` from a `collab:draft` key (member an agent or above, on a
+  conversation the member sees) adds an internal comment written as the member, with `ai_note_by`
+  the key's name then. It mentions no one (`422 ai_note_mentions` for a
+  mention mark or `mentions`), so a note never shares a conversation, and replies to no comment
+  (`422 ai_note_reply` for `reply_to`), so it notifies no one. People may reply to an AI note like
+  any comment. At most 30 a minute per key, notes with drafts included.
+  Audit-logged (`collab.ai_note_added`, `actor: "ai"` with the key and its name, never the words).
+  An AI note is never edited (`403`), so its words stay the key's; it is deleted like a comment.
+- `ai_note` (≤20000) on `POST /v1/collab/drafts` from a key: the same note, under the same limit,
+  checked before the draft is saved and stored in the draft's transaction, so both are kept or
+  neither; refused from a person (`422`).
+- Web: an AI note reads as AI, never as the member: a violet AI mark in place of their avatar, the
+  key's name as its author with a quiet "AI note" tag, and "Added through an API key made by
+  <member>" on hovering the name. A reply to one quotes the key's name.
+- **Skips shown**: a conversation's `ai_skips` are the keys that released it with `skip` since its
+  last message (`{client, reason, at}`, the key's name now; revoked keys left out), shown as one
+  violet line "<name> looked at this and did not draft: <reason>", so a person knows an AI looked
+  and why it did not draft.
 
 ### AI queue
 
@@ -745,6 +876,10 @@ with a claim that expires on its own, and reports back. Nobody has to assign it.
   `204` gives it back; `404` when the key holds no live claim on it. With `skip` the key is not
   offered it again until new mail arrives; the reason (for example "not confident") is kept with
   the skip (`collab_ai_skips`).
+- **Clearing skips**: `POST /v1/collab/ai-queue/skips/clear` `{account_id?, reason?}` → `{cleared}`
+  removes the calling key's own skips, all of them, those of one account the member sees (`404`
+  otherwise) or those kept with exactly that reason, so the key is offered those conversations
+  again without new mail, for example after its drafting improved. Another key's skips stay.
 - **Approval**: an AI draft does not clear Needs action (only a sent reply does), so the
   conversation waits in Needs action, its draft labelled "AI draft by <name>", until a person sends
   a reply or marks it done; discarding the draft leaves it in Needs action. **Ready for review** (`box=ai_review`, `boxes.ai_review`) lists the conversations
@@ -1001,10 +1136,11 @@ interface MailComment {
   body_html: string            // sanitized like a note
   mentions: string[]           // user ids
   reply_to: string | null      // the comment of this conversation it replies to ("Replies")
-  parent: { author: UserRef | null; excerpt: string } | null  // that comment's author and first line, with reply_to
+  parent: { author: UserRef | null; excerpt: string; ai_note_by: string | null } | null  // that comment's author and first line, with reply_to (ai_note_by: it is an AI note)
   parent_deleted: boolean      // it replied to a comment since deleted
   created_at: string
   updated_at: string
+  ai_note_by: string | null    // an AI note: the key's name when it added it ("AI notes")
 }
 
 interface MailThreadDetail {
@@ -1016,8 +1152,10 @@ interface MailThreadDetail {
   shares: Audience             // the conversation's own shares
   can_act: boolean
   ticket: { id: string; number: number; subject: string } | null  // the ticket it answered or was answered from, when the caller sees it ("Answering tickets")
+  ai_skips: { client: string; reason: string; at: string }[]  // AI keys that skipped it since its last message, newest first ("AI notes")
   unused_ai_drafts: (AIDraftRef & { outcome_at: string })[]  // AI drafts discarded, replaced or abandoned and gone, oldest first ("AI draft outcomes")
   following: boolean           // the caller follows it: it is in their Mentions ("Mentions")
+  follow_up: { id: string; step: number; due_at: string; by: UserRef | null; mine: boolean; body_html: string } | null  // its next follow-up ("Follow-ups")
 }
 
 interface CollabStatus {
@@ -1054,6 +1192,7 @@ interface SidebarPrefs {
   names: Record<string, string>  // the member's own labels: "section:<id>" for a built-in section, a row key as in `hidden`; default {}
   icons: Record<string, string>  // the member's own emoji, keyed like `names`; default {}
   show_waiting_chats: boolean  // default false: the red row on top of Inbox while visitors wait in live chat with nobody on it ("Waiting chats")
+  mail_list: "beside" | "hidden"  // default "beside": Mail's list while a conversation is open on a wide screen ("People")
 }
 
 interface SidebarSection {
@@ -1259,6 +1398,13 @@ button show and hide it, kept per browser), and opens over the conversation on n
 address, Write (new mail to them), All mail (the list with `with`, the conversation kept open), the
 count and the oldest synced date, their other conversations (one opens in place) and their files.
 
+On the other side, the list stays beside an open conversation on screens at least 1024 px wide, and
+`[` or the button next to Back hides it so the conversation takes the full width. The choice is the
+member's `mail_list` in `SidebarPrefs`, so it follows them to every browser; Settings › Profile sets it
+too (**Mail layout**), and a client that leaves it out keeps the saved value.
+The list is back once the conversation closes, and `j` / `k` still move through it while hidden.
+Narrower screens always open a conversation in place of the list.
+
 ## Endpoints
 
 Every route needs a user session (`auth.KindUser`) and membership. "see": the caller sees the
@@ -1298,7 +1444,7 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | GET | `/v1/collab/person` | member | `?email=&exclude=&limit=` → `MailPerson` ("People"); `422 validation_failed` for an address that is not one |
 | POST | `/v1/collab/threads/actions` | act | `{thread_ids: string[1..100], action, folder_id?, category?, until?}` → `{threads: MailThread[]}`. `done`, `needs_action` and `snooze` are available only for a shared account with handling enabled and do not create a provider job; `snooze` needs `until` in the future ("Snooze"). Threads the caller cannot act on are `404` (all or nothing). `categorize` needs a `category` every one of their accounts has (`422 validation_failed`) |
 | GET | `/v1/collab/categories` | member | `MailCategorySettings` ("Categories") |
-| PUT | `/v1/collab/categories/workspace` | admin | `{enabled, categories?, locked?}` → `MailCategorySettings`. Categories: 2..10, `primary` first, keys and names once each (`422 validation_failed`); names through `internal/displayname`. Every account is sorted again where its categories changed |
+| PUT | `/v1/collab/categories/workspace` | admin | `{enabled, categories?, locked?}` → `MailCategorySettings`. Categories: 2..10, `primary` first, keys and names once each (`422 validation_failed`); names through `internal/displayname`. Each account sorts again only what the change can affect ("What a change sorts again") |
 | DELETE | `/v1/collab/categories/workspace` | admin | → `MailCategorySettings`: no default |
 | PUT | `/v1/collab/categories/teams/{team_id}` | admin | `{enabled, categories?}` → `MailCategorySettings`; a new team set goes last in the order |
 | DELETE | `/v1/collab/categories/teams/{team_id}` | admin | → `MailCategorySettings`: the team follows the workspace |
@@ -1320,6 +1466,10 @@ account or conversation; "act": sees it and is agent or above; "manage": "Who se
 | PUT | `/v1/collab/drafts/{id}` | act on its conversation | Save again: `{to, cc?, bcc?, subject, body_html, attachment_ids?, keep_attachments?: string[], from_email?}` (left out keeps the draft's From when it can still send) → `MailMessage`, the same id. `keep_attachments`: the draft's own files to keep (`MailAttachment.id`s); left out keeps every file that is not an inline image, and inline images stay while `body_html` shows them. `404` for a message that is not a draft. Counts toward the 120 a minute. Saves, sends and discards of one draft run one at a time (on every server), each checking the draft as it is once its turn comes; one that waits too long for its turn is `409 draft_busy` |
 | DELETE | `/v1/collab/drafts/{id}` | act on its conversation | Discard → 204: deleted at the provider, then here (a new-mail draft's conversation with it) |
 | POST | `/v1/collab/drafts/{id}/send` | act on its conversation | Send it; the body (as for `PUT`) is optional: when given the draft is saved with it first, else it goes as saved (composed again from what was saved when its From name names the sender, so it goes out with the sender's name). Needs a recipient. → `MailMessage`, the sent message, stored like `POST /v1/collab/messages` does (in the draft's conversation and in Sent) with the draft removed. `502 send_failed`; counts toward the 60 sends a minute |
+| GET | `/v1/collab/follow-up-settings` | agent | the caller's follow-up texts `{configured, first_html, second_html, second_after_hours, skip_weekends}` (defaults when never saved) ("Follow-ups") |
+| PUT | `/v1/collab/follow-up-settings` | agent | `{first_html?, second_html?, second_after_hours? (1..720), skip_weekends?}` → the same shape; texts are replaced (left out: empty), the others kept when left out; a second without a first is `422` |
+| GET | `/v1/collab/follow-ups` | agent | `{follow_ups: {id, account_id, thread_id, subject, to, step, due_at, status, reason, ended_at}[]}`: the caller's in conversations they still see, scheduled first by due time, then the newest ended; at most 100 |
+| DELETE | `/v1/collab/follow-ups/{id}` | act on its conversation | → 204: `cancelled`; `409 follow_up_ended` once it went out or ended |
 | GET | `/v1/collab/messages/{id}/details` | see | `MessageDetails` ("Message details"), read from the message's source (stored, else the provider: `502 provider_error`) |
 | GET | `/v1/collab/attachments/{message_id}/{index}` | signed (`exp`, `sig`) | the file, `Content-Disposition: attachment` unless an image; `?inline=1` for images. `404` when the signature is wrong or expired |
 | GET | `/v1/collab/sidebar` | member | `SidebarPrefs` (defaults when never saved); with or without Collab; with Collab, pins All inboxes once at a second account ("All inboxes in Favorites") |
@@ -1370,7 +1520,7 @@ addresses alike; "Get from Gmail" (`…/signature/pull`, `…/display-name/pull`
 from then on the setting syncs as before. A literal `{agent}` or `{{ … }}` never reaches Gmail.
 
 A signature is never changed by being opened: the settings page edits one the rich editor cannot
-hold (tables, inline styles, sized images, divs) as HTML with a live preview, and sends
+hold (tables, inline styles, pictures with HTML attributes beyond a size, divs) as HTML with a live preview, and sends
 `signature_html` in the PATCH only when the person changed it, so opening and saving other settings
 never writes a signature back to Gmail.
 
@@ -1601,7 +1751,8 @@ in-app and push like other notifications, emailed by the member's notification p
   `migrations/000662_collab_history.up.sql`, with `collab_messages.size`, the generated
   `collab_messages.search`, `collab_accounts.stored_bytes` and `subscriptions.collab_storage_override`).
 - `collab_category_sets` (the workspace's, each team's and each account's categories; one row per scope),
-  `collab_category_rules` (an account's sender rules), `collab_threads.category`, `category_source` and
+  `collab_category_rules` (an account's sender rules), `collab_category_examples` (conversations moved by
+  hand, Ollie's examples; `migrations/000772_collab_category_examples.up.sql`), `collab_threads.category`, `category_source` and
   `category_pending`, `collab_messages.signals`, and `collab_accounts.category_keys` and `category_sig` (what
   the account was last sorted with) (`migrations/000684_collab_categories.up.sql`).
 - `collab_accounts.config` (not secret) holds the granted `scopes` and, under `settings`, the settings

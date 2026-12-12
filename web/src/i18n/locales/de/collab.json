@@ -175,7 +175,9 @@
     "folderSelectedMatching_one": "Die {{count}} Unterhaltung zu deiner Suche ist ausgewählt.",
     "folderSelectedMatching_other": "Alle {{count}} Unterhaltungen zu deiner Suche sind ausgewählt.",
     "firstSelectedMatching_one": "Die erste Unterhaltung ({{count}}) zu deiner Suche ist ausgewählt.",
-    "firstSelectedMatching_other": "Die ersten {{count}} Unterhaltungen zu deiner Suche sind ausgewählt."
+    "firstSelectedMatching_other": "Die ersten {{count}} Unterhaltungen zu deiner Suche sind ausgewählt.",
+    "unreadCount": "{{n}} ungelesen",
+    "nothingUnread": "Nichts ungelesen"
   },
   "action": {
     "archive": "Archivieren",
@@ -221,7 +223,11 @@
     "shareWith": "Teilen mit…",
     "moveTo": "Verschieben nach…",
     "labelAs": "Label zuweisen…",
-    "newTab": "In neuem Tab öffnen"
+    "newTab": "In neuem Tab öffnen",
+    "copyForAgent": "Für KI-Agent kopieren",
+    "copiedForAgent": "Kopiert. Füge es in deinen KI-Agenten ein.",
+    "copyFailed": "Kopieren fehlgeschlagen. Versuch es noch einmal.",
+    "moveShort": "Verschieben"
   },
   "drop": {
     "otherAccount": "Diese Unterhaltungen liegen in einem anderen Konto.",
@@ -266,6 +272,8 @@
     "notFound": "Diese Unterhaltung gibt es nicht mehr",
     "notFoundHint": "Sie wurde entfernt, außerhalb deiner Reichweite verschoben oder ihr Konto wurde getrennt.",
     "back": "Zurück zur Liste",
+    "hideList": "Liste ausblenden",
+    "showList": "Liste einblenden",
     "sharedWith": "Geteilt mit {{who}}",
     "assignedTo": "Zugewiesen an {{who}}",
     "following": "In deinen Erwähnungen",
@@ -289,8 +297,6 @@
     "showQuoted": "Zitierten Text anzeigen",
     "hideQuoted": "Zitierten Text ausblenden",
     "download": "{{name}} herunterladen",
-    "preview": "Vorschau von {{name}}",
-    "fullSize": "In voller Größe öffnen",
     "readOnly": "Du kannst diese Unterhaltung lesen. Bearbeiten können sie Agenten und höhere Rollen.",
     "showComments": "Kommentare anzeigen",
     "replyOrComment": "Wähle, ob du dem Absender antwortest oder für dein Team kommentierst",
@@ -301,7 +307,8 @@
     "toAlias": "An {{email}}",
     "toAliasHint": "An diese Adresse geschrieben. Ihre E-Mails anzeigen",
     "onTicket": "Im Ticket #{{number}}",
-    "ticketHint": "Aus einem Ticket beantwortet: {{subject}}. Ticket öffnen"
+    "ticketHint": "Aus einem Ticket beantwortet: {{subject}}. Ticket öffnen",
+    "replyToName": "{{name}} antworten"
   },
   "composer": {
     "to": "An",
@@ -373,6 +380,10 @@
     "deleteTitle": "Kommentar löschen",
     "edited": "bearbeitet",
     "someone": "Ein ehemaliges Teammitglied",
+    "aiNote": "KI-Notiz",
+    "aiNoteVia": "Über einen API-Schlüssel von {{name}} hinzugefügt",
+    "aiSkipped": "{{name}} hat sich das angesehen und keinen Entwurf geschrieben: {{reason}}",
+    "aiSkippedNoReason": "{{name}} hat sich das angesehen und keinen Entwurf geschrieben",
     "empty": "Noch keine Kommentare. Besprich diese Unterhaltung hier mit deinem Team.",
     "menu": "Kommentaraktionen",
     "reply": "Antworten",
@@ -473,15 +484,16 @@
       "access_denied": "Die Anmeldung wurde abgebrochen oder von Google blockiert. Bei Google Workspace muss ein Admin opendesk eventuell erst vertrauen: Die Schritte findest du unter Konto verbinden, Google.",
       "provider_error": "Der Anbieter hat die Verbindung abgelehnt. Versuch es gleich noch einmal.",
       "account_conflict": "Jemand in diesem Workspace hat diese Adresse schon verbunden.",
-      "collab_required": "Collab ist nicht im Tarif dieses Workspace enthalten.",
+      "collab_required": "Collab gibt es in den Tarifen Pro und Premium. Upgrade, um es zu nutzen.",
       "forbidden": "Du kannst in diesem Workspace keine Konten verbinden.",
       "internal": "Etwas ist schiefgelaufen. Versuch es gleich noch einmal.",
       "fallback": "Das Konto wurde nicht verbunden."
     },
     "upsell": {
-      "title": "Collab ist nicht in diesem Tarif enthalten",
-      "description": "Verbinde deine eigenen E-Mail-Konten mit dem Collab-Tarif.",
-      "disabled": "Collab ist auf dieser Instanz ausgeschaltet."
+      "title": "Collab gibt es mit Pro und Premium",
+      "description": "Upgrade auf Pro oder Premium, um deine eigenen E-Mail-Konten zu verbinden.",
+      "disabled": "Collab ist auf dieser Instanz ausgeschaltet.",
+      "upgrade": "Upgraden"
     }
   },
   "connect": {
@@ -946,6 +958,10 @@
     "settings": "Einstellungen der Kategorien",
     "moved_one": "Unterhaltung nach {{name}} verschoben",
     "moved_other": "{{count}} Unterhaltungen nach {{name}} verschoben",
+    "dropRefused_one": "Ihr Posteingang hat keine Kategorie {{name}}",
+    "dropRefused_other": "Ihre Posteingänge haben keine Kategorie {{name}}",
+    "dropSome_one": "{{count}} Unterhaltung bleibt: Ihr Posteingang hat keine Kategorie {{name}}",
+    "dropSome_other": "{{count}} Unterhaltungen bleiben: Ihre Posteingänge haben keine Kategorie {{name}}",
     "always": "Immer",
     "alwaysHint": "Künftige E-Mails von {{sender}} auch hierher",
     "ruleSaved": "E-Mails von {{sender}} landen jetzt in {{name}}",
@@ -954,6 +970,12 @@
       "body": "E-Mails von Menschen bleiben in Allgemein, während Newsletter, Updates und Werbung eigene Tabs bekommen. Ollie kann Kategorien aus deinen E-Mails vorschlagen.",
       "action": "Kategorien einrichten",
       "dismiss": "Nicht jetzt"
+    },
+    "reorder": {
+      "hint": "Zum Umsortieren ziehen oder {{left}} bzw. {{right}} drücken",
+      "hintDrag": "Zum Umsortieren ziehen",
+      "moved": "{{name}} an Stelle {{position}} von {{count}} verschoben",
+      "failed": "Die neue Reihenfolge der Tabs konnte nicht gespeichert werden"
     }
   },
   "aiFeedback": {

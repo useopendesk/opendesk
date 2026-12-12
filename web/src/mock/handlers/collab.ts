@@ -11,9 +11,12 @@ import type {
   MailAttachment,
   MailAudience,
   MailCategoryRule,
+  MailAISkip,
   MailComment,
   MailFolder,
   MailFolderRole,
+  MailFollowUp,
+  MailFollowUpSettings,
   MailHistory,
   MailIdentity,
   MailMessage,
@@ -25,8 +28,9 @@ import type {
   SidebarPrefs,
   UseForTicketsBody,
 } from "@/lib/api/types";
-import { firstLine } from "@/lib/collab/html";
+import { firstLine, isBlankHtml } from "@/lib/collab/html";
 import { collabFromName } from "@/lib/collab/identities";
+import { samplePdf } from "../samplePdf";
 import { LABEL_TONES, toneHex, type LabelTone } from "@/lib/collab/labelTones";
 import { defaultSidebarPrefs, normalizePrefs, SECTION_IDS } from "@/lib/collab/sidebarPrefs";
 import { COLLAB_FROM_VARS, fromNameProblem, hasFromVars } from "@/lib/fromname";
@@ -48,12 +52,23 @@ import { PRIMARY } from "@/lib/collab/categories";
 type Account = Omit<MailAccount, "identities" | "default_from" | "categories"> & { ownerId: string | null; aliases: MailIdentity[]; defaultFrom: string; catChoice: AccountChoice; catRules: MailCategoryRule[] };
 /** category: its tab once sorted (undefined: not yet); byPerson: someone moved it, so sorting leaves it. */
 /** followers: who follows it in their Mentions box, with when it last had something for them (contracts/collab.md "Mentions"). */
-type ThreadMeta = { id: string; account_id: string; subject: string; shares: MailAudience; assignees: string[]; comments: MailComment[]; needsAction?: boolean; snoozedUntil?: string; category?: string; categoryByPerson?: boolean; followers?: Record<string, string> };
+type ThreadMeta = { id: string; account_id: string; subject: string; shares: MailAudience; assignees: string[]; comments: MailComment[]; aiSkips?: MailAISkip[]; needsAction?: boolean; snoozedUntil?: string; category?: string; categoryByPerson?: boolean; followers?: Record<string, string> };
 
 /** A comment's reply fields when it replies to nothing. */
 const noReply = { reply_to: null, parent: null, parent_deleted: false } satisfies Pick<MailComment, "reply_to" | "parent" | "parent_deleted">;
 
-type State = { accounts: Account[]; folders: MailFolder[]; threads: Map<string, ThreadMeta>; messages: MailMessage[]; prefs: Record<string, SidebarPrefs> };
+/** A follow-up (contracts/collab.md "Follow-ups"): the demo schedules them but sends none. */
+type FollowUpMeta = MailFollowUp & { userId: string; afterId: string; bodyHtml: string };
+
+type State = {
+  accounts: Account[];
+  folders: MailFolder[];
+  threads: Map<string, ThreadMeta>;
+  messages: MailMessage[];
+  prefs: Record<string, SidebarPrefs>;
+  followUpPrefs: Record<string, MailFollowUpSettings>;
+  followUps: FollowUpMeta[];
+};
 
 const states = new Map<string, State>();
 /** Gmail's own copy of each two-way signature, by account id ("Get from Gmail"). */
@@ -354,7 +369,7 @@ function seedState(ws: WsData): State {
       const attachments: MailAttachment[] =
         story.attach && !fromUs && k === 0
           ? [
-              { id: "0", filename: "document.pdf", content_type: "application/pdf", size: 240_118, inline: false, content_id: "", url: "data:text/plain;charset=utf-8,Mock%20PDF" },
+              { id: "0", filename: "document.pdf", content_type: "application/pdf", size: 240_118, inline: false, content_id: "", url: samplePdf(story.subject, ["Attached to the email from " + person.email + "."]) },
               { id: "1", filename: "photo.png", content_type: "image/png", size: 88_210, inline: false, content_id: "", url: fileSvg(story.subject) },
             ]
           : [];
@@ -536,6 +551,53 @@ function seedState(ws: WsData): State {
     });
   }
 
+  // A refund an AI drafting key looked at and handed back, with a note for the team on why (contracts/collab.md "AI notes").
+  {
+    const tid = uuid();
+    const subject = "Refund for our annual plan";
+    const from = { name: "Tomas Berg", email: "tomas@lindqvist.se" };
+    const text = "Hello,\n\nWe moved to another tool last month and would like a refund for the rest of our annual plan. We paid for the year in September.\n\nRegards,\nTomas";
+    const at = (ago: number) => new Date(now - ago).toISOString();
+    const key = "Support drafter";
+    threads.set(tid, {
+      id: tid,
+      account_id: work.id,
+      subject,
+      shares: emptyAudience(),
+      assignees: [],
+      comments: [
+        {
+          id: uuid(), thread_id: tid, author: userRef(other), mentions: [], ...noReply, created_at: at(33 * MIN), updated_at: at(33 * MIN), ai_note_by: key,
+          body_html: "<p>Paid more than 30 days ago, past the refund window. A partial refund is a person's call, so I left it without a draft.</p>",
+        },
+      ],
+      aiSkips: [{ client: key, reason: "Refund outside the 30-day window", at: at(33 * MIN) }],
+    });
+    messages.push({
+      id: uuid(),
+      thread_id: tid,
+      account_id: work.id,
+      message_id: `${uuid()}@lindqvist.se`,
+      from,
+      to: [{ name: work.display_name, email: work.email }],
+      cc: [],
+      bcc: [],
+      reply_to: [],
+      subject,
+      snippet: text.replace(/\s+/g, " ").slice(0, 140),
+      body_html: `<p>${escapeHtml(text).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`,
+      body_text: text,
+      sent_at: at(41 * MIN),
+      unread: true,
+      starred: false,
+      draft: false,
+      folder_ids: [roleId(work.id, "inbox")],
+      attachments: [],
+      sent_by: null,
+      outgoing: false,
+    });
+  }
+
   // A customer writing to one of the Gmail account's send-as addresses (support@): a reply goes from it.
   {
     const tid = uuid();
@@ -618,7 +680,7 @@ function seedState(ws: WsData): State {
     for (const role of ["inbox", "sent", "archive"] as const) folders.push(folder(pa.id, role[0].toUpperCase() + role.slice(1), role, "label"));
   }
 
-  return { accounts, folders, threads, messages, prefs: {} };
+  return { accounts, folders, threads, messages, prefs: {}, followUpPrefs: {}, followUps: [] };
 }
 
 /** A member's own mail accounts (never ones shared with them), for agent-to-agent; none while Collab is off. */
@@ -672,8 +734,10 @@ function state(ws: WsData): State {
 }
 
 function status(ws: WsData): CollabStatus {
-  // ?mock_collab=off|plan turns it off everywhere; a workspace seeded without it (Pressroom) has it off.
-  const p = new URLSearchParams(location.search).get("mock_collab") ?? ws.collabOff ?? null;
+  // ?mock_collab=off|plan turns it off everywhere; a workspace whose plan lacks it (Free, as
+  // Pressroom is) has it off for the plan.
+  const byPlan = ws.billing.billing_enabled && !ws.billing.collab_enabled ? "plan" : null;
+  const p = new URLSearchParams(location.search).get("mock_collab") ?? ws.collabOff ?? byPlan;
   const workspaceOff = ws.workspace.settings.mail_enabled === false;
   const off = p === "off" || p === "plan" || p === "disabled" || workspaceOff;
   return { enabled: !off, reason: workspaceOff && !p ? "workspace_disabled" : off ? (p === "plan" ? "plan" : "disabled") : null, providers: { google: true, microsoft: true, imap: true }, google_client_id: "000000000000-opendesk-collab.apps.googleusercontent.com", accounts: off ? 0 : visibleAccounts(ws).length, storage: storage() };
@@ -763,7 +827,7 @@ export function collabCountsFor(ws: WsData) {
 }
 
 function requireCollab(ws: WsData) {
-  if (!status(ws).enabled) throw new HttpError(402, "collab_required", "Collab is not on this workspace's plan.");
+  if (!status(ws).enabled) throw new HttpError(402, "collab_required", "Collab is on the Pro and Premium plans. Upgrade to use it.");
 }
 
 const teamsOf = (ws: WsData, uid: string) => ws.teams.filter((t) => t.member_ids?.includes(uid)).map((t) => t.id);
@@ -776,6 +840,9 @@ function seesAccount(ws: WsData, a: Account, uid: string) {
   if (a.ownerId === uid) return true;
   return a.visibility === "shared" && inAudience(ws, a.shared_with, uid);
 }
+
+/** Whether I see this Collab account: a reply draft keeps it as its address only then. */
+export const canSeeAccount = (ws: WsData, id: string) => visibleAccounts(ws).some((a) => a.id === id);
 
 function visibleAccounts(ws: WsData): Account[] {
   const s = state(ws);
@@ -955,16 +1022,142 @@ function detailOut(ws: WsData, t: ThreadMeta): MailThreadDetail {
     comments: t.comments,
     shares: t.shares,
     can_act: canActRole(ws, db.meId),
+    // A skip shows until the conversation's next message (contracts/collab.md "AI notes").
+    ai_skips: (t.aiSkips ?? []).filter((x) => !msgsOf(s, t.id).some((m) => !m.draft && m.sent_at > x.at)),
     // The demo keeps no AI draft records once a draft is gone.
     unused_ai_drafts: [],
     following: !!t.followers?.[db.meId],
+    follow_up: threadFollowUp(ws, t.id),
   };
+}
+
+// ── Follow-ups (contracts/collab.md "Follow-ups") ─────────────────────────────
+
+const defaultFollowUpPrefs = (): MailFollowUpSettings => ({ configured: false, first_html: "", second_html: "", second_after_hours: 72, skip_weekends: true });
+
+/** Ends the conversation's scheduled follow-ups that a later message came after: replied or stopped. */
+function settleFollowUps(ws: WsData, threadId: string) {
+  const s = state(ws);
+  for (const f of s.followUps) {
+    if (f.thread_id !== threadId || f.status !== "scheduled") continue;
+    const after = s.messages.find((m) => m.id === f.afterId);
+    const later = s.messages.find((m) => m.thread_id === threadId && !m.draft && m.id !== f.afterId && after && m.sent_at > after.sent_at);
+    if (!later) continue;
+    Object.assign(f, { status: later.outgoing ? "stopped" : "replied", ended_at: nowIso() });
+  }
+}
+
+function threadFollowUp(ws: WsData, threadId: string): MailThreadDetail["follow_up"] {
+  settleFollowUps(ws, threadId);
+  const f = state(ws).followUps.filter((x) => x.thread_id === threadId && x.status === "scheduled").sort((a, b) => a.due_at.localeCompare(b.due_at))[0];
+  return f ? { id: f.id, step: f.step, due_at: f.due_at, by: userRef(f.userId), mine: f.userId === db.meId, body_html: f.bodyHtml } : null;
+}
+
+/** When a follow-up `hours` after now is due; with skipWeekends, Saturday and Sunday move to Monday. */
+function followUpDue(hours: number, skipWeekends: boolean): string {
+  const d = new Date(Date.now() + hours * 3600_000);
+  if (skipWeekends && d.getDay() === 6) d.setDate(d.getDate() + 2);
+  if (skipWeekends && d.getDay() === 0) d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
+/** The follow-up a send asks for (?follow_up_hours), checked before it is sent. */
+function followUpHours(ws: WsData, raw: string | null): number {
+  const hours = Number(raw ?? 0) || 0;
+  if (!hours) return 0;
+  if (hours < 1 || hours > 720) throw invalid("Choose a follow-up within 30 days.");
+  if (!state(ws).followUpPrefs[db.meId]?.configured) throw new HttpError(422, "follow_up_not_set_up", "Write your follow-up text in Settings → Mail follow-ups first.");
+  return hours;
+}
+
+/** Schedules a follow-up of a sent message; an earlier one in the conversation stops (the sync would see this send). */
+function scheduleFollowUp(ws: WsData, m: MailMessage, hours: number) {
+  const s = state(ws);
+  settleFollowUps(ws, m.thread_id);
+  if (!hours) return;
+  const p = s.followUpPrefs[db.meId]!;
+  s.followUps.push({
+    id: uuid(),
+    account_id: m.account_id,
+    thread_id: m.thread_id,
+    subject: m.subject,
+    to: m.to,
+    step: 1,
+    due_at: followUpDue(hours, p.skip_weekends),
+    status: "scheduled",
+    reason: "",
+    ended_at: null,
+    userId: db.meId,
+    afterId: m.id,
+    bodyHtml: p.first_html,
+  });
+}
+
+function registerFollowUps() {
+  get("/v1/collab/follow-up-settings", (ctx) => {
+    requireCollab(ctx.ws);
+    return state(ctx.ws).followUpPrefs[db.meId] ?? defaultFollowUpPrefs();
+  });
+  put("/v1/collab/follow-up-settings", (ctx) => {
+    requireCollab(ctx.ws);
+    requireAct(ctx.ws);
+    const s = state(ctx.ws);
+    const cur = s.followUpPrefs[db.meId] ?? defaultFollowUpPrefs();
+    const b = ctx.body;
+    // Kept as written unless blank, as the server keeps it ("" for no text and no image).
+    const blank = (v: unknown) => (typeof v === "string" && !isBlankHtml(v) ? v : "");
+    const first = blank(b.first_html);
+    const second = blank(b.second_html);
+    if (!first && second) throw invalid("Write the first follow-up before the second.");
+    const next: MailFollowUpSettings = {
+      configured: !!first,
+      first_html: first,
+      second_html: second,
+      second_after_hours: typeof b.second_after_hours === "number" ? b.second_after_hours : cur.second_after_hours,
+      skip_weekends: typeof b.skip_weekends === "boolean" ? b.skip_weekends : cur.skip_weekends,
+    };
+    s.followUpPrefs[db.meId] = next;
+    return next;
+  });
+  get("/v1/collab/follow-ups", (ctx) => {
+    requireCollab(ctx.ws);
+    const s = state(ctx.ws);
+    for (const t of new Set(s.followUps.map((f) => f.thread_id))) settleFollowUps(ctx.ws, t);
+    const active = (f: FollowUpMeta) => f.status === "scheduled" || f.status === "sending";
+    const list = s.followUps
+      .filter((f) => f.userId === db.meId)
+      .sort((a, b) => Number(active(b)) - Number(active(a)) || (active(a) ? a.due_at.localeCompare(b.due_at) : (b.ended_at ?? "").localeCompare(a.ended_at ?? "")))
+      .map(({ userId: _u, afterId: _a, ...f }) => f);
+    return { follow_ups: list };
+  });
+  del("/v1/collab/follow-ups/:id", (ctx) => {
+    requireCollab(ctx.ws);
+    requireAct(ctx.ws);
+    const s = state(ctx.ws);
+    const f = s.followUps.find((x) => x.id === ctx.params.id);
+    if (!f) throw notFound("Follow-up");
+    threadOr404(ctx.ws, f.thread_id);
+    if (f.status !== "scheduled" && f.status !== "sending") throw new HttpError(409, "follow_up_ended", "This follow-up has already gone out or ended.");
+    Object.assign(f, { status: "cancelled", ended_at: nowIso() });
+    changed(ctx.ws, f.account_id, [f.thread_id], false);
+    return respond(204);
+  });
 }
 
 const roleIdOf = (s: State, accountId: string, role: MailFolderRole) => s.folders.find((f) => f.account_id === accountId && f.role === role)?.id;
 function inRole(s: State, t: MailThread, role: MailFolderRole) {
   const id = roleIdOf(s, t.account_id, role);
   return !!id && t.folder_ids.includes(id);
+}
+function inHandlingQueue(s: State, t: MailThread) {
+  return (inRole(s, t, "inbox") || inRole(s, t, "sent")) && !inRole(s, t, "trash") && !inRole(s, t, "spam") &&
+    s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled);
+}
+function sendSnoozeTime(a: Account, until: string | null) {
+  if (!until) return;
+  if (a.visibility !== "shared" || !a.handling_enabled) throw invalid("Send and snooze needs a shared account with Handling on.");
+  if (!(Date.parse(until) > Date.now())) throw invalid("Choose a snooze time in the future.");
+  return until;
 }
 function unreadInbox(ws: WsData, accountId: string) {
   const s = state(ws);
@@ -1014,9 +1207,9 @@ function listThreads(ws: WsData, ctx: Ctx) {
         case "mentions":
           return !!s.threads.get(t.id)?.followers?.[me] && !junk;
         case "needs_action":
-          return t.needs_action && s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled) && inRole(s, t, "inbox");
+          return t.needs_action && inHandlingQueue(s, t);
         case "snoozed":
-          return !!t.snoozed_until && s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled) && inRole(s, t, "inbox");
+          return !!t.snoozed_until && inHandlingQueue(s, t);
         case "ai_review":
           // The demo has no AI client drafting, so nothing waits for review.
           return false;
@@ -1135,8 +1328,8 @@ function counts(ws: WsData) {
       assigned: assignedOpen.length,
       mentions: all.filter((t) => !!s.threads.get(t.id)?.followers?.[me] && !inRole(s, t, "trash") && !inRole(s, t, "spam")).length,
       drafts: mine.filter((t) => inRole(s, t, "drafts")).length,
-      needs_action: mine.filter((t) => t.needs_action && s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled) && inRole(s, t, "inbox")).length,
-      snoozed: mine.filter((t) => !!t.snoozed_until && s.accounts.some((a) => a.id === t.account_id && a.visibility === "shared" && a.handling_enabled) && inRole(s, t, "inbox")).length,
+      needs_action: mine.filter((t) => t.needs_action && inHandlingQueue(s, t)).length,
+      snoozed: mine.filter((t) => !!t.snoozed_until && inHandlingQueue(s, t)).length,
       ai_review: 0,
       spam: spamUnread.length,
     },
@@ -1299,6 +1492,7 @@ const addr = (email: string): MailAddress => {
 
 export function registerCollab() {
   get("/v1/collab", (ctx) => status(ctx.ws));
+  registerFollowUps();
 
   get("/v1/collab/accounts", (ctx) => {
     requireCollab(ctx.ws);
@@ -1976,7 +2170,7 @@ export function registerCollab() {
     const replyTo = typeof ctx.body.reply_to === "string" ? ctx.body.reply_to : null;
     const parent = replyTo ? t.comments.find((x) => x.id === replyTo) : undefined;
     if (replyTo && !parent) throw invalid("The comment you reply to is not in this conversation.");
-    const reply = parent ? { reply_to: parent.id, parent: { author: parent.author, excerpt: firstLine(parent.body_html) }, parent_deleted: false } : noReply;
+    const reply = parent ? { reply_to: parent.id, parent: { author: parent.author, excerpt: firstLine(parent.body_html), ai_note_by: parent.ai_note_by ?? null }, parent_deleted: false } : noReply;
     const c: MailComment = { id: uuid(), thread_id: t.id, author: userRef(db.meId), body_html: html, mentions, ...reply, created_at: at, updated_at: at };
     // Who it answers: the author of the comment it replies to, or else those who commented and since
     // whose latest comment only you have (before it is added).
@@ -2047,6 +2241,8 @@ export function registerCollab() {
     const s = state(ctx.ws);
     const b = ctx.body;
     const a = accountOr404(ctx.ws, String(b.account_id ?? ""));
+    const snoozeUntil = sendSnoozeTime(a, ctx.query.get("snooze_until"));
+    const followUp = followUpHours(ctx.ws, ctx.query.get("follow_up_hours"));
     const mode = String(b.mode ?? "new");
     const to = strArr(b.to) ?? [];
     const cc = strArr(b.cc) ?? [];
@@ -2095,6 +2291,9 @@ export function registerCollab() {
       outgoing: true,
     };
     s.messages.push(m);
+    thread.needsAction = false;
+    if (snoozeUntil) thread.snoozedUntil = snoozeUntil;
+    scheduleFollowUp(ctx.ws, m, followUp);
     changed(ctx.ws, a.id, [thread.id], true);
     return respond(201, m);
   });
@@ -2213,12 +2412,18 @@ export function registerCollab() {
     const s = state(ctx.ws);
     const m = draftOr404(ctx.ws, ctx.params.id);
     const a = s.accounts.find((x) => x.id === m.account_id)!;
+    const snoozeUntil = sendSnoozeTime(a, ctx.query.get("snooze_until"));
+    const followUp = followUpHours(ctx.ws, ctx.query.get("follow_up_hours"));
     if (isRecord(ctx.body) && Object.keys(ctx.body).length) writeDraft(ctx.ws, m, ctx.body, a);
     const all = [...m.to, ...m.cc, ...m.bcc];
     if (!all.length) throw invalid("Add a recipient.");
     if (all.some((x) => x.email.endsWith("@bounce.test"))) throw new HttpError(502, "send_failed", "The provider refused the message: 550 5.1.1 mailbox unavailable");
     const sentId = roleIdOf(s, a.id, "sent");
     Object.assign(m, { draft: false, draft_id: null, folder_ids: sentId ? [sentId] : [], sent_at: nowIso(), outgoing: true, sent_by: a.visibility === "shared" ? userRef(db.meId) : null });
+    const thread = s.threads.get(m.thread_id)!;
+    thread.needsAction = false;
+    if (snoozeUntil) thread.snoozedUntil = snoozeUntil;
+    scheduleFollowUp(ctx.ws, m, followUp);
     changed(ctx.ws, a.id, [m.thread_id], true);
     return m;
   });
@@ -2242,8 +2447,8 @@ export function registerCollab() {
     if (JSON.stringify(ctx.body).length - own > 16 * 1024) throw invalid("Sidebar preferences are limited to 16 KB");
     if (own > 32 * 1024) throw invalid("Your sections are too large.");
     const saved = state(ctx.ws).prefs[db.meId] ?? defaultSidebarPrefs();
-    // Like the API: a client that leaves out the numbers, the tabs, the pins added by themselves, its own sections, names, icons or the waiting chats row keeps them as saved.
-    const p = normalizePrefs({ ...body, badges: body.badges ?? saved.badges, mail_tabs: body.mail_tabs ?? saved.mail_tabs, auto_pins: body.auto_pins ?? saved.auto_pins, sections: body.sections ?? saved.sections, row_order: body.row_order ?? saved.row_order, names: body.names ?? saved.names, icons: body.icons ?? saved.icons, show_waiting_chats: body.show_waiting_chats ?? saved.show_waiting_chats });
+    // Like the API: a client that leaves out the numbers, the tabs, the pins added by themselves, its own sections, names, icons, the waiting chats row or the mail list's place keeps them as saved.
+    const p = normalizePrefs({ ...body, badges: body.badges ?? saved.badges, mail_tabs: body.mail_tabs ?? saved.mail_tabs, auto_pins: body.auto_pins ?? saved.auto_pins, sections: body.sections ?? saved.sections, row_order: body.row_order ?? saved.row_order, names: body.names ?? saved.names, icons: body.icons ?? saved.icons, show_waiting_chats: body.show_waiting_chats ?? saved.show_waiting_chats, mail_list: body.mail_list ?? saved.mail_list });
     const emoji = (v: string | undefined) => !v || isEmoji(v.trim());
     for (const k of Object.keys(p.names)) if (!p.names[k].trim()) delete p.names[k];
     if (Object.keys(p.names).length > 300 || Object.keys(p.icons).length > 300) throw invalid("At most 300 sections and rows can have a name or an icon of your own.");

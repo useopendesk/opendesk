@@ -131,13 +131,17 @@ func setCompanyFields(ctx context.Context, tx pgx.Tx, wid, companyID uuid.UUID, 
 	if err != nil {
 		return false, err
 	}
+	patch := pageFields(defs, in)
+	if len(patch) == 0 {
+		return false, nil
+	}
 	var cur map[string]any
 	if err := tx.QueryRow(ctx, `SELECT fields FROM companies WHERE workspace_id = $1 AND id = $2`, wid, companyID).Scan(&cur); err != nil {
 		return false, err
 	}
-	next, changed := widgetFields(defs, cur, in)
-	if !changed {
-		return false, nil
+	next, changes, err := domain.MergeFields(defs, cur, patch, nil)
+	if err != nil || len(changes) == 0 {
+		return false, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE companies SET fields = $3, updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, companyID, next)
 	return true, err

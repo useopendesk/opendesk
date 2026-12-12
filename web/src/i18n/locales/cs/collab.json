@@ -198,7 +198,9 @@
     "firstSelectedMatching_one": "Vybrána první {{count}} konverzace odpovídající hledání.",
     "firstSelectedMatching_few": "Vybrány první {{count}} konverzace odpovídající hledání.",
     "firstSelectedMatching_many": "Vybráno první {{count}} konverzace odpovídající hledání.",
-    "firstSelectedMatching_other": "Vybráno prvních {{count}} konverzací odpovídajících hledání."
+    "firstSelectedMatching_other": "Vybráno prvních {{count}} konverzací odpovídajících hledání.",
+    "unreadCount": "{{n}} nepřečtených",
+    "nothingUnread": "Nic nepřečteného"
   },
   "action": {
     "archive": "Archivovat",
@@ -243,7 +245,11 @@
     "shareWith": "Sdílet s…",
     "moveTo": "Přesunout do…",
     "labelAs": "Označit štítkem…",
-    "newTab": "Otevřít na nové kartě"
+    "newTab": "Otevřít na nové kartě",
+    "copyForAgent": "Kopírovat pro AI agenta",
+    "copiedForAgent": "Zkopírováno. Vložte to do svého AI agenta.",
+    "copyFailed": "Kopírování se nezdařilo. Zkuste to znovu.",
+    "moveShort": "Přesunout"
   },
   "drop": {
     "otherAccount": "Tyto konverzace jsou v jiném účtu.",
@@ -314,6 +320,8 @@
     "notFound": "Tato konverzace již není dostupná",
     "notFoundHint": "Byla odstraněna, přesunuta mimo váš dosah nebo byl její účet odpojen.",
     "back": "Zpět na seznam",
+    "hideList": "Skrýt seznam",
+    "showList": "Zobrazit seznam",
     "snoozedUntil": "Odloženo do {{when}}",
     "sharedWith": "Sdíleno s: {{who}}",
     "assignedTo": "Přiřazeno: {{who}}",
@@ -340,8 +348,6 @@
     "showQuoted": "Zobrazit citovaný text",
     "hideQuoted": "Skrýt citovaný text",
     "download": "Stáhnout: {{name}}",
-    "preview": "Zobrazit náhled: {{name}}",
-    "fullSize": "Otevřít v plné velikosti",
     "readOnly": "Tuto konverzaci můžete číst. Pracovat s ní mohou agenti a vyšší role.",
     "showComments": "Zobrazit komentáře",
     "replyOrComment": "Zvolte, zda odpovědět odesílateli, nebo napsat komentář pro tým",
@@ -353,7 +359,8 @@
     "toAlias": "Komu: {{email}}",
     "toAliasHint": "Adresováno na tuto adresu. Zobrazit její poštu",
     "onTicket": "V tiketu #{{number}}",
-    "ticketHint": "Odpověď z tiketu: {{subject}}. Otevřít tiket"
+    "ticketHint": "Odpověď z tiketu: {{subject}}. Otevřít tiket",
+    "replyToName": "Odpovědět: {{name}}"
   },
   "composer": {
     "to": "Komu",
@@ -531,15 +538,16 @@
       "access_denied": "Přihlášení bylo zrušeno nebo ho Google zablokoval. V Google Workspace může být nutné, aby administrátor nejprve označil opendesk jako důvěryhodnou aplikaci: postup najdete pod „Připojit účet“, „Google“.",
       "provider_error": "Poskytovatel připojení odmítl. Zkuste to za chvíli znovu.",
       "account_conflict": "Tuto adresu již někdo v tomto workspace připojil.",
-      "collab_required": "Collab není součástí tarifu tohoto workspace.",
+      "collab_required": "Collab je součástí tarifů Pro a Premium. Přejděte na vyšší tarif, abyste ho mohli používat.",
       "forbidden": "V tomto workspace nemůžete připojovat účty.",
       "internal": "Něco se nepovedlo. Zkuste to za chvíli znovu.",
       "fallback": "Účet nebyl připojen."
     },
     "upsell": {
-      "title": "Collab není součástí tohoto tarifu",
-      "description": "S tarifem Collab můžete připojit vlastní e-mailové účty.",
-      "disabled": "Collab je v této instanci vypnutý."
+      "title": "Collab je součástí tarifů Pro a Premium",
+      "description": "Přejděte na Pro nebo Premium a připojte vlastní e-mailové účty.",
+      "disabled": "Collab je v této instanci vypnutý.",
+      "upgrade": "Přejít na vyšší tarif"
     }
   },
   "connect": {
@@ -1030,6 +1038,14 @@
     "moved_few": "Do kategorie {{name}} přesunuty {{count}} konverzace",
     "moved_many": "Do kategorie {{name}} přesunuto {{count}} konverzace",
     "moved_other": "Do kategorie {{name}} přesunuto {{count}} konverzací",
+    "dropRefused_one": "Její schránka nemá kategorii {{name}}",
+    "dropRefused_few": "Jejich schránky nemají kategorii {{name}}",
+    "dropRefused_many": "Jejich schránky nemají kategorii {{name}}",
+    "dropRefused_other": "Jejich schránky nemají kategorii {{name}}",
+    "dropSome_one": "{{count}} konverzace zůstala: její schránka nemá kategorii {{name}}",
+    "dropSome_few": "{{count}} konverzace zůstaly: jejich schránky nemají kategorii {{name}}",
+    "dropSome_many": "{{count}} konverzace zůstalo: jejich schránky nemají kategorii {{name}}",
+    "dropSome_other": "{{count}} konverzací zůstalo: jejich schránky nemají kategorii {{name}}",
     "always": "Vždy",
     "alwaysHint": "Směrovat sem i budoucí poštu od odesílatele {{sender}}",
     "ruleSaved": "Pošta od odesílatele {{sender}} nyní patří do kategorie {{name}}",
@@ -1038,6 +1054,12 @@
       "body": "Pošta od lidí zůstane v kategorii „Hlavní“, zatímco zpravodaje, aktualizace a propagační sdělení dostanou vlastní karty. Ollie může navrhnout kategorie podle vaší pošty.",
       "action": "Nastavit kategorie",
       "dismiss": "Teď ne"
+    },
+    "reorder": {
+      "hint": "Přetažením změníte pořadí, nebo stiskněte {{left}} či {{right}}",
+      "hintDrag": "Přetažením změníte pořadí",
+      "moved": "{{name}} přesunuto na {{position}}. místo z {{count}}",
+      "failed": "Nové pořadí karet se nepodařilo uložit"
     }
   },
   "aiFeedback": {

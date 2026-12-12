@@ -10,7 +10,7 @@ import { SidebarRow, useRowEdit } from "@/components/collab/SidebarRow";
 import { useBuiltinSectionEdit } from "@/components/collab/SectionMenu";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, Clock, Copy, EyeOff, Inbox, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
+import { BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, Clock, Copy, EyeOff, Inbox, Layers, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -83,6 +83,7 @@ const folderIcons: Record<FolderId, ReactNode> = {
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
+  all: <Layers />,
 };
 
 /**
@@ -831,7 +832,7 @@ export function WorkspaceSwitcher() {
           <ChevronsUpDown className="size-3.5 shrink-0 text-fg-4 transition-colors group-hover:text-fg-2" />
         </button>
       </MenuTrigger>
-      <MenuContent align="start" className="max-h-[min(560px,var(--radix-dropdown-menu-content-available-height))] w-[264px] overflow-y-auto">
+      <MenuContent align="start" className="max-h-[min(560px,calc(var(--radix-dropdown-menu-content-available-height)/var(--od-zoom,1)))] w-[264px] overflow-y-auto">
         {spaces && (
           <>
             <SwitcherSpaces spaces={spaces} picked={space?.id ?? null} starters={starters.list} />

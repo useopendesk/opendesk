@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getActiveAccount, getWorkspaceId, inWorkspace } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
+import { sendQuery } from "@/lib/collab/sendQuery";
 import type { MailMessage, MailThreadDetail, WorkspaceSettings } from "@/lib/api/types";
 import { compose } from "@/lib/collab/compose";
 import { qk } from "@/lib/queries";
@@ -30,6 +31,10 @@ export type HeldSend = {
   draftId: string;
   /** The address it goes out from, for the "Sent" toast. */
   from: string;
+  /** Applied only when the held send is released, never when the draft is saved. */
+  snoozeUntil?: string;
+  /** A follow-up this many hours after it goes out (contracts/collab.md "Follow-ups"); also only on release. */
+  followUpHours?: number;
   /** Undo: opens the draft again where it was written (reopenDraft, or its conversation from the list). */
   reopen: () => void;
 };
@@ -49,7 +54,11 @@ async function deliver(h: HeldSend, origin: Origin, opts: { keepalive?: boolean 
   const t = i18n.getFixedT(null, "collab");
   try {
     // No body: the draft is sent as saved, so a send that outlives the page stays small.
-    const m = await api.collab.drafts.send(h.draftId, undefined, { keepalive: !!opts.keepalive, as: origin.account ?? undefined, workspace: origin.workspace ?? undefined });
+    const query = sendQuery(h.snoozeUntil, h.followUpHours);
+    const m = await api.collab.drafts.send(h.draftId, undefined, {
+      keepalive: !!opts.keepalive, as: origin.account ?? undefined, workspace: origin.workspace ?? undefined,
+      ...(query && { query }),
+    });
     here(() => {
       // The conversation shows it at once; collab.changed brings the rest.
       qc.setQueryData<MailThreadDetail>(qk.mailThread(m.thread_id), (old) => {
@@ -59,6 +68,8 @@ async function deliver(h: HeldSend, origin: Origin, opts: { keepalive?: boolean 
       });
       void qc.invalidateQueries({ queryKey: qk.mailThreadLists });
       void qc.invalidateQueries({ queryKey: qk.mailCounts });
+      if (h.snoozeUntil || h.followUpHours) void qc.invalidateQueries({ queryKey: qk.mailThread(m.thread_id) });
+      if (h.followUpHours) void qc.invalidateQueries({ queryKey: qk.mailFollowUps });
     });
     if (!opts.keepalive) toast.success(t("toast.sent", { email: m.from.email || h.from }));
     return true;
