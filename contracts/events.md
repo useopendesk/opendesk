@@ -133,5 +133,29 @@ Webhooks receive the envelope unchanged (minus `topics`); an event of a private 
 only when the webhook's `private_team_ids` include that team, and no stand-in otherwise. Signed:
 `OD-Signature: t=<unix>,v1=<hex hmac_sha256(secret, "<t>.<body>")>`, `OD-Event-Id`, `OD-Event-Type`.
 
+### Automation webhooks
+
+An automation's `send_webhook` action (contracts/api.md `Action`, value a webhook id of the workspace) sends
+one signed delivery of type `automation.webhook` to that webhook alone, whatever its `events`. It is not an
+outbox event: no `events` row, no realtime, no `GET /v1/events` replay, no fan-out to other webhooks, so a
+`"*"` webhook gets it only from automations that name it. A webhook subscribed to `automation.webhook` alone
+receives nothing else (no stored event has that type). The envelope is the usual one with `seq: 0`,
+`visibility: "agents"` and `data: { automation: { id, name }, trigger, ticket: Ticket /* as in ticket.updated */,
+message_id: string | null /* the run's message */ }`.
+
+- The action queues job `webhooks.automation` in the trigger's transaction, unique by the trigger run (the
+  trigger job, kept across its retries), the automation and the webhook. It changes nothing on the ticket, so
+  it is allowed on every trigger.
+- The job runs once the run has committed and reads the ticket then: `ticket` carries the run's own changes,
+  and any change made since. It holds the ticket row while it reads it and stores the delivery, so the
+  payload and its private team scope come from one state of the ticket.
+- The delivery's event id is derived from the same key, and the job stores it only once: a retried trigger,
+  a retried job or a replay queues one delivery (checked against the delivery log, kept 30 days, longer than
+  any retry). Sending it is at least once like every webhook delivery: a retry after a lost answer can POST
+  it again with the same `OD-Event-Id`, which receivers deduplicate on.
+- Skipped (logged; the rest of the automation runs): a webhook removed, disabled or not verified, a ticket
+  removed, a ticket of a private team not in the webhook's `private_team_ids`, a suspended workspace.
+- Deliveries, retries and the delivery log are those of any other event; `POST /v1/webhooks/{id}/test` is unchanged.
+
 Reorders (`/v1/tags/reorder`, `/v1/tag-groups/reorder`, `/v1/custom-fields/reorder`) publish one `*.updated` per moved row.
 Deleting a label or field, merging labels and removing select options change records in bulk without a `ticket.updated` per record.

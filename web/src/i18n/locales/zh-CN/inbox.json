@@ -387,6 +387,7 @@
   },
   "props": {
     "bar": "工单属性",
+    "properties": "属性",
     "contact": "联系人",
     "changeContact": "更改联系人",
     "searchContacts": "搜索联系人",

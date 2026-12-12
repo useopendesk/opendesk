@@ -899,7 +899,9 @@ export type ActionType =
   | "set_reply_address"
   | "set_field"
   /** value: a procedure id; Ollie runs it on the ticket (contracts/ai.md "Automations"). Not on ticket_updated. */
-  | "run_procedure";
+  | "run_procedure"
+  /** value: a webhook id; one automation.webhook delivery to that webhook alone (contracts/events.md "Automation webhooks"). */
+  | "send_webhook";
 /**
  * set_field: `field` is the ticket field key, `value` its string form ("12.5", "true", "2026-10-11", "a,b"; "" clears).
  * merge_into_open_ticket: `same_subject` merges only into a ticket with the same subject (contracts/api.md).
@@ -3806,9 +3808,14 @@ export type SidebarPrefs = {
   icons: Record<string, string>;
   /** The red row on top of the ticket inbox while visitors wait in live chat with nobody on it. Default false. */
   show_waiting_chats: boolean;
+  /** The details column of an open ticket, the member's on every device; null until first saved (contracts/collab.md "Ticket details"). */
+  ticket_details: TicketDetailsPrefs | null;
   /** Mail's list while a conversation is open on a wide screen: beside it, or hidden so the conversation takes the full width. Default "beside". */
   mail_list: MailListPlace;
 };
+
+/** Folded sections of a ticket's details column: "properties", "fields", "ollie", "links", "wiki", "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>". */
+export type TicketDetailsPrefs = { folded: string[] };
 
 export type MailListPlace = "beside" | "hidden";
 
