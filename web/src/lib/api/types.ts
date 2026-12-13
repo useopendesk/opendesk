@@ -1501,6 +1501,8 @@ export type TicketPanel = {
   orders_shown?: number;
   /** http: the regular expression (RE2) that finds order and invoice numbers in the ticket for the request's `ticket.references`; empty finds none. */
   reference_pattern?: string;
+  /** http: one emoji or `lucide:<name>` of the app's list (panelIcons.ts); absent or empty wears the globe. */
+  icon?: string;
   enabled: boolean;
   position: number;
   /** error: the last lookup found the credentials refused. */

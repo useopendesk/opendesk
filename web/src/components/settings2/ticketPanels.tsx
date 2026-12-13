@@ -30,6 +30,7 @@ import { qk, q, removeFromList, upsertInList } from "@/lib/queries";
 import { ListSkeleton, StatePill } from "./bits";
 import { CatalogTile, ProviderMark } from "./integrations";
 import { MotionList, MotionRow } from "./motion";
+import { PanelIconField } from "./PanelIconField";
 
 type Kind = TicketPanel["kind"];
 export type PanelKind = Kind;
@@ -204,7 +205,7 @@ function PanelRow({ p, admin, onSecret }: { p: TicketPanel; admin: boolean; onSe
               </MenuTrigger>
               <MenuContent>
                 <MenuItem icon={<Pencil />} onSelect={() => setRenaming(true)}>
-                  {t("panels.rename")}
+                  {p.kind === "http" ? t("panels.nameAndIcon") : t("panels.rename")}
                 </MenuItem>
                 {p.kind === "shopify" ? (
                   <>
@@ -263,6 +264,7 @@ function AddPanelDialog({ initialKind = "shopify", onClose, onAdded }: { initial
   const [cred, setCred] = useState<ShopifyCred>({ auth: "client_credentials", clientId: "", clientSecret: "", token: "" });
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [icon, setIcon] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const create = useMutation({
@@ -270,7 +272,7 @@ function AddPanelDialog({ initialKind = "shopify", onClose, onAdded }: { initial
       api.ticketPanels.create(
         kind === "shopify"
           ? { kind, shop: shop.trim(), ...shopifyBody(cred), name: name.trim() || undefined }
-          : { kind, url: url.trim(), name: name.trim() || undefined },
+          : { kind, url: url.trim(), name: name.trim() || undefined, icon: icon || undefined },
       ),
     onSuccess: (r) => {
       upsertInList(qc, qk.ticketPanels, r.panel);
@@ -342,6 +344,7 @@ function AddPanelDialog({ initialKind = "shopify", onClose, onAdded }: { initial
             <TextInput {...f} value={name} maxLength={64} placeholder={kind === "shopify" ? t("panels.kind.shopify") : t("panels.namePlaceholder")} onChange={(e) => setName(e.target.value)} />
           )}
         </Field>
+        {kind === "http" && <PanelIconField value={icon} onChange={setIcon} name={name || (panelUrlOk(url) ? new URL(url.trim()).hostname : "")} />}
         <button type="submit" className="hidden" />
       </form>
     </Dialog>
@@ -477,13 +480,15 @@ function EditPanelDialog({ p, onClose }: { p: TicketPanel; onClose: () => void }
 export function RenamePanelDialog({ p, onClose }: { p: TicketPanel; onClose: () => void }) {
   const { t } = useTranslation("settingsDev");
   const qc = useQueryClient();
+  const http = p.kind === "http";
   const [name, setName] = useState(p.name);
+  const [icon, setIcon] = useState(p.icon ?? "");
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: (n: string) => api.ticketPanels.update(p.id, { name: n }),
-    onSuccess: (row) => {
+    mutationFn: (b: { name?: string; icon?: string }) => api.ticketPanels.update(p.id, b),
+    onSuccess: (row, b) => {
       upsertInList(qc, qk.ticketPanels, row);
-      toast.success(t("panels.renamed", { name: row.name }));
+      toast.success(b.name !== undefined ? t("panels.renamed", { name: row.name }) : t("panels.saved", { name: row.name }));
       onClose();
     },
     onError: (e) => setError(errorMessage(e)),
@@ -492,15 +497,18 @@ export function RenamePanelDialog({ p, onClose }: { p: TicketPanel; onClose: () 
     setError(null);
     const n = name.trim();
     if (!n) return setError(t("panels.nameRequired"));
-    if (n === p.name) return onClose();
-    save.mutate(n);
+    const b: { name?: string; icon?: string } = {};
+    if (n !== p.name) b.name = n;
+    if (http && icon !== (p.icon ?? "")) b.icon = icon;
+    if (!Object.keys(b).length) return onClose();
+    save.mutate(b);
   };
   return (
     <Dialog
       open
       size="md"
       onOpenChange={(o) => !o && onClose()}
-      title={t("panels.renameTitle", { name: p.name })}
+      title={http ? t("panels.nameAndIconTitle", { name: p.name }) : t("panels.renameTitle", { name: p.name })}
       footer={
         <>
           <span className="mr-auto text-xs text-danger-fg">{error}</span>
@@ -523,6 +531,7 @@ export function RenamePanelDialog({ p, onClose }: { p: TicketPanel; onClose: () 
         <Field label={t("panels.name")} hint={t("panels.nameHint")}>
           {(f) => <TextInput {...f} autoFocus autoComplete="off" value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />}
         </Field>
+        {http && <PanelIconField value={icon} onChange={setIcon} name={name} />}
         <button type="submit" className="hidden" />
       </form>
     </Dialog>
