@@ -394,8 +394,8 @@
       "procedureTrigger": "Ollie ne peut pas exécuter de procédure quand un ticket est mis à jour. Choisissez un autre déclencheur.",
       "callTrigger": "Les conditions d’appel demandent le déclencheur Un appel se termine.",
       "durationTrigger": "Les conditions de temps ont besoin du déclencheur Le temps passe.",
-      "timeWait": "Une automatisation temporelle a besoin d'une condition avec est supérieur à, par exemple Temps depuis la dernière modification est supérieur à 3 jours.",
-      "timeDecide": "Les questions oui/non à Ollie ne s'exécutent pas avec le déclencheur Le temps passe."
+      "timeWait": "Une automatisation temporelle a besoin d’une condition avec est supérieur à, par exemple Temps depuis la dernière modification est supérieur à 3 jours.",
+      "timeDecide": "Les questions oui/non à Ollie ne s’exécutent pas avec le déclencheur Le temps passe."
     },
     "chooseSeverity": "Choisir une gravité",
     "noSeverity": "Aucune gravité",
@@ -408,12 +408,14 @@
     "webhookUnverified": "Non vérifié",
     "manageWebhooks": "Gérer les webhooks",
     "newWebhook": "Nouveau webhook",
-    "timeHint": "Vérifié toutes les quelques minutes. S'exécute une fois par ticket jusqu'à ce que le ticket change à nouveau.",
-    "assignNobody": "Personne (retirer l'attribution)",
+    "timeHint": "Vérifié toutes les quelques minutes. S’exécute une fois par ticket jusqu’à ce que le ticket change à nouveau.",
+    "assignNobody": "Personne (retirer l’attribution)",
     "durationUnit": {
       "hours_one": "heure",
+      "hours_many": "heures",
       "hours_other": "heures",
       "days_one": "jour",
+      "days_many": "jours",
       "days_other": "jours"
     },
     "durationUnitLabel": "Unité"
@@ -459,7 +461,7 @@
     "hours_since_update": "Temps depuis la dernière modification",
     "hours_since_status": "Temps dans le statut actuel",
     "hours_since_customer_reply": "Temps depuis la réponse du client",
-    "hours_since_agent_reply": "Temps depuis la réponse d'un agent"
+    "hours_since_agent_reply": "Temps depuis la réponse d’un agent"
   },
   "ops": {
     "contains": "contient",

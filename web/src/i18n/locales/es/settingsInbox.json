@@ -412,8 +412,10 @@
     "assignNobody": "Nadie (quitar asignación)",
     "durationUnit": {
       "hours_one": "hora",
+      "hours_many": "horas",
       "hours_other": "horas",
       "days_one": "día",
+      "days_many": "días",
       "days_other": "días"
     },
     "durationUnitLabel": "Unidad"
