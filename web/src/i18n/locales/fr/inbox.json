@@ -737,11 +737,11 @@
     "replaceBody": "Le brouillon de {{name}} remplace le texte que vous avez rédigé.",
     "replaceConfirm": "Remplacer",
     "saved": "Enregistré comme brouillon partagé",
-    "saveFailed": "Impossible d'enregistrer le brouillon partagé",
+    "saveFailed": "Impossible d’enregistrer le brouillon partagé",
     "replaceSharedTitle": "Remplacer le brouillon partagé ?",
     "replaceSharedBody": "{{name}} a enregistré un brouillon partagé sur ce ticket. Le vôtre le remplace.",
-    "changedTitle": "Quelqu'un d'autre a enregistré ce brouillon",
-    "changedBody": "{{name}} a enregistré le brouillon partagé après que vous l'avez ouvert. Enregistrez le vôtre par-dessus, ou gardez le sien et chargez-le depuis la barre au-dessus de la zone de réponse.",
+    "changedTitle": "Quelqu’un d’autre a enregistré ce brouillon",
+    "changedBody": "{{name}} a enregistré le brouillon partagé après que vous l’avez ouvert. Enregistrez le vôtre par-dessus, ou gardez le sien et chargez-le depuis la barre au-dessus de la zone de réponse.",
     "saveMine": "Enregistrer le mien"
   },
   "whatsappTemplate": {
