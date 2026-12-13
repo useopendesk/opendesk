@@ -274,6 +274,7 @@ func periodicJobs() []*river.PeriodicJob {
 		every(time.Minute, SLAScanArgs{}),
 		every(time.Minute, SnoozeWakeArgs{}),
 		every(15*time.Minute, AutoCloseArgs{}),
+		every(5*time.Minute, TimeAutomationsArgs{}),
 		every(time.Hour, PurgeAttachmentsArgs{}),
 	}
 }
