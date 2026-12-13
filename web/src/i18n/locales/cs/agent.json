@@ -526,7 +526,7 @@
     },
     "run": {
       "title": "Při spuštění automatizací",
-      "hint": "Co dalšího smí Ollie udělat, když tento postup spustí automatizace. Poznámky, zvýšení priority a nástroje, které běží bez ptaní, jsou povolené vždy. Každá změna se na tiketu zobrazí jako Olliina.",
+      "hint": "Co dalšího smí Ollie udělat, když tento postup spustí automatizace. Poznámky, zvýšení priority a nástroje, které běží bez ptaní, jsou povolené vždy. Každá změna se na tiketu zobrazí jako změna od Ollie.",
       "reply": "Odpovědět zákazníkovi",
       "replyHint": "Jednou za spuštění, jako bot schránky nebo widgetu. Kde Ollie jen navrhuje, odpověď čeká jako návrh.",
       "assign": "Přiřadit",

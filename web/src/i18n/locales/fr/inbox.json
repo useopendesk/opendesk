@@ -1288,7 +1288,7 @@
     "tool": "A utilisé {{detail}}",
     "outcome": {
       "drafted": "attend un coéquipier",
-      "asked": "demande d'abord, laissé à un coéquipier",
+      "asked": "demande d’abord, laissé à un coéquipier",
       "refused": "non fait"
     }
   }
