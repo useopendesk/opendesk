@@ -1040,7 +1040,7 @@ function forwardAction(value: string, to: unknown, files: unknown): Action {
   const bad = list.find((x) => !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x));
   if (bad) throw invalid(`"${bad}" is not a valid email address`);
   if (!list.length || list.length > 20) throw invalid("a forward needs 1 to 20 addresses");
-  return { type: "forward_email", value: value.replace(/<[^>]+>/g, "").trim() ? value : "", to: list, include_attachments: files !== false };
+  return { type: "forward_email", value: new DOMParser().parseFromString(value, "text/html").body.textContent?.trim() ? value : "", to: list, include_attachments: files !== false };
 }
 
 /** A merge joins a new ticket to an earlier one: it runs only when a ticket is created. A procedure
