@@ -1,10 +1,13 @@
 package email
 
 import (
+	"errors"
+	"net/http"
 	"net/mail"
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -202,6 +205,38 @@ func TestForwardedImages(t *testing.T) {
 	for _, bad := range []string{"<style", "color:#111", "onclick", "<script", "javascript:", orig.String(), other.String(), "sig="} {
 		if strings.Contains(got, bad) {
 			t.Errorf("kept %q in %s", bad, got)
+		}
+	}
+}
+
+// Gmail's rate limit says when to try again; a send waits until a minute past it, within bounds.
+func TestGmailRetryAt(t *testing.T) {
+	now := time.Date(2026, 11, 24, 13, 21, 37, 0, time.UTC)
+	body := []byte(`{"error":{"code":429,"message":"User-rate limit exceeded.  Retry after 2026-11-24T15:20:44.171Z (Mail sending)","status":"RESOURCE_EXHAUSTED"}}`)
+	var se *sendError
+	if err := providerFailure("Gmail", http.StatusTooManyRequests, body); !errors.As(err, &se) || se.permanent ||
+		!se.retryAt.Equal(time.Date(2026, 11, 24, 15, 20, 44, 171e6, time.UTC)) {
+		t.Fatalf("providerFailure %#v", err)
+	}
+	if err := providerFailure("Gmail", http.StatusServiceUnavailable, []byte(`{"error":{"message":"Backend Error"}}`)); !errors.As(err, &se) || !se.retryAt.IsZero() {
+		t.Fatalf("no time given %#v", err)
+	}
+	at, _ := GmailRetryAt("Retry after 2026-11-24T15:20:44.171Z")
+	if got := providerWait(at, now); got != time.Hour+59*time.Minute+7171*time.Millisecond+time.Minute {
+		t.Fatalf("wait %v", got)
+	}
+	if got := providerWait(at, now.Add(3*time.Hour)); got != time.Minute {
+		t.Fatalf("past %v", got)
+	}
+	if got := providerWait(at, now.Add(-24*time.Hour)); got != providerWaitMax {
+		t.Fatalf("far %v", got)
+	}
+	if at, ok := GmailRetryAt("Retry after 2026-11-24T16:20:44+01:00"); !ok || !at.Equal(time.Date(2026, 11, 24, 15, 20, 44, 0, time.UTC)) {
+		t.Fatalf("offset %v %v", at, ok)
+	}
+	for _, m := range []string{"Backend Error", "Retry after tomorrow", ""} {
+		if _, ok := GmailRetryAt(m); ok {
+			t.Fatalf("%q read as a time", m)
 		}
 	}
 }

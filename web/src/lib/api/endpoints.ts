@@ -730,6 +730,9 @@ export const api = {
     /** The ticket's template values with me as the agent, and the signature my reply from `mailbox_id` carries. */
     variables: (id: string, mailboxId?: string | null) =>
       http.get<T.TicketVariables>(`/v1/tickets/${id}/variables`, { query: mailboxId ? { mailbox_id: mailboxId } : undefined }),
+    /** The values and signature an email from `mailbox_id` for `team_id` would carry before the ticket exists, with me as the agent. */
+    newVariables: (mailboxId: string, teamId?: string | null) =>
+      http.get<T.TicketVariables>("/v1/tickets/variables", { query: { mailbox_id: mailboxId, ...(teamId ? { team_id: teamId } : {}) } }),
     /** Fills a saved reply for this ticket; `thread` fills it for a side conversation, without the customer's or the ticket's details. */
     render: (id: string, body_html: string, thread?: boolean) =>
       http.post<{ body_html: string }>(`/v1/tickets/${id}/render`, { body_html, thread: thread || undefined }),
@@ -747,6 +750,9 @@ export const api = {
       http.get<T.TicketPanelData>(`/v1/tickets/${id}/panels/${panelId}`, { query: { refresh: refresh || undefined, locale: uiLanguage() } }),
     addLink: (id: string, b: { url: string; title?: string; integration_id?: string }) => http.create<T.TicketLink>(`/v1/tickets/${id}/links`, b),
     removeLink: (id: string, linkId: string) => http.del(`/v1/tickets/${id}/links/${linkId}`),
+    related: (id: string) => http.get<{ data: T.TicketRelation[] }>(`/v1/tickets/${id}/related`),
+    addRelated: (id: string, ticketId: string) => http.create<T.TicketRelation>(`/v1/tickets/${id}/related`, { ticket_id: ticketId }),
+    removeRelated: (id: string, relationId: string) => http.del(`/v1/tickets/${id}/related/${relationId}`),
   },
   messages: {
     original: (id: string) => http.get<{ full_html: string }>(`/v1/messages/${id}/original`),
@@ -1231,6 +1237,8 @@ export type CollabOAuthStartBody = {
   name?: string;
   /** A login hint. */
   email?: string;
+  /** Microsoft only. The shared mailbox user principal name. */
+  shared_mailbox?: string;
   /** Reconnect this account (manage). */
   account_id?: string;
   /** Older mail to import once connected (since null: all of it); left out, none. */
