@@ -495,7 +495,9 @@
     "met": "Cumplido",
     "missed": "Incumplido",
     "over": "{{time}} de más",
-    "left": "{{time}} restante"
+    "left": "{{time}} restante",
+    "paused": "En pausa",
+    "pausedHint": "En pausa mientras el ticket espera al cliente. El reloj vuelve a correr cuando el ticket deja de estar pendiente o en espera."
   },
   "snooze": {
     "title": "Posponer",
@@ -908,7 +910,9 @@
     "showEmpty_one": "Mostrar {{count}} campo vacío",
     "showEmpty_other": "Mostrar {{count}} campos vacíos",
     "showEmpty_many": "Mostrar {{count}} de campos vacíos",
-    "hideEmpty": "Ocultar los campos vacíos"
+    "hideEmpty": "Ocultar los campos vacíos",
+    "edit": "Editar",
+    "editName": "Editar {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, elige una",

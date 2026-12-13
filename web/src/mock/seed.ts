@@ -221,6 +221,7 @@ export function defaultWidget(): WidgetSettings {
     attachment_types: [],
     voice_messages: false,
     voice_max_seconds: 60,
+    texts: {},
   };
 }
 
@@ -1269,6 +1270,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Route billing mail to the Billing team",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "mailbox_id", op: "equals", value: billing.id }],
       actions: [{ type: "assign_team", value: teamId("Billing")! }, { type: "add_tag", value: tagName("Billing") }],
@@ -1279,6 +1281,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Escalate SSO outages",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "subject", op: "contains", value: "SSO" }, { field: "body", op: "contains", value: "can't sign in" }],
       actions: [{ type: "set_priority", value: "urgent" }, { type: "add_tag", value: "SSO" }, { type: "assign_user", value: uid("jonas") }],
@@ -1289,6 +1292,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Reopen on customer reply",
+      match: "all",
       trigger: "customer_replied",
       conditions: [{ field: "status", op: "equals", value: "pending" }],
       actions: [{ type: "set_status", value: "open" }],
@@ -1299,6 +1303,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Mark gift card mail as spam",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "subject", op: "contains", value: "gift card" }],
       actions: [{ type: "mark_spam", value: "true" }],

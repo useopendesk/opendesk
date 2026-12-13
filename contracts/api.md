@@ -111,7 +111,7 @@ type TicketSkill = { id: string; name: string }; // a workspace skill required b
 type Ticket = {
   id: string; number: number; alias: string | null /* optional, workspace-unique reference; not an authorization token */; subject: string; status: TicketStatus; priority: Priority; severity: Severity | null; channel: Channel;
   mailbox_id: string | null; contact: ContactRef | null; assignee: UserRef | null; team_id: string | null;
-  tags: TagRef[]; required_skills: TicketSkill[] /* fixed when the ticket is created; automatic assignment requires every one, while manual assignment remains available */; fields: FieldValues; sla: { policy_id: string; first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean } | null;
+  tags: TagRef[]; required_skills: TicketSkill[] /* fixed when the ticket is created; automatic assignment requires every one, while manual assignment remains available */; fields: FieldValues; sla: { policy_id: string; first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean; paused_at: string | null /* set while the clock is paused, see "SLA pause" */; paused_seconds: number /* time paused before the current pause; the due dates already moved by it */ } | null;
   first_responded_at: string | null; solved_at: string | null; snoozed_until: string | null;
   last_message_at: string; last_customer_message_at: string | null; waiting_since: string | null /* the customer's first unanswered public message; null once anyone (or the AI agent) replied */; unanswered_count: number /* the customer's public messages since the last outbound public reply; 0 once replied */; last_message_preview: string;
   last_note: { id: string; preview: string /* the note's text, whitespace collapsed, up to 200 characters */; author: { type: "user" | "api"; name: string; user: UserRef | null }; created_at: string; edited_at: string | null } | null /* the newest internal note a member or an API key wrote on the ticket itself: never a side conversation's message, an automation's or Ollie's note, a deleted note or one sent as a reply. Read from the messages each time, so an edit, a deletion or a merge shows at once; a change publishes ticket.updated with last_note in changes. The team's alone: the widget, the customer portal and every public route leave it out */; message_count: number;
@@ -182,7 +182,8 @@ type View = { id: string; name: string; shared: boolean; filters: TicketFilters;
 type ViewIcon = { kind: "emoji" | "icon" | "text"; value: string /* emoji: one emoji; icon: a name of the list (internal/helpdesk/resources/view_icons.go, the web app's web/src/components/tickets/viewIcons.ts); text: one or two letters or digits */; color: LabelColor | null /* tints an icon or text; always null for an emoji */ };
 type TicketFilters = { status?: TicketStatus[]; priority?: Priority[]; severity?: (Severity | "none")[] /* "none": no severity */; assignee?: "me" | "none" | string; team_id?: "mine" | "none" | string /* comma-separated team ids, mine (the caller's teams) and none: tickets of any of them */; team_not?: string /* same values as team_id: tickets of none of them; a ticket without a team is kept unless none is listed */; brand_id?: string; widget_id?: string; mailbox_id?: string; mailbox_not?: string /* comma-separated mailbox ids: tickets whose reply address is none of them */; contact_not?: string /* comma-separated contact ids: tickets whose contact is none of them; a ticket without a contact is kept */; company_not?: string /* comma-separated company ids: tickets whose contact belongs to none of them; a ticket whose contact has no company is kept */; received_at?: string /* the address a ticket was first written to */; tag?: string /* comma-separated label names (a name never contains a comma), case-insensitive: tickets carrying any of them; one name is one label */; tag_not?: string /* comma-separated label names: tickets carrying none of them */; untagged?: boolean /* tickets carrying no label */; channel?: Channel; channel_not?: Channel[] /* tickets on none of them */; q?: string; fields?: FieldFilter[] /* max 20, ANDed */ }; /* every filter is ANDed with the others; lists take at most 50 values */
 type SlaPolicy = { id: string; name: string; priority: Priority | null; team_id: string | null /* only that team's tickets; null = any */; first_response_minutes: number; resolution_minutes: number;
-  business_hours: boolean /* count only open business hours (default false): the team's own hours, else the workspace's */; enabled: boolean; position: number };
+  business_hours: boolean /* count only open business hours (default false): the team's own hours, else the workspace's */;
+  pause_while_waiting: boolean /* stop the clock while a ticket is pending or on hold (default false), see "SLA pause" */; enabled: boolean; position: number };
 
 // Triage, assignment and setup (see "Triage, assignment and onboarding").
 type AssignMode = "none" | "round_robin" | "load_balanced";
@@ -211,7 +212,7 @@ type OAuthRequest = { id: string; client: OAuthClientInfo; scopes: string[]; exp
   workspaces: { id: string; name: string; role: Role; scopes: string[] /* requested ∩ role */ }[] };
 type AIClientConnection = { id: string; client: OAuthClientInfo; user: UserRef; mine: boolean; scopes: string[];
   created_at: string; last_used_at: string | null };
-type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
+type Automation = { id: string; name: string; trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "call_ended" /* contracts/phone.md "Automations" */; match: "all" | "any" /* how conditions join: all must hold (default, and what a write without it keeps), or one is enough; no groups; with no conditions the rule always runs */; conditions: Condition[]; actions: Action[]; enabled: boolean; position: number; run_count: number };
 type Condition = {
   field: "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag" | "sentiment" | "ai_decide" | "assignee_id" | "team_id" | "brand_id" | "widget_id" | "received_at" | `field.${string}` | `contact.field.${string}`
     | "call_outcome" | "call_direction" | "call_missed_reason" | "call_time" | "call_line" | "call_tag"; // call_ended only (contracts/phone.md)
@@ -714,13 +715,13 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | CRUD | `/v1/saved-replies` | `body_html` takes template variables (contracts/templates.md); an unknown variable or a tag that does not parse is `422`. Body takes `team_id?` (null for everyone) and `actions?: {add_tags?: string[], remove_tags?: string[], team_id?: string, assignee_id?: string}` (`{}` clears them; label names are trimmed and deduped, one both added and removed is only added; an unknown team or a member who is not an agent is `422`), applied when a message names the reply in `saved_reply_ids`. List `?ticket_id=` (replies of no team and of the ticket's team) or `?team_id=<id\|none>`. A team's replies are written by admins and the team's leads and members (`403 forbidden` otherwise); a private team's are listed only to its members (others get `404`) |
 | CRUD | `/v1/views` | `{name, filters, shared, team_id?, section?, icon?}`. `team_id` shares the view with that team's members (admins and the team's leads write it; with `shared: true` it is `422`). Every id in `filters` (teams, mailboxes, brands, widgets, contacts, companies) is one of the workspace's own, else `422`. `icon` is a `ViewIcon`, written whole: an `emoji` is a single one as Unicode spells them (up to 64 bytes: no letters, markup or control characters) and its `color` is dropped; an `icon` is a name of the list; `text` is one or two letters or digits (any script); `color` is a `LabelColor` or null. Anything else is `422`; `null` clears it, and a patch that leaves it out keeps it. `section` (at most 60 characters, spaces collapsed; `null` or blank: none) groups the view in the sidebar with the others of that name, matched case-insensitively, under a header that folds: sections and views without one read in `position` order, a section at its first view's place, and its views by `position` inside it. Personal, team and shared views can share a section. List `?team_id=` |
 | PATCH | `/v1/view-sections` | admin (`settings:write`). `{section: string /* as its views name it, in any case */, name?: string /* renames it */, icon?: ViewIcon \| null}` → `{name, icon, views /* how many of the views the caller sees name it */}`. A section's icon belongs to its name in the workspace, matched case-insensitively: every view that names the section carries it as `section_icon`, personal, team and shared alike, and a view that takes the name takes the icon. It is checked as a view's `icon`; `null` clears it, and a patch without `icon` keeps it. `name` (as `section`: at most 60 characters, spaces collapsed) renames the section on every view the caller sees that names it (`GET /v1/views`), and the icon goes with it, unless `name` is a section with an icon of its own and no `icon` is sent, which keeps that one. The old name keeps its icon while a view (another member's own) still names it. An icon stays with its name when the section's views are deleted or moved, and shows again when a view names it. Each view of the section is announced as `view.updated`. `404` when no view the caller sees names `section` |
-| CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `team_id?` (null for every team). List `?team_id=` |
+| CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `pause_while_waiting?: boolean`, `team_id?` (null for every team). List `?team_id=` |
 | GET/PUT | `/v1/business-hours` | GET members → `BusinessHours`; PUT admin, full `BusinessHours` (`timezone` sets `settings.timezone`) → `BusinessHours`. Audit `business_hours.updated` |
 | GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, followup_keeps_assignee?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, followup_keeps_assignee, chat_mode, chat_skill_id}` |
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |
-| CRUD | `/v1/kb/collections`, `/v1/kb/articles` | articles list supports `collection_id`, `status`, `q` and `for_brand_id` (what that brand shows: its own articles and those of every brand; the composer's and assistant's scope for a ticket's brand); both lists `brand_id` (a brand id, or `none` for what every brand shows; an article's brand is its collection's when that has one). Create and PATCH take `brand_id` (a brand of the workspace, or null). An article's `slug` is unique among the articles of its collection (or of none), so two collections may each have `getting-started`: a taken slug is `409`, and so is moving an article (`collection_id`) into a collection where its slug is taken without a new `slug`. Changing an article's slug or collection, a collection's slug, or deleting a collection (its articles leave it, each keeping its slug where it is free among articles in no collection, else taking `<slug>-2` and so on) keeps the old help-center address leading to the new one (`kb_redirects`, contracts/teams.md "Serving"). Images: see "Article and changelog files" below |
+| CRUD | `/v1/kb/collections`, `/v1/kb/articles` | articles list supports `collection_id`, `status`, `q` and `for_brand_id` (what that brand shows: its own articles and those of every brand; the composer's and assistant's scope for a ticket's brand); both lists `brand_id` (a brand id, or `none` for what every brand shows; an article's brand is its collection's when that has one). Create and PATCH take `brand_id` (a brand of the workspace, or null). An article's `slug` is unique among the articles of its collection (or of none), so two collections may each have `getting-started`: a taken slug is `409`, and so is moving an article (`collection_id`) into a collection where its slug is taken without a new `slug`. Changing an article's slug or collection, a collection's slug, or deleting a collection (its articles leave it, each keeping its slug where it is free among articles in no collection, else taking `<slug>-2` and so on) keeps the old help-center address leading to the new one (`kb_redirects`, contracts/teams.md "Serving"). What a body may hold: "Article body" below. Images: see "Article and changelog files" below |
 | POST | `/v1/kb/articles/from-wiki` | `{page_id, title?, collection_id?, brand_id?}` → 201 `{article: KbArticle, left_out: number}`: a draft copy of a wiki page the caller can see (agent; `kb:write` and `wiki:read`). Wiki blocks become their article equivalents (callouts as quotes, toggles as a bold line and their text, tables as lines, math as code); mentions of teammates and links to wiki pages keep only their text; the workspace's own files and images, databases, ticket lists and subpage links stay in the wiki and are counted in `left_out`. A page without a title needs `title`. Nothing stays linked (`contracts/wiki.md` "Publishing") |
 | CRUD | `/v1/changelog/entries` | Changelog ("Changelog" below). Reads: members and `changelog:read`; writes: agents and `changelog:write`. List: newest first by `published_at`, else `updated_at` (drafts); `status` (`draft`; `published`: live, dated now or earlier; `scheduled`: published with a future date), `category`, `q`, `brand_id` (a brand, or `none`), `for_brand_id`. Create `{title, slug?, body_html?, excerpt?, categories?, status?, published_at?, brand_id?}`; PATCH the same, where `published_at: null` dates it when it is next published. Events `changelog_entry.created` / `.updated` / `.deleted`. Images: see "Article and changelog files" below |
 | GET | `/v1/changelog/categories` | members and `changelog:read` → `{name, count}[]`: the categories the workspace's entries use, most used first |
@@ -1194,7 +1195,24 @@ TypeSafe, calibrated confidence), `llm` (the configured AI model's structured ou
 day); up to 100 holidays (closed all day). An SLA policy with `business_hours: true` counts its minutes only while the
 workspace is open, in its timezone; with business hours off or an empty week it counts every minute. A ticket of a team with
 its own `business_hours` counts those (in the team's timezone, else the workspace's). Due dates are computed when the policy
-is applied (ticket created, priority or team changed).
+is applied (ticket created, priority or team changed), later by the ticket's `sla.paused_seconds`.
+
+#### SLA pause
+
+A policy with `pause_while_waiting: true` stops a ticket's clock while it is `pending` or `on_hold`. Every write that changes
+a ticket's status (a patch, an automation, a customer's reply that reopens it, a merge) brings the pause in step in the same
+transaction, and so does applying a policy:
+
+- entering `pending` or `on_hold` sets `sla.paused_at` to now;
+- leaving them clears it and moves each due date that was still running when the pause began (first response while
+  unanswered, resolution) later by the paused time, which adds to `sla.paused_seconds`. A policy that counts business hours
+  moves them by the open time in the pause. A due date that had passed before the pause stays, and so does its breach.
+
+While paused the clock stands at `paused_at`: the SLA scan records a breach only for a due date before it, `breached`,
+`overdue` (`/v1/tickets/counts`, `/v1/tickets/summary`) and the app's timers read the time left at that moment, `due_soon`
+leaves the ticket out, and the app shows the timer as Paused. Reports count breaches against the moved due dates. Turning the
+setting on or off applies from the next SLA scan (every minute): a waiting ticket pauses then, a paused one resumes; it does
+not rewrite the past.
 
 #### Onboarding
 
@@ -1226,11 +1244,41 @@ Product updates a workspace publishes on its help centers (contracts/teams.md "S
 - `categories` are free names (up to 5 per entry, 32 characters each, whitespace collapsed); a second spelling
   of one already on the entry is dropped. Filters match them without case. Pages and the app colour each by its
   name (`toneFor`).
-- Body HTML goes through the same sanitizer as articles; images are `/v1/attachments/...` uploads or https URLs
-  ("Article and changelog files").
+- Body HTML is the rich-text allowlist (`hd.SanitizeRich`, without the article blocks of "Article body");
+  images are `/v1/attachments/...` uploads or https URLs ("Article and changelog files").
 - A brand's entries go with it when it is deleted (`changelog_entry.deleted` each); null is every brand.
 - The slug is taken from the title unless given; a slug in use is `409 conflict`. Entries and articles have
   separate slugs.
+
+#### Article body
+
+An article's `body_html` is sanitized with `hd.SanitizeArticle` as it is created, edited, imported or published
+from the wiki, and again as the help center shows it: the rich-text allowlist (paragraphs, headings, lists,
+quotes, code, links, images from https or our attachments) and the wiki blocks that read the same for anyone,
+each value checked as the wiki's are (contracts/wiki.md "Blocks"):
+
+| block | HTML |
+| --- | --- |
+| alignment | `style="text-align: left\|center\|right\|justify"` on `p`, `h1`..`h3`; no other style |
+| block colour | `data-color` and `data-bg` on `p`, `h1`..`h3`, `li`, lists, `blockquote`, `details`: the wiki's nine tones |
+| inline colour | `<span data-color>`, `<mark data-bg>` |
+| to-do list | `<ul data-type="taskList"><li data-type="taskItem" data-checked="true\|false">`; the checkbox is drawn, never stored |
+| toggle, toggle heading | `<details data-heading="1\|2\|3"><summary>…</summary><div data-type="detailsContent">…</div></details>` |
+| callout | `<div data-type="callout" data-icon="<emoji>" data-tone="<tone>">blocks</div>` |
+| columns | `<div data-type="columns">` holding `<div data-type="column">` |
+| code | `<pre><code class="language-<name>">` |
+| image | `<img src alt data-width="1..100" data-align="left\|center\|right" data-caption>` |
+| table | `table`, `thead`, `tbody`, `tr`, `th`/`td` (`colspan`, `rowspan`, `colwidth`), `colgroup`/`col` (`style` width or min-width in px) |
+| divider, figure | `hr`; `figure` and `figcaption` (imported articles) |
+
+The wiki's own blocks never reach an article: mentions of people, links to pages, tickets and contacts, dates,
+comments, footnotes, equations, files, media, bookmarks, embeds, synced blocks, buttons, databases, ticket lists,
+subpages, the table of contents and block ids are dropped (from the wiki they keep their text, "Publishing" in
+contracts/wiki.md). Nothing runs, loads a frame or styles freely: no `script`, `style`, `iframe`, event handler or
+class but a code block's language survives. The help center draws the blocks in its own style sheet, light and
+dark, without inline styles (`hd.ArticleLayout`: a captioned, sized or aligned image becomes a `figure`, a table
+scrolls in a wrapper, an alignment becomes `data-align`). Excerpts, search snippets and what Ollie reads take the
+text with each table row on a line (`Plan | Price`) and each to-do as `[x]` or `[ ]` (`hd.ArticleText`).
 
 #### Article and changelog files
 
@@ -1271,8 +1319,8 @@ The public routes below are rate limited and use Turnstile. They set `Cache-Cont
 | --- | --- | --- |
 | GET | `/v1/public/help/{workspace_slug}/portal/config` | Public brand config: `{title, logo_url, color, locale, locale_fixed, help_url, auth_mode}` (`auth_mode`: `local`, `oidc` or `local_and_oidc`). `help_url` is the active verified help-center host, or the configured default URL |
 | POST | `/v1/public/help/{workspace_slug}/portal/auth/login` | `{email, password, turnstile_token}` → `{access_token, expires_at}` and sets the customer refresh cookie. Unknown contacts and invalid passwords receive the same invalid-credentials response. A legacy password that no longer meets policy returns `{change_password: true}` with no token or session. A brand whose `auth_mode` is `oidc` answers `403 password_sign_in_disabled` |
-| POST | `/v1/public/help/{workspace_slug}/portal/auth/forgot` | `{email, turnstile_token}` → `204`. The response does not reveal whether an eligible contact exists; email lookup and delivery are queued |
-| POST | `/v1/public/help/{workspace_slug}/portal/auth/reset` | `{token, password, turnstile_token}` → `204`. The one-time link is scoped to its workspace, contact and email snapshot; success consumes it and revokes the contact's other customer sessions |
+| POST | `/v1/public/help/{workspace_slug}/portal/auth/forgot` | `{email, turnstile_token, locale?}` → `204`. The response does not reveal whether an eligible contact exists; email lookup and delivery are queued. `locale` is the page's language, which the email is written in (contracts/customer-portal.md "Emails") |
+| POST | `/v1/public/help/{workspace_slug}/portal/auth/reset` | `{token, password, turnstile_token, locale?}` → `204`. The one-time link is scoped to its workspace, contact and email snapshot; success consumes it and revokes the contact's other customer sessions, and emails the notice that the password changed in `locale` |
 | GET | `/v1/public/help/{workspace_slug}/portal/sso/start` | `?redirect_to=` (a path under `/portal/{slug}`). `302` to the brand's identity provider (authorization code with PKCE S256, a nonce, a signed `oauth_state` and a browser-binding cookie), or back to the portal with `?sso_error=` |
 | GET | `/v1/public/help/{workspace_slug}/portal/sso/callback` | The provider's redirect. Verifies state, binding, code, ID token and nonce, matches a contact, sets the customer refresh cookie and `302`s to the page asked for, or to `/portal/{slug}?sso_error={code}` |
 | POST | `/v1/customer/portal/auth/refresh` | `{workspace_slug}` plus the customer refresh cookie → `{access_token, expires_at}` and rotates the cookie. The slug must resolve to the session's enabled help center |
@@ -1375,6 +1423,18 @@ interface WidgetSettings {
   attachment_types: string[]            // ids of the file type catalog below visitors may send; default [] = any file but programs and scripts
   voice_messages: boolean               // visitors may record voice messages; default false
   voice_max_seconds: number             // 5..300 (422 otherwise); default 60
+  texts: Record<string, WidgetTexts>    // the texts in other languages, by locale (below); default {}
+}
+
+// The widget's texts in one language. Every field is optional: one left out, or "", shows the
+// default text above (and an empty default, the widget's own translated text). The limits are the
+// default's, per language: greeting 300, intro 200, offline_message 300 (plain text with newlines),
+// title 40, subtitle 80, launcher_label 24, suggestions at most 4 of 2..60, topic labels 2..40.
+interface WidgetTexts {
+  greeting?: string; intro?: string; title?: string; subtitle?: string
+  launcher_label?: string; offline_message?: string
+  suggestions?: string[]                // replaces the default suggestions in this language
+  topics?: Record<string, string>       // labels by topic id; ids of no topic are dropped
 }
 
 // GET /v1/widget/config. Public; Origin checked against the widget's allowed_origins.
@@ -1405,6 +1465,7 @@ interface WidgetConfig {
   topics: { id: string; label: string }[]  // ask before the first message; send the pick as topic_id
   open: boolean                         // within the business hours of the widget's team (when it has its own), else the workspace's; true without hours
   offline_message: string               // shown while closed; "" = the translated default
+  texts: Record<string, WidgetTexts>    // every language's own texts: the widget shows the language it picked for the visitor (data-lang or opendesk("locale"), language, the browser, locale), field by field, else the defaults above
   brand: { name: string; color: string /* the brand's colour, else the workspace brand_color */ }
 }
 ```
@@ -1428,6 +1489,13 @@ only those takes no file.
 
 Text settings (`launcher_label`, `title`, `subtitle`, `suggestions`) are trimmed, have
 runs of whitespace collapsed, and refuse `<`, `>` and control characters (`422 validation_failed`).
+`texts` is replaced whole by a PATCH that gives it (`{}` removes every language). Its keys are the
+supported locales (`en`, `es`, `fr`, `de`, `pt`, `it`, `nl`, `pl`, `cs`, `ja`, `zh-CN`, `ko`, `tr`, `az`,
+`ar`, in any case, stored as written here); any other key, the same locale twice, or a field past its
+limit is `422 validation_failed`. Fields are cleaned like their defaults; a language left with nothing of
+its own is dropped. Removing a topic drops its labels in every language. The config carries every
+language, not only the visitor's: the widget may switch language on the page (`opendesk("locale")`)
+without asking again, and the texts are a few kilobytes at most.
 `color` must be `#rrggbb` or "". Names in `team` are first names only; no email or id is exposed.
 
 ### Email (owner: backend-email)
