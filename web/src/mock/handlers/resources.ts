@@ -33,7 +33,7 @@ import { chatReachable, db, userRef, type WsData } from "../db";
 import { publish } from "../gateway";
 import { HttpError, del, forbidden, get, invalid, notFound, paginate, patch, post, required, respond, s, strArr, type Ctx } from "../router";
 import { applyLabels, canCreateLabels, fieldFiltersFromQuery, fieldsText, matchFields, mergeFields, type FieldFilterIn } from "../labels";
-import { addActivity, publishTicketUpdated, sortTickets } from "../tickets";
+import { addActivity, publishTicketUpdated, sortTickets, syncSlaPause } from "../tickets";
 import { isRecord, nowIso, randomToken, slugify, uuid } from "../util";
 import { aiOff } from "./ai";
 import { defaultBrand, isAdmin, teamOut } from "../teams";
@@ -577,16 +577,23 @@ export function registerResources() {
       first_response_minutes: positive(ctx.body.first_response_minutes, "first_response_minutes"),
       resolution_minutes: positive(ctx.body.resolution_minutes, "resolution_minutes"),
       business_hours: ctx.body.business_hours === true,
+      pause_while_waiting: ctx.body.pause_while_waiting === true,
       enabled: ctx.body.enabled !== false,
       position: typeof ctx.body.position === "number" ? ctx.body.position : ctx.ws.sla.length,
       team_id: teamRef(ctx, ctx.body.team_id),
     }),
     update: (ctx, row) => {
-      assign(row, ctx.body, ["name", "enabled", "position", "business_hours"]);
+      assign(row, ctx.body, ["name", "enabled", "position", "business_hours", "pause_while_waiting"]);
       if ("team_id" in ctx.body) row.team_id = teamRef(ctx, ctx.body.team_id);
       if ("priority" in ctx.body) row.priority = (s(ctx, "priority") as Priority | undefined) ?? null;
       if ("first_response_minutes" in ctx.body) row.first_response_minutes = positive(ctx.body.first_response_minutes, "first_response_minutes");
       if ("resolution_minutes" in ctx.body) row.resolution_minutes = positive(ctx.body.resolution_minutes, "resolution_minutes");
+      // Turning the pause on or off applies from now on, as the API's next SLA scan does.
+      if ("pause_while_waiting" in ctx.body) {
+        for (const t of ctx.ws.tickets) {
+          if (t.sla?.policy_id === row.id && syncSlaPause(ctx.ws, t)) publishTicketUpdated(ctx.ws, t, ["sla"]);
+        }
+      }
     },
   });
 
@@ -605,6 +612,7 @@ export function registerResources() {
         id,
         name: required(ctx, "name").slice(0, 80),
         trigger,
+        match: trigger === "time" ? "all" : (automationMatch(ctx.body.match) ?? "all"),
         conditions: conds,
         actions: acts,
         enabled: ctx.body.enabled !== false,
@@ -619,6 +627,7 @@ export function registerResources() {
       const conds = "conditions" in ctx.body ? conditions(ctx.body.conditions) : row.conditions;
       checkTimeTrigger(trigger, conds);
       assign(row, ctx.body, ["name", "trigger", "enabled", "position"]);
+      row.match = trigger === "time" ? "all" : (automationMatch(ctx.body.match) ?? row.match ?? "all");
       row.conditions = conds;
       row.actions = acts;
     },
@@ -802,6 +811,7 @@ export function registerResources() {
     patchImapFolders(ctx, m);
     patchSentFolder(ctx, m);
     if (typeof ctx.body.keep_automatic_mail === "boolean") m.keep_automatic_mail = ctx.body.keep_automatic_mail;
+    if (typeof ctx.body.reply_all === "boolean") m.reply_all = ctx.body.reply_all;
     if ("bot_id" in ctx.body) m.bot_id = checkBotId(ctx.ws, ctx.body.bot_id);
     if (ctx.body.password || ctx.body.smtp_password) {
       m.status = "active";
@@ -1034,6 +1044,7 @@ function actions(v: unknown, requireOne: boolean): Action[] {
   return list.map((a) => {
     if (typeof a.type !== "string" || typeof a.value !== "string") throw invalid("Each action needs a type and value");
     if (a.type === "merge_into_open_ticket") return mergeAction(a.value, a.same_subject);
+    if (a.type === "forward_email") return forwardAction(a.value, a.to, a.include_attachments);
     return { type: a.type, value: a.value } as Action;
   });
 }
@@ -1058,9 +1069,25 @@ function checkTimeTrigger(trigger: Automation["trigger"], conds: Condition[]) {
   if (conds.some((c) => c.field === "ai_decide")) throw invalid("ai_decide conditions do not run on the time trigger");
 }
 
+/** forward_email: 1 to 20 valid addresses, lower case and once each, an optional note, and its files unless include_attachments is false. */
+function forwardAction(value: string, to: unknown, files: unknown): Action {
+  const list = [...new Set((Array.isArray(to) ? to : []).filter((x): x is string => typeof x === "string").map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  const bad = list.find((x) => !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x));
+  if (bad) throw invalid(`"${bad}" is not a valid email address`);
+  if (!list.length || list.length > 20) throw invalid("a forward needs 1 to 20 addresses");
+  return { type: "forward_email", value: new DOMParser().parseFromString(value, "text/html").body.textContent?.trim() ? value : "", to: list, include_attachments: files !== false };
+}
+
 /** A merge joins a new ticket to an earlier one: it runs only when a ticket is created. A procedure
  * is one of the workspace's, and never runs on ticket_updated (contracts/ai.md "Automations"). A
  * webhook an automation sends to is one of the workspace's. */
+/** An automation's match: all or any, as the API takes it; left out keeps what there is. */
+function automationMatch(v: unknown): Automation["match"] | undefined {
+  if (v === undefined) return undefined;
+  if (v !== "all" && v !== "any") throw new HttpError(422, "validation_failed", "match must be all or any");
+  return v;
+}
+
 function checkActionTrigger(ws: WsData, trigger: Automation["trigger"], acts: Action[]) {
   if (trigger !== "ticket_created" && acts.some((a) => a.type === "merge_into_open_ticket")) throw invalid("merge_into_open_ticket runs only on the ticket_created trigger");
   if (trigger === "ticket_updated" && acts.some((a) => a.type === "run_procedure"))
@@ -1069,6 +1096,9 @@ function checkActionTrigger(ws: WsData, trigger: Automation["trigger"], acts: Ac
   if (acts.some((a) => a.type === "run_procedure" && !known.has(a.value))) throw invalid("ai procedure not found in this workspace");
   const hooks = new Set(ws.webhooks.map((h) => h.id));
   if (acts.some((a) => a.type === "send_webhook" && !hooks.has(a.value))) throw invalid("webhook not found in this workspace");
+  const own = new Set(ws.mailboxes.flatMap((m) => [m.email, ...(m.aliases ?? [])]).map((x) => x.toLowerCase()));
+  const mine = acts.flatMap((a) => (a.type === "forward_email" ? (a.to ?? []) : [])).find((x) => own.has(x));
+  if (mine) throw invalid(`a forward cannot go to ${mine}, an address of this workspace`);
 }
 
 export function uniqueSlug(rows: { slug: string }[], base: string): string {
@@ -1272,6 +1302,7 @@ export function mailbox(ws: WsData, init: Pick<Mailbox, "name" | "email" | "disp
     alias_teams: {},
     trusted_form_senders: [],
     keep_automatic_mail: false,
+    reply_all: false,
     imap_folders: [],
     imap_sent_folder: "",
     from_name_format: "{agent} at {mailbox}",

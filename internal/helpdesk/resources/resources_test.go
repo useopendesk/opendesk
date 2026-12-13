@@ -651,6 +651,7 @@ type sla struct {
 	Priority             *string `json:"priority"`
 	FirstResponseMinutes int     `json:"first_response_minutes"`
 	ResolutionMinutes    int     `json:"resolution_minutes"`
+	PauseWhileWaiting    bool    `json:"pause_while_waiting"`
 	Enabled              bool    `json:"enabled"`
 	Position             int     `json:"position"`
 }
@@ -663,7 +664,7 @@ func TestSLAPolicies(t *testing.T) {
 
 	var s sla
 	e.Do("POST", "/v1/sla-policies", ad, map[string]any{"name": "Urgent", "priority": "urgent", "first_response_minutes": 30, "resolution_minutes": 240}).Want(t, 201).JSON(t, &s)
-	if s.Priority == nil || *s.Priority != "urgent" || !s.Enabled || s.Position != 0 {
+	if s.Priority == nil || *s.Priority != "urgent" || !s.Enabled || s.Position != 0 || s.PauseWhileWaiting {
 		t.Fatalf("created %+v", s)
 	}
 	var def sla
@@ -679,6 +680,11 @@ func TestSLAPolicies(t *testing.T) {
 	e.Do("PATCH", "/v1/sla-policies/"+s.ID, ad, map[string]any{"priority": nil, "enabled": false}).Want(t, 200).JSON(t, &s)
 	if s.Priority != nil || s.Enabled || s.FirstResponseMinutes != 30 {
 		t.Fatalf("patched %+v", s)
+	}
+	e.Do("PATCH", "/v1/sla-policies/"+s.ID, ad, map[string]any{"pause_while_waiting": true}).Want(t, 200).JSON(t, &s)
+	e.Do("GET", "/v1/sla-policies/"+s.ID, ad, nil).Want(t, 200).JSON(t, &s)
+	if !s.PauseWhileWaiting || s.FirstResponseMinutes != 30 {
+		t.Fatalf("pause while waiting %+v", s)
 	}
 	e.Do("PATCH", "/v1/sla-policies/"+s.ID, other.Owner.As(other), map[string]any{"enabled": true}).Want(t, 404)
 	var p page[sla]
@@ -698,7 +704,7 @@ func TestSLAPolicies(t *testing.T) {
 		actions = append(actions, a)
 	}
 	rows.Close()
-	if strings.Join(actions, ",") != "sla_policy.created,sla_policy.created,sla_policy.updated,sla_policy.deleted" {
+	if strings.Join(actions, ",") != "sla_policy.created,sla_policy.created,sla_policy.updated,sla_policy.updated,sla_policy.deleted" {
 		t.Fatalf("audit %v", actions)
 	}
 	types, _ := e.Events(ws.ID, 0)
@@ -711,6 +717,7 @@ type automation struct {
 	ID         string           `json:"id"`
 	Name       string           `json:"name"`
 	Trigger    string           `json:"trigger"`
+	Match      string           `json:"match"`
 	Conditions []map[string]any `json:"conditions"`
 	Actions    []map[string]any `json:"actions"`
 	Enabled    bool             `json:"enabled"`
@@ -732,7 +739,7 @@ func TestAutomations(t *testing.T) {
 		"actions": []map[string]any{{"type": "assign_team", "value": team.String()}, {"type": "add_tag", "value": "billing"},
 			{"type": "send_reply", "value": `<p>Thanks<script>x</script></p>`}, {"type": "assign_user", "value": ws.Agent.ID.String()}, {"type": "mark_spam", "value": ""}}}).
 		Want(t, 201).JSON(t, &a)
-	if !a.Enabled || len(a.Conditions) != 2 || a.Actions[2]["value"] != "<p>Thanks</p>" || a.Actions[4]["value"] != "true" || a.RunCount != 0 {
+	if !a.Enabled || a.Match != "all" || len(a.Conditions) != 2 || a.Actions[2]["value"] != "<p>Thanks</p>" || a.Actions[4]["value"] != "true" || a.RunCount != 0 {
 		t.Fatalf("created %+v", a)
 	}
 	bad := []map[string]any{
@@ -752,6 +759,7 @@ func TestAutomations(t *testing.T) {
 		{"name": "x", "trigger": "ticket_created", "conditions": []map[string]any{{"field": "subject", "op": "any", "value": " \n \n "}}, "actions": []map[string]any{{"type": "add_tag", "value": "a"}}},
 		{"name": "x", "trigger": "ticket_created", "conditions": []map[string]any{{"field": "priority", "op": "none", "value": "high"}}, "actions": []map[string]any{{"type": "add_tag", "value": "a"}}},
 		{"name": "x", "trigger": "ticket_created", "conditions": []map[string]any{{"field": "body", "op": "any", "value": strings.Repeat("x", 5001)}}, "actions": []map[string]any{{"type": "add_tag", "value": "a"}}},
+		{"name": "x", "trigger": "ticket_created", "match": "some", "actions": []map[string]any{{"type": "add_tag", "value": "a"}}},
 	}
 	for i, b := range bad {
 		if r := e.Do("POST", "/v1/automations", ad, b); r.Status != 422 {
@@ -760,8 +768,13 @@ func TestAutomations(t *testing.T) {
 	}
 	e.Do("POST", "/v1/automations", ws.Agent.As(ws), map[string]any{"name": "x", "trigger": "ticket_created", "actions": []map[string]any{{"type": "add_tag", "value": "a"}}}).Want(t, 403)
 
+	// match is stored with the automation and kept by a patch that leaves it out.
+	e.Do("PATCH", "/v1/automations/"+a.ID, ad, map[string]any{"match": "any"}).Want(t, 200).JSON(t, &a)
+	if a.Match != "any" || len(a.Conditions) != 2 {
+		t.Fatalf("match any %+v", a)
+	}
 	e.Do("PATCH", "/v1/automations/"+a.ID, ad, map[string]any{"enabled": false, "conditions": []map[string]any{}}).Want(t, 200).JSON(t, &a)
-	if a.Enabled || len(a.Conditions) != 0 || len(a.Actions) != 5 {
+	if a.Enabled || a.Match != "any" || len(a.Conditions) != 0 || len(a.Actions) != 5 {
 		t.Fatalf("patched %+v", a)
 	}
 	e.Do("PATCH", "/v1/automations/"+a.ID, ad, map[string]any{"actions": []map[string]any{}}).Want(t, 422)
@@ -778,7 +791,7 @@ func TestAutomations(t *testing.T) {
 
 	var n int
 	e.Scalar(`SELECT count(*) FROM audit_logs WHERE workspace_id = $1 AND entity_type = 'automation' AND actor_user_id = $2`, &n, ws.ID, ws.Admin.ID)
-	if n != 3 {
+	if n != 4 {
 		t.Fatalf("audit rows %d", n)
 	}
 	types, _ := e.Events(ws.ID, 0)

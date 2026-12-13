@@ -139,14 +139,16 @@ func runTrigger(ctx context.Context, d *deps.Deps, a jobs.TicketTriggerArgs, key
 }
 
 // applySLA picks the first enabled policy, by position, for the ticket's priority (or any
-// priority) and its team (or any team), and sets the due dates from the ticket's creation.
-// Business hours are the team's own, else the workspace's.
+// priority) and its team (or any team), and sets the due dates from the ticket's creation,
+// later by the time its clock has been paused. Business hours are the team's own, else the
+// workspace's.
 func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) error {
 	var priority string
 	var createdAt time.Time
 	var current, team *uuid.UUID
-	if err := tx.QueryRow(ctx, `SELECT priority, created_at, sla_policy_id, team_id FROM tickets WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
-		wid, tid).Scan(&priority, &createdAt, &current, &team); err != nil {
+	var pausedSeconds int
+	if err := tx.QueryRow(ctx, `SELECT priority, created_at, sla_policy_id, team_id, sla_paused_seconds FROM tickets WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
+		wid, tid).Scan(&priority, &createdAt, &current, &team, &pausedSeconds); err != nil {
 		return err
 	}
 	var policyID *uuid.UUID
@@ -163,17 +165,19 @@ func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) 
 	}
 	if policyID == nil {
 		_, err = tx.Exec(ctx, `UPDATE tickets SET sla_policy_id = NULL, first_response_due_at = NULL, resolution_due_at = NULL,
-			sla_first_response_breached_at = NULL, sla_resolution_breached_at = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, wid, tid)
+			sla_first_response_breached_at = NULL, sla_resolution_breached_at = NULL, sla_paused_at = NULL, sla_paused_seconds = 0,
+			updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, tid)
 	} else {
-		fr := createdAt.Add(time.Duration(frMin) * time.Minute)
-		res := createdAt.Add(time.Duration(resMin) * time.Minute)
+		paused := time.Duration(pausedSeconds) * time.Second
+		fr := createdAt.Add(time.Duration(frMin)*time.Minute + paused)
+		res := createdAt.Add(time.Duration(resMin)*time.Minute + paused)
 		if inHours {
 			bh, loc, err := hd.HoursFor(ctx, tx, wid, team)
 			if err != nil {
 				return err
 			}
-			fr, res = bh.AddBusinessMinutes(createdAt, frMin, loc), bh.AddBusinessMinutes(createdAt, resMin, loc)
+			fr = bh.AddBusiness(createdAt, time.Duration(frMin)*time.Minute+paused, loc)
+			res = bh.AddBusiness(createdAt, time.Duration(resMin)*time.Minute+paused, loc)
 		}
 		_, err = tx.Exec(ctx, `UPDATE tickets SET sla_policy_id = $3, first_response_due_at = $4, resolution_due_at = $5,
 			sla_first_response_breached_at = CASE WHEN $4 > now() THEN NULL ELSE sla_first_response_breached_at END,
@@ -183,12 +187,17 @@ func applySLA(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, created bool) 
 	if err != nil {
 		return err
 	}
+	// The new policy may pause while waiting where the old one did not, or the other way.
+	if _, err := domain.SyncSLAPause(ctx, tx, wid, tid); err != nil {
+		return err
+	}
 	return domain.PublishTicketUpdated(ctx, tx, wid, tid, []string{"sla"})
 }
 
 type automation struct {
 	ID         uuid.UUID
 	Name       string
+	Match      string
 	Conditions []hd.Condition
 	Actions    []hd.Action
 }
@@ -225,7 +234,7 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 	if depth > MaxAutomationDepth {
 		return nil
 	}
-	rows, err := r.tx.Query(ctx, `SELECT id, name, conditions, actions FROM automations
+	rows, err := r.tx.Query(ctx, `SELECT id, name, match, conditions, actions FROM automations
 		WHERE workspace_id = $1 AND trigger = $2 AND enabled ORDER BY position, created_at`, r.wid, trigger)
 	if err != nil {
 		return err
@@ -240,7 +249,7 @@ func (r *triggerRun) automations(ctx context.Context, trigger string, messageID 
 func scanAutomation(row pgx.CollectableRow) (automation, error) {
 	var a automation
 	var conds, acts []byte
-	if err := row.Scan(&a.ID, &a.Name, &conds, &acts); err != nil {
+	if err := row.Scan(&a.ID, &a.Name, &a.Match, &conds, &acts); err != nil {
 		return a, err
 	}
 	a.decode(conds, acts)
@@ -281,7 +290,7 @@ func (r *triggerRun) run(ctx context.Context, list []automation, trigger string,
 			return err
 		}
 		facts.decided = r.decided
-		if facts.spam || !matchAll(a.Conditions, facts) {
+		if facts.spam || !matchConditions(a.Match, a.Conditions, facts) {
 			continue
 		}
 		r.fired[a.ID] = true
@@ -416,6 +425,20 @@ func Matcher(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID) (func([]hd.Cond
 		return nil, err
 	}
 	return func(cs []hd.Condition) bool { return matchAll(cs, f) }, nil
+}
+
+// matchConditions reports whether an automation's conditions hold: every one for
+// match all, at least one for match any. An empty list always matches.
+func matchConditions(m string, cs []hd.Condition, f facts) bool {
+	if m != hd.MatchAny || len(cs) == 0 {
+		return matchAll(cs, f)
+	}
+	for _, c := range cs {
+		if match(c, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // matchAll reports whether every condition holds (an empty list always matches).
@@ -664,6 +687,10 @@ func (r *triggerRun) apply(ctx context.Context, a automation, f facts, trigger s
 				return nil, err
 			}
 			changed = append(changed, "messages")
+		case "forward_email":
+			if err := r.forwardEmail(ctx, a, act, actor); err != nil {
+				return nil, fmt.Errorf("automation %s: forward_email: %w", a.ID, err)
+			}
 		case "run_procedure":
 			// Ollie runs the procedure in a job, never in this transaction: once per automation,
 			// ticket and the message or call this run is about (contracts/ai.md "Automations").

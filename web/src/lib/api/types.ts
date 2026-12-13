@@ -482,6 +482,10 @@ export type TicketSla = {
   first_response_due_at: string | null;
   resolution_due_at: string | null;
   breached: boolean;
+  /** Set while the clock is paused: the policy pauses while waiting and the ticket is pending or on hold. */
+  paused_at?: string | null;
+  /** Seconds the clock was paused before the current pause; the due dates already moved by them. */
+  paused_seconds?: number;
 };
 export type Ticket = {
   id: string;
@@ -771,6 +775,8 @@ export type SlaPolicy = {
   resolution_minutes: number;
   /** Count only the workspace's open business hours. */
   business_hours: boolean;
+  /** Stop the clock while a ticket is pending or on hold; the open due dates move later by the paused time. */
+  pause_while_waiting?: boolean;
   enabled: boolean;
   position: number;
   /** Only this team's tickets; null is any. */
@@ -911,22 +917,29 @@ export type ActionType =
   /** value: a procedure id; Ollie runs it on the ticket (contracts/ai.md "Automations"). Not on ticket_updated. */
   | "run_procedure"
   /** value: a webhook id; one automation.webhook delivery to that webhook alone (contracts/events.md "Automation webhooks"). */
-  | "send_webhook";
+  | "send_webhook"
+  /** to: 1..20 addresses, none the workspace's own; value: an optional note above the email; include_attachments (default true). */
+  | "forward_email";
 /**
+ * forward_email: `to` is who the customer's email goes to in a side conversation, `include_attachments` whether its files go along.
  * set_field: `field` is the ticket field key, `value` its string form ("12.5", "true", "2026-10-11", "a,b"; "" clears).
  * merge_into_open_ticket: `same_subject` merges only into a ticket with the same subject (contracts/api.md).
  */
-export type Action = { type: ActionType; value: string; field?: string; same_subject?: boolean };
+export type Action = { type: ActionType; value: string; field?: string; same_subject?: boolean; to?: string[]; include_attachments?: boolean };
 export type Automation = {
   id: string;
   name: string;
   trigger: AutomationTrigger;
+  /** all: every condition must hold; any: one is enough. */
+  match: AutomationMatch;
   conditions: Condition[];
   actions: Action[];
   enabled: boolean;
   position: number;
   run_count: number;
 };
+
+export type AutomationMatch = "all" | "any";
 
 export type TlsMode = "tls" | "starttls" | "none";
 export type MailboxConfig = {
@@ -1091,6 +1104,8 @@ export type Mailbox = {
   trusted_form_senders?: string[];
   /** Mail marked automatic (Auto-Submitted, Precedence: bulk) is taken in instead of dropped; nothing automatic answers it. */
   keep_automatic_mail?: boolean;
+  /** A new reply on its tickets starts as Reply all: the Cc holds the other recipients of the customer's latest email. */
+  reply_all?: boolean;
   /** The IMAP folders a mailbox that reads over IMAP takes mail from; empty reads INBOX alone (admins only). */
   imap_folders?: string[];
   /** The IMAP folder a copy of each email the mailbox sends over SMTP or through opendesk is kept in; "" keeps none (admins only). */
@@ -2322,6 +2337,21 @@ export type WidgetSettings = {
   voice_messages: boolean;
   /** The longest voice message, 5 to 300 seconds. */
   voice_max_seconds: number;
+  /** The texts in other languages, by locale; a field left out shows the default text. Older servers omit it. */
+  texts?: Record<string, WidgetTexts>;
+};
+/** A widget's own texts in one language (WidgetSettings.texts), with the default texts' limits. */
+export type WidgetTexts = {
+  greeting?: string;
+  intro?: string;
+  title?: string;
+  subtitle?: string;
+  launcher_label?: string;
+  offline_message?: string;
+  /** Replaces the default suggestions in this language. */
+  suggestions?: string[];
+  /** Topic labels by topic id. */
+  topics?: Record<string, string>;
 };
 /** GET /v1/widget/config: what the widget renders. */
 export type WidgetConfig = {
@@ -2367,6 +2397,8 @@ export type WidgetConfig = {
   /** The widget's fixed language; "" or missing: the visitor's browser. */
   language?: string;
   brand?: { name: string; color: string | null };
+  /** The texts in other languages, by locale; the widget shows the visitor's, else the defaults. */
+  texts?: Record<string, WidgetTexts>;
 };
 
 /** POST /v1/public/csat/survey {token}. `locale` is the workspace default ("" when not set). */
@@ -3230,14 +3262,19 @@ export type EmailTemplate = {
   subject: string;
   body_html: string;
   options: EmailLayoutOptions;
+  /** csat only: the score buttons as the numbers 1 to 5, five faces, or three faces (scores 1, 3 and 5). */
+  rating: CsatRating;
   /** The brand has not changed it; the fields carry the default. */
   is_default: boolean;
   updated_at: string | null;
 };
+export type CsatRating = "numbers" | "emoji" | "emoji_3";
 export type EmailTemplates = { layout: EmailTemplate; csat: EmailTemplate };
 
+/** The customer portal's emails (contracts/customer-portal.md "Emails"): fixed words in the brand's language and layout. */
+export type PortalEmailKind = "portal_invite" | "portal_reset" | "portal_password_changed";
 /** notice: a message to many customers (contracts/api.md "Messages to many customers"): its own subject, no history. */
-export type PreviewKind = "reply" | "notice" | "signature" | "personal_signature" | "auto_reply" | "layout" | "csat";
+export type PreviewKind = "reply" | "notice" | "signature" | "personal_signature" | "auto_reply" | "layout" | "csat" | PortalEmailKind;
 /** A message sent to many customers, and how far it got (contracts/api.md "Messages to many customers"). */
 export type ContactMessage = {
   id: string;
@@ -3274,6 +3311,10 @@ export type TemplatePreviewBody = {
   /** One of mailbox_id's aliases: preview mail written to it. */
   alias?: string;
   ticket_id?: string;
+  /** csat: the score buttons to preview; empty = the brand's. */
+  rating?: CsatRating;
+  /** A portal email's language (BCP 47); empty = the brand's, else the workspace's. */
+  locale?: string;
 };
 export type TemplatePreview = { subject: string; html: string; text: string; problems: TemplateProblem[] };
 export type TicketVariables = { values: Record<string, string>; signature_html: string };

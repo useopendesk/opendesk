@@ -286,7 +286,10 @@
     "businessHoursHint": "The clock pauses outside business hours and on holidays.",
     "businessHoursOff": "Business hours are off, so every minute counts until you turn them on.",
     "businessHoursLink": "Set business hours",
-    "businessHoursBadge": "Business hours"
+    "businessHoursBadge": "Business hours",
+    "pauseWhileWaiting": "Pause while waiting on the customer",
+    "pauseWhileWaitingHint": "The clock stops while a ticket is pending or on hold. When it starts again, the due dates move later by the time it waited.",
+    "pausesBadge": "Pauses while waiting"
   },
   "automations": {
     "reorderAria": "Reorder {{name}}. Hold Alt and press the arrow keys to move it.",
@@ -340,7 +343,11 @@
     "enabled": "Automation enabled",
     "when": "When",
     "trigger": "Trigger",
-    "ifAll": "If all of these match",
+    "matchBefore": "If",
+    "matchAll": "all",
+    "matchAny": "any",
+    "matchAfter": "of these match",
+    "matchLabel": "How the conditions join",
     "everyTicket": "For every ticket",
     "noConditions": "No conditions: the actions run every time.",
     "then": "Then",
@@ -350,6 +357,7 @@
     "removeAction": "Remove action",
     "if": "If",
     "and": "and",
+    "or": "or",
     "do": "Do",
     "field": "Field",
     "operator": "Operator",
@@ -397,6 +405,11 @@
     "chooseLine": "Choose a line",
     "chooseWebhook": "Choose a webhook",
     "sendWebhookHint": "Sends this ticket to the webhook once per run, whatever events it subscribes to.",
+    "forwardTo": "To",
+    "forwardFiles": "Send its files along",
+    "forwardNote": "Note above the email",
+    "forwardNotePlaceholder": "A note above the forwarded email (optional)",
+    "forwardHint": "Forwards the customer's email in a side conversation from the ticket's address. Answers come back into it, and the customer sees nothing. The email and its files go to these addresses outside your workspace.",
     "webhookOff": "Off",
     "webhookUnverified": "Not verified",
     "manageWebhooks": "Manage webhooks",
@@ -485,7 +498,8 @@
     "merge_into_open_ticket": "Merge into the contact's open ticket",
     "set_field": "Set field",
     "set_reply_address": "Set reply address",
-    "send_webhook": "Send webhook"
+    "send_webhook": "Send webhook",
+    "forward_email": "Forward the email to"
   },
   "unsaved": {
     "title": "Leave without saving?",

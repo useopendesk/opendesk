@@ -8,7 +8,8 @@ import (
 )
 
 // Duration conditions go on the time trigger alone, and a time automation needs one with gt;
-// assign_user takes "none" to take the assignee off.
+// its conditions all hold (match any is refused); assign_user takes "none" to take the
+// assignee off.
 func TestTimeAutomationValidation(t *testing.T) {
 	e := hdtest.New(t, resources.Register)
 	ws := e.NewWorkspace()
@@ -33,6 +34,8 @@ func TestTimeAutomationValidation(t *testing.T) {
 	post("time", pending, map[string]string{"field": "hours_since_update", "op": "gt", "value": "72"},
 		map[string]string{"field": "ai_decide", "op": "gt", "value": "0.7", "question": "Is the customer upset?"}).Want(t, 422)
 	post("ticket_created", map[string]string{"field": "hours_since_update", "op": "gt", "value": "72"}).Want(t, 422)
+	e.Do("POST", "/v1/automations", ad, map[string]any{"name": "Reopen", "trigger": "time", "match": "any", "actions": actions,
+		"conditions": []map[string]string{pending, {"field": "hours_since_update", "op": "gt", "value": "72"}}}).Want(t, 422)
 
 	var a automation
 	post("time", pending, map[string]string{"field": "hours_since_status", "op": "gt", "value": " 72 "},

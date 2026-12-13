@@ -99,6 +99,7 @@ func RunTimeAutomations(ctx context.Context, d *deps.Deps) error {
 			return a, err
 		}
 		a.decode(conds, acts)
+		a.Match = hd.MatchAll // a scan selects on every duration condition at once
 		return a, nil
 	})
 	if err != nil {

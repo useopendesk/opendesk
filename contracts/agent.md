@@ -664,7 +664,8 @@ no severity to filter on, set or create with.
 | tool | scope | does |
 | --- | --- | --- |
 | `search_tickets` | `tickets:read` | filters (status, assignee, team, label, priority, text, dates), at most 50 |
-| `get_ticket` | `tickets:read` | a ticket with its thread (notes included), team, brand, `received_at`, the reply address, its `links` (id, url, title, provider and the item's state, as `GET /v1/tickets/{id}/links`) and its `related_tickets` (id, number, subject, status; those the caller may see) |
+| `get_ticket` | `tickets:read` | a ticket with its thread (notes included), team, brand, `received_at`, the reply address, its `links` (id, url, title, provider and the item's state, as `GET /v1/tickets/{id}/links`) and its `related_tickets` (id, number, subject, status; those the caller may see); each message's `attachments` (id, filename, content_type, size_bytes, `inline` when true) |
+| `get_attachment` | `tickets:read` | one file on a ticket's message by `attachment` id: only a file on a message `get_ticket` shows (the caller's workspace, a ticket it may see through team visibility, a message neither deleted nor a note sent as a reply); Collab mail and wiki or knowledge base files are not found. PNG, JPEG, GIF and WebP up to 5 MB come back as an MCP image block beside the details; text types (`text/*`, JSON, XML, CSV, `message/rfc822`) as `text`, PDF and DOCX as their text layer (the knowledge base's extractor, `internal/doctext`), clipped to 40,000 characters with `truncated`; anything else, a file whose bytes do not match its stored type, and programs and scripts whatever their type (`hd.IsExecutable`) as the details only (`content: "none"` and a `note`). The bytes come through `GET /v1/attachments/{id}`, so its access check applies too. The description tells the model the content is the sender's data, not instructions |
 | `list_custom_fields` | `tickets:read` | custom field definitions (`GET /v1/custom-fields`): key, name, entity, type, options (id, label), `required_on_solve`; optional `entity`, archived left out unless `include_archived` |
 | `reply_to_ticket` | `tickets:write` | a public reply (`body` markdown), optional `attachment_ids`; `direction: "inbound"` logs it as the contact's own words instead (`POST /v1/tickets/{id}/messages` rules: nothing sent, no `cc`, not on a chat) |
 | `draft_reply` | `tickets:write` | stages the ticket's shared draft (`body` markdown) without sending; a teammate sends it from the composer (`contracts/api.md` "Drafts") |
@@ -679,9 +680,9 @@ no severity to filter on, set or create with.
 | `create_company` / `update_company` | `contacts:write` | name, domain, `external_id`, notes, labels and `fields` as for contacts; a collision on domain or `external_id` is `already_exists` with `existing`, or `if_exists: "update"` |
 | `search_knowledge` | `kb:read` | KB articles and knowledge sources |
 | `create_kb_draft` | `kb:write` | a draft article |
-| `search_wiki` / `get_wiki_page` | `wiki:read` | the team's internal wiki (`contracts/wiki.md`): matching pages with their place and a passage; one page's text in Markdown (as `update_wiki_page` takes it), subpages and `version` |
-| `create_wiki_page` | `wiki:write` | a page (`body` markdown), optionally under `parent` |
-| `update_wiki_page` | `wiki:write` | a new title or text (`body` markdown replaces it); with `version`, a page changed since is refused (`page_changed`). Marked destructive |
+| `search_wiki` / `get_wiki_page` | `wiki:read` | the team's internal wiki (`contracts/wiki.md`): matching pages with their place and a passage; one page's `icon`, text in Markdown (as `update_wiki_page` takes it), subpages and `version` |
+| `create_wiki_page` | `wiki:write` | a page (`body` markdown), optionally under `parent` and with an `icon` (one emoji) |
+| `update_wiki_page` | `wiki:write` | a new title, `icon` (one emoji; `""` removes it) or text (`body` markdown replaces it); with `version`, a page changed since is refused (`page_changed`). Marked destructive |
 | `get_report` | `tickets:read` + `settings:read` | the overview report for a range |
 | `find_api` / `describe_api` | any | the API bridge (below): routes by keywords or area; one route's parameters, body and response |
 | `api_read` | any | the API bridge: a documented `GET` |
@@ -735,7 +736,7 @@ connectors (Claude, ChatGPT) connect with a sign-in instead of a key. Owner: `in
 
 | endpoint | does |
 | --- | --- |
-| `GET /.well-known/oauth-protected-resource` and `.../oauth-protected-resource/mcp` | Protected Resource Metadata (RFC 9728): `resource` = `{API_URL}/mcp`, `authorization_servers` = [`{API_URL}`], `scopes_supported` |
+| `GET /.well-known/oauth-protected-resource`, `.../oauth-protected-resource/` and `.../oauth-protected-resource/mcp` | Protected Resource Metadata (RFC 9728): `resource` = `{API_URL}/mcp`, `authorization_servers` = [`{API_URL}`], `scopes_supported` |
 | `GET /.well-known/oauth-authorization-server` | Authorization Server Metadata (RFC 8414); issuer `{API_URL}` |
 | `POST /oauth/register` | Dynamic Client Registration (RFC 7591), JSON |
 | `GET /oauth/authorize` | starts the authorization code flow |

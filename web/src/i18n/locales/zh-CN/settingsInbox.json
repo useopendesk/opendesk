@@ -283,7 +283,10 @@
     "businessHoursHint": "在工作时间之外和节假日，计时会暂停。",
     "businessHoursOff": "工作时间尚未启用，因此在启用前每一分钟都计时。",
     "businessHoursLink": "设置工作时间",
-    "businessHoursBadge": "工作时间"
+    "businessHoursBadge": "工作时间",
+    "pauseWhileWaiting": "等待客户时暂停",
+    "pauseWhileWaitingHint": "工单处于等待中或挂起时，计时停止。重新计时后，到期时间会按等待的时长顺延。",
+    "pausesBadge": "等待时暂停"
   },
   "automations": {
     "reorderAria": "重新排序 {{name}}。按住 Alt 再按方向键移动。",
@@ -335,7 +338,11 @@
     "enabled": "自动化已启用",
     "when": "当",
     "trigger": "触发条件",
-    "ifAll": "如果以下条件全部满足",
+    "matchBefore": "如果以下条件",
+    "matchAll": "全部",
+    "matchAny": "任一",
+    "matchAfter": "满足",
+    "matchLabel": "条件的组合方式",
     "everyTicket": "对每张工单",
     "noConditions": "没有条件：每次都会执行操作。",
     "then": "则",
@@ -345,6 +352,7 @@
     "removeAction": "移除操作",
     "if": "如果",
     "and": "并且",
+    "or": "或者",
     "do": "执行",
     "field": "字段",
     "operator": "运算符",
@@ -390,6 +398,11 @@
     "chooseLine": "选择线路",
     "chooseWebhook": "选择 Webhook",
     "sendWebhookHint": "每次运行将此工单发送到该 Webhook 一次，无论它订阅了哪些事件。",
+    "forwardTo": "收件人",
+    "forwardFiles": "附带其文件",
+    "forwardNote": "邮件上方的备注",
+    "forwardNotePlaceholder": "转发邮件上方的备注（可选）",
+    "forwardHint": "从工单的地址在侧边会话中转发客户的邮件。回复会回到该会话，客户看不到任何内容。邮件及其文件会发送到工作区以外的这些地址。",
     "webhookOff": "已关闭",
     "webhookUnverified": "未验证",
     "manageWebhooks": "管理 Webhook",
@@ -476,7 +489,8 @@
     "merge_into_open_ticket": "合并到联系人的待处理工单",
     "set_field": "设置字段",
     "set_reply_address": "设置回复地址",
-    "send_webhook": "发送 Webhook"
+    "send_webhook": "发送 Webhook",
+    "forward_email": "将邮件转发至"
   },
   "unsaved": {
     "title": "不保存就离开？",

@@ -237,15 +237,22 @@ func TestOrigin(t *testing.T) {
 		t.Fatalf("allowed origin: %v", err)
 	}
 	defer s.Close()
-	if n := toolNames(t, s); len(n) != 6 {
+	if n := toolNames(t, s); len(n) != 7 {
 		t.Fatalf("tools: %v", n)
+	}
+}
+
+func TestInstructionsLead(t *testing.T) {
+	// Hosts can show the first paragraph alone, so it stays within 512 characters.
+	if lead, _, _ := strings.Cut(instructions, "\n\n"); len(lead) > 512 {
+		t.Fatalf("first paragraph is %d characters", len(lead))
 	}
 }
 
 func TestToolsFollowScopes(t *testing.T) {
 	e := newEnv(t)
 	got := toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeTicketsRead)))
-	if !slices.Equal(got, []string{"api_read", "describe_api", "find_api", "get_ticket", "list_custom_fields", "search_tickets"}) {
+	if !slices.Equal(got, []string{"api_read", "describe_api", "find_api", "get_attachment", "get_ticket", "list_custom_fields", "search_tickets"}) {
 		t.Fatalf("tickets:read tools: %v", got)
 	}
 	got = toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeKBRead, auth.ScopeContactsRead)))
@@ -278,7 +285,7 @@ func TestToolsFollowScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"search_tickets", "get_ticket", "list_custom_fields", "reply_to_ticket", "draft_reply", "add_note", "link_ticket", "update_ticket", "create_ticket",
+	want := []string{"search_tickets", "get_ticket", "get_attachment", "list_custom_fields", "reply_to_ticket", "draft_reply", "add_note", "link_ticket", "update_ticket", "create_ticket",
 		"upload_attachment", "search_contacts", "get_contact", "create_contact", "update_contact",
 		"search_companies", "get_company", "create_company", "update_company", "search_knowledge", "create_kb_draft",
 		"find_api", "describe_api", "api_read", "api_write",
@@ -694,6 +701,7 @@ func TestWikiTools(t *testing.T) {
 	type out struct {
 		ID       string `json:"id"`
 		Title    string `json:"title"`
+		Icon     string `json:"icon"`
 		Path     string `json:"path"`
 		Text     string `json:"text"`
 		Version  int    `json:"version"`
@@ -703,9 +711,9 @@ func TestWikiTools(t *testing.T) {
 	}
 	var parent, child out
 	call(t, s, "create_wiki_page", map[string]any{"title": "Policies"}, &parent)
-	call(t, s, "create_wiki_page", map[string]any{"title": "Refund escalation", "parent": parent.ID,
+	call(t, s, "create_wiki_page", map[string]any{"title": "Refund escalation", "parent": parent.ID, "icon": "🧪",
 		"body": "Refunds over **100 euros** go to the team lead."}, &child)
-	if child.Path != "Policies" || child.Version != 1 {
+	if child.Path != "Policies" || child.Version != 1 || child.Icon != "🧪" {
 		t.Fatalf("create_wiki_page: %+v", child)
 	}
 	var found struct {
@@ -739,8 +747,35 @@ func TestWikiTools(t *testing.T) {
 		t.Fatalf("stale update: %s", text(res))
 	}
 	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &got)
-	if !strings.Contains(got.Text, "50 euros") {
+	if !strings.Contains(got.Text, "50 euros") || got.Icon != "🧪" {
 		t.Fatalf("after update: %+v", got)
+	}
+
+	// The icon changes alone, clears with "", and the API refuses what is not one emoji.
+	call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": "📘"}, &got)
+	if got.Icon != "📘" || got.Version != 3 {
+		t.Fatalf("update icon: %+v", got)
+	}
+	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &got)
+	if got.Icon != "📘" || !strings.Contains(got.Text, "50 euros") {
+		t.Fatalf("after icon: %+v", got)
+	}
+	var cleared, reread out
+	call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": ""}, &cleared)
+	if cleared.Icon != "" || cleared.Version != 4 {
+		t.Fatalf("clear icon: %+v", cleared)
+	}
+	call(t, s, "get_wiki_page", map[string]any{"page": child.ID}, &reread)
+	if reread.Icon != "" || reread.Version != 4 {
+		t.Fatalf("after clearing: %+v", reread)
+	}
+	res = call(t, s, "update_wiki_page", map[string]any{"page": child.ID, "icon": "book"}, nil)
+	if !res.IsError || !strings.Contains(text(res), "icon must be one emoji") {
+		t.Fatalf("bad icon on update: %s", text(res))
+	}
+	res = call(t, s, "create_wiki_page", map[string]any{"title": "Bad icon", "icon": "📘📘"}, nil)
+	if !res.IsError || !strings.Contains(text(res), "icon must be one emoji") {
+		t.Fatalf("bad icon on create: %s", text(res))
 	}
 
 	// Read only: the write tools are not offered and do not run.

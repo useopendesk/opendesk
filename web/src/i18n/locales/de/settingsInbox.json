@@ -270,7 +270,10 @@
     "businessHoursHint": "Die Uhr pausiert außerhalb der Geschäftszeiten und an Feiertagen.",
     "businessHoursOff": "Geschäftszeiten sind aus, daher zählt jede Minute, bis du sie einschaltest.",
     "businessHoursLink": "Geschäftszeiten festlegen",
-    "businessHoursBadge": "Geschäftszeiten"
+    "businessHoursBadge": "Geschäftszeiten",
+    "pauseWhileWaiting": "Pausieren, solange auf den Kunden gewartet wird",
+    "pauseWhileWaitingHint": "Die Uhr steht, solange ein Ticket wartend oder angehalten ist. Läuft sie wieder, verschieben sich die Fälligkeiten um die Wartezeit.",
+    "pausesBadge": "Pausiert beim Warten"
   },
   "automations": {
     "reorderAria": "{{name}} neu anordnen. Halte Alt gedrückt und bewege es mit den Pfeiltasten.",
@@ -324,7 +327,11 @@
     "enabled": "Automatisierung aktiv",
     "when": "Wenn",
     "trigger": "Auslöser",
-    "ifAll": "Wenn all das zutrifft",
+    "matchBefore": "Wenn",
+    "matchAll": "jede",
+    "matchAny": "eine",
+    "matchAfter": "dieser Bedingungen zutrifft",
+    "matchLabel": "Wie die Bedingungen verknüpft sind",
     "everyTicket": "Für jedes Ticket",
     "noConditions": "Keine Bedingungen: Die Aktionen laufen jedes Mal.",
     "then": "Dann",
@@ -334,6 +341,7 @@
     "removeAction": "Aktion entfernen",
     "if": "Wenn",
     "and": "und",
+    "or": "oder",
     "do": "Tue",
     "field": "Feld",
     "operator": "Operator",
@@ -381,6 +389,11 @@
     "chooseLine": "Leitung wählen",
     "chooseWebhook": "Webhook wählen",
     "sendWebhookHint": "Sendet dieses Ticket einmal je Lauf an den Webhook, unabhängig von seinen abonnierten Ereignissen.",
+    "forwardTo": "An",
+    "forwardFiles": "Dateien mitsenden",
+    "forwardNote": "Notiz über der E-Mail",
+    "forwardNotePlaceholder": "Eine Notiz über der weitergeleiteten E-Mail (optional)",
+    "forwardHint": "Leitet die E-Mail des Kunden in einer Nebenunterhaltung von der Adresse des Tickets weiter. Antworten kommen dorthin zurück, der Kunde sieht nichts davon. Die E-Mail und ihre Dateien gehen an diese Adressen außerhalb des Workspace.",
     "webhookOff": "Aus",
     "webhookUnverified": "Nicht bestätigt",
     "manageWebhooks": "Webhooks verwalten",
@@ -469,7 +482,8 @@
     "merge_into_open_ticket": "Mit dem offenen Ticket des Kontakts zusammenführen",
     "set_field": "Feld setzen",
     "set_reply_address": "Antwortadresse setzen",
-    "send_webhook": "Webhook senden"
+    "send_webhook": "Webhook senden",
+    "forward_email": "E-Mail weiterleiten an"
   },
   "unsaved": {
     "title": "Ohne Speichern verlassen?",

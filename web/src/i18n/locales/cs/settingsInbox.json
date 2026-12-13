@@ -292,7 +292,10 @@
     "businessHoursHint": "Mimo pracovní dobu a o svátcích se čas nepočítá.",
     "businessHoursOff": "Pracovní doba je vypnutá. Dokud ji nezapnete, počítá se každá minuta.",
     "businessHoursLink": "Nastavit pracovní dobu",
-    "businessHoursBadge": "Pracovní doba"
+    "businessHoursBadge": "Pracovní doba",
+    "pauseWhileWaiting": "Pozastavit při čekání na zákazníka",
+    "pauseWhileWaitingHint": "Když je tiket čekající nebo pozastavený, čas se zastaví. Až se znovu rozběhne, termíny se posunou o dobu čekání.",
+    "pausesBadge": "Pozastaví se při čekání"
   },
   "automations": {
     "reorderAria": "Změnit pořadí automatizace {{name}}. Podržte Alt a přesuňte ji šipkami.",
@@ -350,7 +353,11 @@
     "enabled": "Automatizace zapnuta",
     "when": "Když",
     "trigger": "Spouštěč",
-    "ifAll": "Pokud platí všechny podmínky",
+    "matchBefore": "Pokud platí",
+    "matchAll": "všechny",
+    "matchAny": "kterákoli",
+    "matchAfter": "z těchto podmínek",
+    "matchLabel": "Jak se podmínky spojují",
     "everyTicket": "Pro každý tiket",
     "noConditions": "Bez podmínek: akce se provedou pokaždé.",
     "then": "Pak",
@@ -360,6 +367,7 @@
     "removeAction": "Odebrat akci",
     "if": "Pokud",
     "and": "a",
+    "or": "nebo",
     "do": "Provést",
     "field": "Pole",
     "operator": "Operátor",
@@ -411,6 +419,11 @@
     "chooseLine": "Vyberte linku",
     "chooseWebhook": "Vyberte webhook",
     "sendWebhookHint": "Odešle tento tiket webhooku jednou za běh, bez ohledu na události, které odebírá.",
+    "forwardTo": "Komu",
+    "forwardFiles": "Poslat i jeho soubory",
+    "forwardNote": "Poznámka nad e-mailem",
+    "forwardNotePlaceholder": "Poznámka nad přeposlaným e-mailem (volitelná)",
+    "forwardHint": "Přepošle e-mail zákazníka ve vedlejší konverzaci z adresy tiketu. Odpovědi se vrací do ní a zákazník nic nevidí. E-mail a jeho soubory odejdou na tyto adresy mimo váš pracovní prostor.",
     "webhookOff": "Vypnuto",
     "webhookUnverified": "Neověřeno",
     "manageWebhooks": "Spravovat webhooky",
@@ -503,7 +516,8 @@
     "merge_into_open_ticket": "Sloučit s otevřeným tiketem kontaktu",
     "set_field": "Nastavit pole",
     "set_reply_address": "Nastavit adresu pro odpověď",
-    "send_webhook": "Odeslat webhook"
+    "send_webhook": "Odeslat webhook",
+    "forward_email": "Přeposlat e-mail na"
   },
   "unsaved": {
     "title": "Odejít bez uložení?",

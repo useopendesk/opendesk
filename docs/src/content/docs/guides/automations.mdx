@@ -10,7 +10,7 @@ import Callout from '../../../components/Callout.astro';
 import Legend from '../../../components/Legend.astro';
 import Fold from '../../../components/Fold.astro';
 
-An **automation** is a rule: when something happens to a ticket and every condition matches, its actions run in order. Use automations to route, label, prioritize and acknowledge tickets without anyone touching them. Managing automations needs the admin role; open **Settings**, **Automations**, in the **Inbox** group.
+An **automation** is a rule: when something happens to a ticket and its conditions match, its actions run in order. Use automations to route, label, prioritize and acknowledge tickets without anyone touching them. Managing automations needs the admin role; open **Settings**, **Automations**, in the **Inbox** group.
 
 <Screenshot src="/guides/automations/list" alt="The Automations settings page: the New automation button ringed as 1, an automation's name and summary ringed as 2, its run count and on and off switch ringed as 3, and the Paused badge of a switched off automation ringed as 4" />
 
@@ -51,7 +51,7 @@ Under **When**, pick the trigger.
 </Step>
 <Step title="Add conditions">
 
-Under **If all of these match**, click **Add condition**, pick a field, how to compare it, and a value. Every condition must match. A rule with no conditions runs every time its trigger fires.
+Under **If all of these match**, click **Add condition**, pick a field, how to compare it, and a value. Switch **all** to **any** when one condition is enough (see [All or any](#all-or-any)). A rule with no conditions runs every time its trigger fires.
 
 Besides the ticket's text and sender, a condition can check where a ticket came from and who owns it: the **Address written to**, the **Team**, the **Brand** and the **Chat widget**.
 
@@ -98,6 +98,14 @@ Each rule sees the ticket as the rules above it left it. A rule that sets a team
 
 Text fields compare with **contains**, **doesn't contain**, **contains any of**, **contains none of**, **is** and **is not**. **Contains any of** and **contains none of** take a list of phrases, one per line (up to 100), and match when the text holds at least one of them, or none of them. Custom fields use the comparisons of their type, like **is at least** for a number, **is any of** for a select, and **is set** or **is empty**.
 
+### All or any
+
+The line above the conditions says how they join. **If all of these match** (the default) runs the rule only when every condition holds. Pick **any** and it runs when at least one does, and the conditions read "or" in place of "and".
+
+Any suits one set of actions for several cases. For a rule that handles tickets labelled Request and also those labelled Bug, add **Tag is Request** and **Tag is Bug** and pick **any**: a ticket with either label runs it once, and a ticket with both runs it once too. With **all**, the rule would need both labels.
+
+Conditions join one way for the whole rule: there are no groups of conditions.
+
 ## Actions
 
 | Action | What it does |
@@ -111,6 +119,7 @@ Text fields compare with **contains**, **doesn't contain**, **contains any of**,
 | **Set field** | Fills in a ticket custom field. Leave it empty to clear the field. |
 | **Send a reply** | Sends a reply to the customer. It takes [variables](/guides/email-templates/variables/), with no agent. See [Automatic replies](#automatic-replies). |
 | **Add an internal note** | Adds a note only the team sees. |
+| **Forward the email to** | Forwards the customer's email to one or more addresses outside the team, such as a bookkeeper or a supplier, in a [side conversation](/guides/inbox-and-tickets/#ask-someone-outside-your-team) from the ticket's address, as **Forward** on a message does. A note above the email is optional, and the email's files go along unless you turn that off. See [Forward the email](#forward-the-email). |
 | **Send webhook** | Sends the ticket to one of your [webhooks](/api/webhooks/#sent-by-an-automation) a moment later, as an `automation.webhook` event: once per run, to that webhook alone, whatever events it subscribes to. It changes nothing on the ticket, so it works on every trigger. Skipped when the webhook is off, not verified yet or not granted the ticket's private team. |
 | **Mark as spam** | Moves the ticket to Spam. |
 | **Delete ticket** | Deletes the ticket, as **Delete ticket** in its menu does. Nothing else runs on it: not the automation's other steps, the automations after it, auto-assignment or notifications. For mail you never want to keep, such as form notifications. |
@@ -170,6 +179,20 @@ A **Send a reply** action is careful not to start mail loops or answer machines:
 
 <Fold>
 
+## Forward the email
+
+A **Forward the email to** action sends mail that belongs to someone outside the team on to them, without an agent doing it by hand:
+
+- On **A ticket is created** and **A customer replies** it forwards the email that started the run. On other triggers it forwards the ticket's latest email from the customer. A ticket with no email from the customer, such as a chat or a ticket an agent opened, is skipped.
+- It starts a side conversation from the ticket's address. The customer sees nothing. The recipient's answers come back into the side conversation, never count as a customer reply and never run an automation, so a forward cannot loop.
+- It never goes to one of your own addresses or aliases: saving one is refused, and one added later is left out. Nor does it go back to the person who wrote the email.
+- The note above the email takes the [variables](/guides/email-templates/variables/) a side conversation takes: your brand, team and address, never the customer's details.
+- The email and its files leave your workspace for the addresses you enter, so pick them with care.
+
+</Fold>
+
+<Fold>
+
 ## Merge follow-ups
 
 A customer who writes again in a new email, rather than replying in the thread, opens a second ticket. **Merge into the contact's open ticket** joins it to the one already being worked on, as [Merge into another ticket](/guides/inbox-and-tickets/#snooze-merge-spam-and-delete) does: its messages and side conversations move, its labels are added, and both timelines say which automation merged them.
@@ -194,7 +217,7 @@ Put it at the top of the list, so the automations above it do not act on a ticke
 - The question is 3 to 300 characters of plain text. A rule can have at most 3.
 - Ollie decides with the instance's decision model when one is set up, else with the configured AI model.
 - Every question in one run is asked together, in one call, charged once to the AI balance on Cloud. The answers are reused for the rest of the run.
-- When AI is off, the AI balance is too low or the call fails, the condition does not hold and the rule does not run.
+- When AI is off, the AI balance is too low or the call fails, the condition does not hold: a rule on **all** does not run, and a rule on **any** runs only when another of its conditions holds.
 
 [Routing rules](/guides/routing/) do not answer AI questions while a ticket is routed. To route on one, use an automation on **A ticket is created** with this condition and **Assign to team**.
 
