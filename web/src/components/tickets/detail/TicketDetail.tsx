@@ -498,7 +498,8 @@ export default function TicketDetail({
 
       {t?.channel === "chat" && <ChatPresence ticket={t} />}
       <div ref={rowRef} className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* A size container, so the composer's height is measured against this column and the thread keeps room above it. */}
+        <div className="flex min-w-0 flex-1 flex-col [container-type:size]">
           <Timeline
             ticketId={realId}
             messages={messages.data}

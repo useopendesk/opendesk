@@ -46,6 +46,7 @@ import { mergeReplyActions, ReplyActionChips, replyActionLabels } from "./ReplyA
 import { NoFollowUpSender } from "./NoFollowUpSender";
 import { useWhatsAppTicket, WhatsAppTemplateDialog, WhatsAppWindow, whatsAppWindowOpen } from "./WhatsAppTemplate";
 import { ReplyAllButton, useReplyAll } from "./ReplyAll";
+import { FoldedLine, FoldToggle, useFoldable } from "./foldable";
 import { defaultReplyAll, latestInbound } from "./replyAllRecipients";
 import { addressLabel, emailedReplies, followUpMailbox, fromLine, recordedReason, replyAddresses, TeamDot, useTeamsCtx, type TeamsCtx } from "../teams";
 import { AccountDot } from "@/components/collab/bits";
@@ -377,10 +378,15 @@ export const Composer = forwardRef<
     return true;
   };
 
+  // A long draft can be folded to one line, so the thread above it is readable while writing.
+  // Every action that means "write now" reveals it and focuses the editor.
+  const fold = useFoldable(draft.html, mode, () => editor.current?.focus());
+  const { collapsed, reveal } = fold;
+
   useImperativeHandle(ref, () => ({
     focus: (m) => {
       if (m) toMode(m);
-      setTimeout(() => editor.current?.focus(), 0);
+      reveal();
     },
     // A failed send: a local one is replaced, a bounced one is sent again as a new message.
     retry: (m) => {
@@ -398,14 +404,14 @@ export const Composer = forwardRef<
     aiDraft: () => void draftReply(),
     inThread: (th) => {
       setDraft({ mode: "thread", threadId: th.id });
-      setTimeout(() => editor.current?.focus(), 0);
+      reveal();
     },
     fromNote: (m) => {
       const cur = useDrafts.getState()[ticket.id] ?? emptyDraft;
       const html = cur.html && cur.mode === "reply" ? cur.html + m.body_html : m.body_html;
       setDraft({ mode: "reply", html, fromNote: m.id });
       editor.current?.setHtml(html);
-      setTimeout(() => editor.current?.focus(), 0);
+      reveal();
     },
     forward: (m) => {
       const cur = useDrafts.getState()[ticket.id] ?? emptyDraft;
@@ -419,7 +425,7 @@ export const Composer = forwardRef<
         threadFiles: [...new Set([...cur.threadFiles, ...m.attachments.filter((a) => !a.inline).map((a) => a.id)])],
         threadSubject: /^fwd?:/i.test(subject) ? subject : `Fwd: ${subject}`,
       });
-      setTimeout(() => editor.current?.focus(), 0);
+      reveal();
     },
   }));
 
@@ -537,8 +543,8 @@ export const Composer = forwardRef<
     });
     editor.current?.setHtml(html);
     setUploads((u) => [...u, ...unsent.uploads]);
-    setTimeout(() => editor.current?.focus(), 0);
-  }, [unsent, ticket.id, setDraft]);
+    reveal();
+  }, [unsent, ticket.id, setDraft, reveal]);
 
   const submitThread = (status?: TicketStatus) => {
     const attachments = uploads.filter((u) => u.attachment).map((u) => u.attachment!.id);
@@ -732,7 +738,7 @@ export const Composer = forwardRef<
             onEdit={(html) => {
               setDraft({ mode: "reply", html });
               editor.current?.setHtml(html);
-              setTimeout(() => editor.current?.focus(), 0);
+              reveal();
             }}
           />
         )}
@@ -870,7 +876,7 @@ export const Composer = forwardRef<
             note ? "border-dashed border-note-line bg-note" : threadMode ? cn(tone.cyan.line, "bg-surface") : "border-line bg-surface",
           )}
         >
-          <div className="@container/reply-head flex h-10 items-center gap-2 border-b border-line-soft px-2">
+          <div className="@container/reply-head flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft px-2 py-1">
             <Segmented
               size="xs"
               value={mode}
@@ -881,55 +887,67 @@ export const Composer = forwardRef<
                 { value: "thread", label: t("composer.thread") },
               ]}
             />
-            {note ? (
-              <span className="truncate text-xs text-fg-3">{t("composer.noteHint")}</span>
-            ) : threadMode ? (
-              thread ? (
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg-3">
-                  <MessagesSquare className={cn("size-3.5 shrink-0", tone.cyan.text)} />
-                  <span className="min-w-0 truncate">
-                    {t("composer.inThread", { subject: thread.subject })} <span className="mono text-fg-2" data-ph-mask>{[...thread.to, ...thread.cc].join(", ")}</span>
+            {/* Everything beside the tabs moves to a second line as one group when the column is narrow. */}
+            <div className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+              {note ? (
+                <span className="truncate text-xs text-fg-3">{t("composer.noteHint")}</span>
+              ) : threadMode ? (
+                thread ? (
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-fg-3">
+                    <MessagesSquare className={cn("size-3.5 shrink-0", tone.cyan.text)} />
+                    <span className="min-w-0 truncate">
+                      {t("composer.inThread", { subject: thread.subject })} <span className="mono text-fg-2" data-ph-mask>{[...thread.to, ...thread.cc].join(", ")}</span>
+                    </span>
+                    <Tooltip content={t("composer.newThread")}>
+                      <button
+                        type="button"
+                        aria-label={t("composer.newThread")}
+                        onClick={() => setDraft({ threadId: undefined })}
+                        className="flex size-5 shrink-0 items-center justify-center rounded-sm text-fg-4 hover:bg-hover hover:text-fg"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </Tooltip>
                   </span>
-                  <Tooltip content={t("composer.newThread")}>
-                    <button
-                      type="button"
-                      aria-label={t("composer.newThread")}
-                      onClick={() => setDraft({ threadId: undefined })}
-                      className="flex size-5 shrink-0 items-center justify-center rounded-sm text-fg-4 hover:bg-hover hover:text-fg"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </Tooltip>
-                </span>
+                ) : (
+                  <span className="min-w-0 flex-1 truncate text-xs text-fg-3">{t("composer.threadHint")}</span>
+                )
+              ) : ticket.channel === "chat" ? (
+                <ChatReplyLine ticket={ticket} />
+              ) : mode === "reply" && recordedReason(teams, ticket) ? (
+                <RecordedOnly ticket={ticket} ctx={teams} />
               ) : (
-                <span className="min-w-0 flex-1 truncate text-xs text-fg-3">{t("composer.threadHint")}</span>
-              )
-            ) : ticket.channel === "chat" ? (
-              <ChatReplyLine ticket={ticket} />
-            ) : mode === "reply" && recordedReason(teams, ticket) ? (
-              <RecordedOnly ticket={ticket} ctx={teams} />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDraft({ showCc: true })}
-                disabled={!emailReply || !defaultTo}
-                className="min-w-0 flex-1 truncate text-left text-xs text-fg-3 enabled:hover:text-fg"
-              >
-                {t("composer.to")} <span className="mono text-fg-2" data-ph-mask>{recipient}</span>
-              </button>
-            )}
-            {ticket.channel === "email" && !note && !threadMode && <ReplyAllButton r={all} onChange={setDraft} />}
-            {!note && !threadMode && (
-              <button
-                type="button"
-                onClick={() => setDraft({ showCc: !draft.showCc })}
-                aria-expanded={draft.showCc}
-                className={cn("ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-fg-3 transition-colors hover:bg-hover hover:text-fg", draft.showCc && "bg-hover text-fg")}
-              >
-                {t("composer.ccBcc")}
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft({ showCc: true });
+                    fold.open();
+                  }}
+                  disabled={!emailReply || !defaultTo}
+                  className="min-w-0 flex-1 truncate text-left text-xs text-fg-3 enabled:hover:text-fg"
+                >
+                  {t("composer.to")} <span className="mono text-fg-2" data-ph-mask>{recipient}</span>
+                </button>
+              )}
+              {ticket.channel === "email" && !note && !threadMode && <ReplyAllButton r={all} onChange={setDraft} />}
+              {!note && !threadMode && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft({ showCc: !draft.showCc });
+                    if (!draft.showCc) fold.open();
+                  }}
+                  aria-expanded={draft.showCc && !collapsed}
+                  className={cn("ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-fg-3 transition-colors hover:bg-hover hover:text-fg", draft.showCc && "bg-hover text-fg")}
+                >
+                  {t("composer.ccBcc")}
+                </button>
+              )}
+              {!!draft.html && <FoldToggle collapsed={collapsed} onToggle={fold.toggle} end={note || threadMode} />}
+            </div>
           </div>
+          {collapsed && <FoldedLine text={fold.text} onOpen={reveal} />}
+          <div className={collapsed ? "hidden" : undefined}>
           <AnimatePresence initial={false}>
             {mode === "reply" && draft.showCc && (
               <motion.div
@@ -1000,7 +1018,7 @@ export const Composer = forwardRef<
               onSubmit={() => submit()}
               onKeyDown={onKeyDown}
               editable={!disabled && !ai.busy && !scheduled}
-              contentClassName={cn("max-h-[40vh] transition-[min-height] duration-200 ease-out motion-reduce:transition-none", open ? "min-h-[96px]" : "min-h-[44px]")}
+              contentClassName={cn("max-h-[min(40vh,30cqh)] transition-[min-height] duration-200 ease-out motion-reduce:transition-none", open ? "min-h-[96px]" : "min-h-[44px]")}
               afterContent={
                 forwarding ? (
                   <ForwardedEmail
@@ -1084,6 +1102,7 @@ export const Composer = forwardRef<
               ))}
             </div>
           )}
+          </div>
           {dragging && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border-2 border-dashed border-fg-3 bg-surface/90 text-[13px] font-medium text-fg-2 animate-fade-in">
               {t("composer.drop")}
