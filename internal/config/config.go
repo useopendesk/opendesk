@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/useopendesk/opendesk/internal/crypto"
 )
 
 // MinAuthSecretLength is the hard floor for AUTH_SECRET; the realtime gateway enforces the same.
@@ -188,6 +190,15 @@ type Config struct {
 	APNsKeyID  string
 	APNsTeamID string
 	APNsTopic  string
+	// Sign in with Apple (contracts/api.md "Sign in with Apple"). AppleBundleIDs are the app
+	// bundle ids whose identity tokens POST /v1/auth/apple/native accepts; AppleServicesID is
+	// the web flow's client id. The key (team id, key id, .p8) signs the client secret that
+	// redeems codes and revokes tokens.
+	AppleBundleIDs  []string
+	AppleServicesID string
+	AppleTeamID     string
+	AppleKeyID      string
+	AppleKey        string // the .p8 key, PEM or base64
 	// PushRelayURL is the relay origin used without an APNs key (push = relay).
 	PushRelayURL string
 	// PushRelayServe serves /v1/push/relay/* for other instances (needs an APNs key).
@@ -538,6 +549,11 @@ func Load() (*Config, error) {
 		APNsKeyID:            env("APNS_KEY_ID", ""),
 		APNsTeamID:           env("APNS_TEAM_ID", ""),
 		APNsTopic:            env("APNS_TOPIC", "sh.opendesk.app"),
+		AppleBundleIDs:       envList("APPLE_BUNDLE_IDS"),
+		AppleServicesID:      env("APPLE_SERVICES_ID", ""),
+		AppleTeamID:          env("APPLE_TEAM_ID", ""),
+		AppleKeyID:           env("APPLE_KEY_ID", ""),
+		AppleKey:             os.Getenv("APPLE_KEY"),
 		PushRelayURL:         strings.TrimRight(env("PUSH_RELAY_URL", ""), "/"),
 		PushRelayServe:       envBool("PUSH_RELAY_SERVE", false),
 		PosthogKey:           env("POSTHOG_KEY", ""),
@@ -804,6 +820,17 @@ func Load() (*Config, error) {
 	}
 	if (c.APNsKey != "" || c.APNsKeyID != "" || c.APNsTeamID != "") && (strings.TrimSpace(c.APNsKey) == "" || c.APNsKeyID == "" || c.APNsTeamID == "") {
 		return nil, errors.New("APNS_KEY, APNS_KEY_ID and APNS_TEAM_ID are required together")
+	}
+	if c.AppleKey != "" || c.AppleKeyID != "" || c.AppleTeamID != "" {
+		if c.AppleKeyID == "" || c.AppleTeamID == "" {
+			return nil, errors.New("APPLE_KEY, APPLE_KEY_ID and APPLE_TEAM_ID are required together")
+		}
+		if _, err := crypto.ParseP8("APPLE_KEY", c.AppleKey); err != nil {
+			return nil, err
+		}
+	}
+	if c.AppleServicesID != "" && c.AppleKey == "" {
+		return nil, errors.New("APPLE_SERVICES_ID needs the Sign in with Apple key (APPLE_KEY, APPLE_KEY_ID, APPLE_TEAM_ID)")
 	}
 	if c.PushRelayServe && c.APNsKey == "" {
 		return nil, errors.New("PUSH_RELAY_SERVE needs an APNs key (APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID)")

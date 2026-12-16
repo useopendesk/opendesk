@@ -25,6 +25,7 @@ opendesk checks its secrets at start and refuses to run when they are unsafe:
 - In production, embedded NATS listening beyond `127.0.0.1` without `NATS_TOKEN`.
 - `OPENDESK_ROLE` other than `all`, `api` or `worker`.
 - `STRIPE_SECRET_KEY` set without `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_PRO`.
+- Only some of `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_TEAM_ID` set, an `APPLE_KEY` that is not an Apple `.p8` key, or `APPLE_SERVICES_ID` without the key.
 - Only some of `APNS_KEY`, `APNS_KEY_ID` and `APNS_TEAM_ID` set, `PUSH_RELAY_SERVE=true` without an APNs key, or a `PUSH_RELAY_URL` that is not an `https` origin.
 - `HELP_DOMAIN` that is not a domain name, `HELP_PROXY_SECRET` shorter than 32 bytes, only one of `CLOUDFLARE_SAAS_ZONE_ID` and `CLOUDFLARE_SAAS_TOKEN`, or Cloudflare for SaaS with neither `HELP_CNAME_TARGET` nor `HELP_DOMAIN`.
 
@@ -186,8 +187,11 @@ See [Email setup](/self-hosting/email/).
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | | GitHub sign-in. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | | Any OpenID Connect provider for single sign-on. |
 | `OIDC_NAME` | `SSO` | Button label for the OIDC provider. |
+| `APPLE_BUNDLE_IDS` | | Comma-separated iPhone app bundle ids whose Sign in with Apple is accepted: `sh.opendesk.app` for the App Store app. Needs nothing else. |
+| `APPLE_SERVICES_ID` | | Sign in with Apple on the web and desktop: the Services ID. Needs the key below. |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_KEY` | | The Sign in with Apple key (`.p8` as PEM text or base64) and its team and key id. Signs the requests that finish a web sign-in and revoke Apple grants when an account is deleted or its Apple sign-in unlinked. |
 
-See [Google and Microsoft OAuth](/self-hosting/oauth-apps/). A sign-in provider is offered only when it is configured (for OIDC, the issuer and client id).
+See [Google and Microsoft OAuth](/self-hosting/oauth-apps/) and [Sign in with Apple](/self-hosting/oauth-apps/#sign-in-with-apple). A sign-in provider is offered only when it is configured (for OIDC, the issuer and client id).
 
 ### Mailbox sign-in
 

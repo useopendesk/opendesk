@@ -427,6 +427,8 @@ locals {
     TURNSTILE_SITE_KEY          = var.turnstile_site_key
     POSTHOG_HOST                = var.posthog_host
     APP_ATTEST_APP_IDS          = var.app_attest_app_ids
+    # Sign in with Apple in the iPhone app; the bundle ids alone verify its tokens.
+    APPLE_BUNDLE_IDS = var.apple_bundle_ids
 
     # Gmail push for Collab accounts; both empty, they sync on the timer alone.
     COLLAB_GOOGLE_PUBSUB_TOPIC           = var.collab_google_pubsub_topic
@@ -476,6 +478,11 @@ locals {
     APNS_TEAM_ID     = var.apns_team_id
     APNS_TOPIC       = var.apns_topic
     PUSH_RELAY_SERVE = tostring(var.push_relay_serve)
+    } : {}, contains(var.optional_secrets, "APPLE_KEY") ? {
+    # Sign in with Apple on the web, and revoking Apple grants (contracts/api.md "Sign in with Apple").
+    APPLE_SERVICES_ID = var.apple_services_id
+    APPLE_TEAM_ID     = var.apple_team_id
+    APPLE_KEY_ID      = var.apple_key_id
   } : {})
 
   # CLOUDFLARE_SAAS_TOKEN goes only with its zone (CLOUDFLARE_SAAS_ZONE_ID above).
