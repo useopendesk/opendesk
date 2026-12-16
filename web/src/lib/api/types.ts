@@ -1827,7 +1827,9 @@ export type Envelope<D = Record<string, unknown>> = {
 export type EventsPage = { data: Envelope[]; latest_seq: number; resync: boolean };
 
 // Auth.
-export type AuthProvider = { id: "google" | "microsoft" | "github" | "oidc"; name: string };
+export type AuthProvider = { id: "google" | "microsoft" | "github" | "oidc" | "apple"; name: string };
+/** A provider sign-in linked to the account (GET /v1/me/identities). */
+export type Identity = { id: string; provider: AuthProvider["id"]; email: string; created_at: string };
 export type AuthConfig = {
   providers: AuthProvider[];
   password_login: boolean;
