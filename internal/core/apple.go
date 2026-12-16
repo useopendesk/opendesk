@@ -163,6 +163,23 @@ func (a *appleClient) verify(ctx context.Context, raw string, audiences []string
 		EmailVerified: email != "" && (truthy(c.EmailVerified) || truthy(c.IsPrivateEmail))}, aud, nil
 }
 
+// redeemedSubject is the subject of the identity token a code redemption answered for
+// audience: Apple's signature, issuer, expiry and audience checked like any identity token.
+func (a *appleClient) redeemedSubject(ctx context.Context, raw, audience string) (string, error) {
+	if raw == "" {
+		return "", errors.New("no id_token in token response")
+	}
+	v := oidc.NewVerifier(appleIssuer, a.keySet(), &oidc.Config{ClientID: audience, SupportedSigningAlgs: []string{oidc.RS256}})
+	idt, err := v.Verify(ctx, raw)
+	if err != nil {
+		return "", fmt.Errorf("verify redeemed identity token: %w", err)
+	}
+	if idt.Subject == "" {
+		return "", errors.New("redeemed identity token without subject")
+	}
+	return idt.Subject, nil
+}
+
 // clientSecret is the ES256 JWT Apple takes as client_secret for clientID, made once per
 // appleSecretRenew and kept in memory only.
 func (a *appleClient) clientSecret(clientID string) (string, error) {
@@ -390,6 +407,16 @@ func (s *svc) handleAppleNative(ctx context.Context, in *appleNativeBody) (*auth
 			s.d.Log.Warn("apple sign-in refused", "reason", err.Error(), "ip", ri.IP)
 			return nil, errAppleToken()
 		}
+		// The code is the same Apple account's as the identity token: its grant is kept on that identity.
+		sub, err := a.redeemedSubject(ctx, t.IDToken, aud)
+		if err == nil && !constantTimeEq(sub, id.Subject) {
+			err = errors.New("authorization code of another account")
+		}
+		if err != nil {
+			s.d.Log.Warn("apple sign-in refused", "reason", err.Error(), "ip", ri.IP)
+			s.dropGrant(ctx, &appleGrant{ClientID: aud, RefreshToken: t.RefreshToken})
+			return nil, errAppleToken()
+		}
 		if t.RefreshToken != "" {
 			id.Grant = &appleGrant{ClientID: aud, RefreshToken: t.RefreshToken}
 		}
@@ -410,6 +437,21 @@ func (s *svc) handleAppleNative(ctx context.Context, in *appleNativeBody) (*auth
 		return nil, httpx.Wrap(err)
 	}
 	return s.finishLoginCode(ctx, o, ri)
+}
+
+// dropGrant enqueues the revocation of a grant that no identity keeps (a sign-in that
+// ends without an account), so Apple does not list the app as connected.
+func (s *svc) dropGrant(ctx context.Context, g *appleGrant) {
+	if g == nil || g.RefreshToken == "" {
+		return
+	}
+	sealed, err := s.d.Box.Seal([]byte(g.RefreshToken))
+	if err == nil {
+		_, err = s.d.Jobs.Insert(ctx, jobs.AppleRevokeArgs{ClientID: g.ClientID, Token: sealed}, &river.InsertOpts{MaxAttempts: 12})
+	}
+	if err != nil {
+		s.d.Log.Error("apple grant revocation not queued", "err", err)
+	}
 }
 
 // revokeAppleGrants enqueues the revocation of the user's Apple grants (one identity, or

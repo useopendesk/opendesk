@@ -656,7 +656,11 @@ func (s *svc) resolveIdentity(ctx context.Context, id *fedIdentity, redirectTo, 
 	})
 	if err != nil {
 		s.d.Log.Error("oauth resolve identity", "provider", id.Provider, "err", err)
+		s.dropGrant(ctx, id.Grant)
 		return "", "server_error"
+	}
+	if errCode != "" {
+		s.dropGrant(ctx, id.Grant)
 	}
 	if newUser != uuid.Nil {
 		s.d.Analytics.Capture(newUser.String(), "", "user_signed_up", map[string]any{"method": id.Provider})

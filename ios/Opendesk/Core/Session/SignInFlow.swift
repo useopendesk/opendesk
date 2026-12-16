@@ -156,7 +156,10 @@ final class SignInFlow: Identifiable {
     /// A fresh nonce for one Sign in with Apple request: 32 random bytes, base64url.
     static func appleNonce() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) != errSecSuccess {
+            var generator = SystemRandomNumberGenerator()
+            bytes = (0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        }
         return PKCE.base64URL(Data(bytes))
     }
 

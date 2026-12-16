@@ -44,6 +44,7 @@ type fakeApple struct {
 
 	mu      sync.Mutex
 	codes   map[string]string // code -> client id it redeems for
+	subs    map[string]string // code -> the Apple account it is for
 	idToken string            // what /auth/token answers as id_token
 	revoked []url.Values
 	redeems []url.Values
@@ -58,7 +59,7 @@ func newFakeApple(t *testing.T) *fakeApple {
 	p8, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	der, _ := x509.MarshalPKCS8PrivateKey(p8)
 	f := &fakeApple{t: t, signer: signer, p8: p8, p8PEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})),
-		codes: map[string]string{}}
+		codes: map[string]string{}, subs: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /auth/keys", func(w http.ResponseWriter, r *http.Request) {
 		pub := signer.PublicKey
@@ -74,14 +75,20 @@ func newFakeApple(t *testing.T) *fakeApple {
 		defer f.mu.Unlock()
 		f.redeems = append(f.redeems, r.PostForm)
 		client, ok := f.codes[r.PostForm.Get("code")]
+		sub := f.subs[r.PostForm.Get("code")]
 		delete(f.codes, r.PostForm.Get("code"))
 		if !ok || client != r.PostForm.Get("client_id") || !f.secretOK(r.PostForm.Get("client_secret"), client) {
 			w.WriteHeader(400)
 			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
 			return
 		}
+		idToken := f.idToken
+		if sub != "" {
+			// Apple answers a code with the identity token of the account it was issued to.
+			idToken = f.token(jwt.MapClaims{"aud": client, "sub": sub})
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "at", "token_type": "Bearer", "expires_in": 3600,
-			"refresh_token": "rt-" + r.PostForm.Get("code"), "id_token": f.idToken})
+			"refresh_token": "rt-" + r.PostForm.Get("code"), "id_token": idToken})
 	})
 	mux.HandleFunc("POST /auth/revoke", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
@@ -135,10 +142,16 @@ func (f *fakeApple) token(claims jwt.MapClaims) string {
 }
 
 func (f *fakeApple) code(clientID string) string {
+	return f.codeFor(clientID, "")
+}
+
+// codeFor is an authorization code of the Apple account sub, redeemed for clientID.
+func (f *fakeApple) codeFor(clientID, sub string) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	c := "c" + crypto.RandomString(12)
 	f.codes[c] = clientID
+	f.subs[c] = sub
 	return c
 }
 
@@ -154,11 +167,11 @@ func (f *fakeApple) configure(withKey bool) func(*config.Config) {
 // appleSignIn is one native sign-in: a fresh nonce, a token for this server.
 func (e *testEnv) appleSignIn(f *fakeApple, claims jwt.MapClaims, extra map[string]any) resp {
 	nonce := crypto.RandomToken(32)
-	c := jwt.MapClaims{"nonce": appleNonce(e.d.Cfg.APIURL, nonce)}
+	c := jwt.MapClaims{"nonce": appleNonce(e.d.Cfg.APIURL, nonce), "sub": "001234.apple." + crypto.RandomString(8)}
 	for k, v := range claims {
 		c[k] = v
 	}
-	body := map[string]any{"identity_token": f.token(c), "authorization_code": f.code(testBundleID), "nonce": nonce}
+	body := map[string]any{"identity_token": f.token(c), "authorization_code": f.codeFor(testBundleID, c["sub"].(string)), "nonce": nonce}
 	for k, v := range extra {
 		body[k] = v
 	}
@@ -277,18 +290,18 @@ func TestAppleNativeSignIn(t *testing.T) {
 	// The nonce works once, and a token made for another server does not work here.
 	nonce := crypto.RandomToken(32)
 	tok := f.token(jwt.MapClaims{"sub": sub, "email": relay, "nonce": appleNonce(e.d.Cfg.APIURL, nonce)})
-	body := map[string]any{"identity_token": tok, "authorization_code": f.code(testBundleID), "nonce": nonce}
+	body := map[string]any{"identity_token": tok, "authorization_code": f.codeFor(testBundleID, sub), "nonce": nonce}
 	if r := e.client().do("POST", "/v1/auth/apple/native", body, iosHeader...); r.Status != 200 {
 		t.Fatalf("first use: %d %s", r.Status, r.Raw)
 	}
-	body["authorization_code"] = f.code(testBundleID)
+	body["authorization_code"] = f.codeFor(testBundleID, sub)
 	if r := e.client().do("POST", "/v1/auth/apple/native", body, iosHeader...); r.Status != 400 || r.str("code") != "invalid_apple_token" {
 		t.Fatalf("replayed nonce: %d %s", r.Status, r.Raw)
 	}
 	other := crypto.RandomToken(32)
 	if r := e.client().do("POST", "/v1/auth/apple/native", map[string]any{
 		"identity_token":     f.token(jwt.MapClaims{"sub": sub, "email": relay, "nonce": appleNonce("https://other.example", other)}),
-		"authorization_code": f.code(testBundleID), "nonce": other}, iosHeader...); r.Status != 400 {
+		"authorization_code": f.codeFor(testBundleID, sub), "nonce": other}, iosHeader...); r.Status != 400 {
 		t.Fatalf("token for another server: %d %s", r.Status, r.Raw)
 	}
 	// A code Apple does not redeem refuses the sign-in, as does a missing one.
@@ -299,15 +312,24 @@ func TestAppleNativeSignIn(t *testing.T) {
 		t.Fatalf("no code: %d %s", r.Status, r.Raw)
 	}
 
-	// Signup off: a new Apple user is refused.
+	// A code of another Apple account is refused, and the grant it gave is revoked.
+	if r := e.appleSignIn(f, jwt.MapClaims{"sub": sub, "email": relay},
+		map[string]any{"authorization_code": f.codeFor(testBundleID, "001234.apple.other")}); r.Status != 400 || r.str("code") != "invalid_apple_token" {
+		t.Fatalf("code of another account: %d %s", r.Status, r.Raw)
+	}
+	e.runAppleRevokes(t, 1)
+
+	// Signup off: a new Apple user is refused, and the grant the sign-in gave is revoked.
 	e.d.Cfg.SignupEnabled = false
 	if r := e.appleSignIn(f, jwt.MapClaims{"email": uniqueEmail(t, "closed")}, nil); r.Status != 403 || r.str("code") != "signup_disabled" {
 		t.Fatalf("signup off: %d %s", r.Status, r.Raw)
 	}
+	e.runAppleRevokes(t, 1)
 	e.d.Cfg.SignupEnabled = true
 	if r := e.appleSignIn(f, jwt.MapClaims{"email": nil}, nil); r.Status != 422 || r.str("code") != "email_unverified" {
 		t.Fatalf("no email: %d %s", r.Status, r.Raw)
 	}
+	e.runAppleRevokes(t, 1)
 }
 
 // An existing password account links only after its password; TOTP asks for the code.
