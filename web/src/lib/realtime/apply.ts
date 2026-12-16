@@ -56,7 +56,7 @@ export type ApplyContext = {
   /** The signed-in user was removed from this workspace or changed role. */
   onSelfMembershipChanged?: () => void;
   onNotification?: (n: Notification) => void;
-  /** A ticket arrived (once per ticket, from the workspace channel). */
+  /** A ticket arrived (once per ticket, from whichever channel brought it first). */
   onTicketCreated?: (t: Ticket) => void;
   /** The private teams this connection may see (the ws token's `teams` claim). */
   privateTeams?: () => string[];
@@ -256,7 +256,8 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
       unmarkHidden(t.id);
       patchTicketEverywhere(qc, t, ctx.me);
       refreshCounts(qc);
-      if (env.type === "ticket.created" && !ctx.viaUser) ctx.onTicketCreated?.(t);
+      // Once per ticket: its copies on the workspace and user channels share an id, applied once.
+      if (env.type === "ticket.created") ctx.onTicketCreated?.(t);
       return;
     }
     case "ticket.deleted": {

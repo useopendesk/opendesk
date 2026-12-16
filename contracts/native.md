@@ -334,7 +334,7 @@ type UpdateState =
 
 - The web app, when `window.opendeskDesktop` exists, sets `<html data-desktop="darwin|win32|linux">`
   and: shows OS notifications through `notify` when the window is not focused (the toasts
-  stay for the focused window) and the type's `desktop` channel is on and notifications are not paused, keeps the badge equal to the unread notification count (reads and removals elsewhere arrive as `notification.read` and `notification.deleted`, contracts/events.md),
+  stay for the focused window) and the type's `desktop` channel is on and notifications are not paused, keeps the badge equal to the bell's unread count, the unread rows the bell lists (every shown workspace's for someone in several; not a ticket notification of a workspace with Tickets off, which the bell does not list). Reads and removals elsewhere arrive on `user:<uid>` as `notification.read` and `notification.deleted` (contracts/events.md), and the bell's lists are fetched again on focus, when the page shows again, when the network or the realtime connection comes back, and every 5 minutes in the background, so the badge is always recomputed from the server, never only incremented. Main clears the badge when the window starts loading another document, its page crashes or it closes; the next page sets its own,
   runs OAuth sign-in through `oauth`, opens mailbox and integration connect flows with
   `openExternal`, and lays itself out for the window chrome (translucent sidebar, inset
   content panel, drag regions, room for the macOS traffic lights).

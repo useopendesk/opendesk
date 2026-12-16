@@ -211,11 +211,13 @@ export class RealtimeManager {
       // Only the workspaces this socket follows: in Separate, the focus alone.
       const f = this.followed.get(env.workspace_id);
       if (!f) return;
-      // Notifications are applied from here only (the workspace copy carries no topics).
+      // The gateway pushes envelopes without `topics`: arriving here is what says they are the
+      // user's own (notifications, their reads and removals, imports). Notifications are applied
+      // from here only (the workspace channel gets a stand-in).
       if (env.type === "notification.created") return this.apply(f.wid, env, true);
       if (f.sync.hasSeen(env.id)) return;
       f.sync.markSeen(env.id);
-      this.apply(f.wid, env);
+      this.apply(f.wid, env, true);
     });
     user.join();
     this.user = user;
