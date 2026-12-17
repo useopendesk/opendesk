@@ -140,7 +140,7 @@ func TestVerifyAssertion(t *testing.T) {
 
 func TestValidationCategory(t *testing.T) {
 	ad := &authenticatorData{extensions: map[string]any{}}
-	for category, want := range map[uint64]bool{2: true, 3: false, 4: true, 5: false, 10: false, 0: false} {
+	for category, want := range map[uint64]bool{0: false, 1: false, 2: true, 3: false, 4: true, 5: true, 6: true, 7: false, 8: false, 9: false, 10: true, 11: false} {
 		ad.extensions[extValidationCategory] = category
 		if got := ad.checkCategory(false) == nil; got != want {
 			t.Errorf("category %d accepted = %v", category, got)
@@ -161,10 +161,10 @@ func TestValidationCategory(t *testing.T) {
 		want bool
 	}{
 		{[]byte{0x02, 0x00, 0x00, 0x00}, true}, {[]byte{0x04, 0x00, 0x00, 0x00}, true},
-		{[]byte{0x03, 0x00, 0x00, 0x00}, false}, {[]byte{0x05, 0x00, 0x00, 0x00}, false},
+		{[]byte{0x03, 0x00, 0x00, 0x00}, false}, {[]byte{0x05, 0x00, 0x00, 0x00}, true},
 		{[]byte{0x00, 0x00, 0x00, 0x04}, false}, {[]byte{0x02}, true}, {[]byte{0x04}, true},
 		{[]byte{0x04, 0, 0, 0, 0, 0, 0, 0}, true}, {"4", true}, {"2", true}, {"3", false},
-		{"10", false}, {"x", false}, {[]byte{}, false}, {make([]byte, 9), false},
+		{"10", true}, {"7", false}, {"x", false}, {[]byte{}, false}, {make([]byte, 9), false},
 		{true, false}, {int64(-4), false},
 	} {
 		ad.extensions[extValidationCategory] = c.raw

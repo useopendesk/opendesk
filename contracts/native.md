@@ -128,7 +128,11 @@ Verification (`internal/appattest`, Apple's App Attest server rules):
   `SHA256(authData || SHA256(challenge))`; `key_id == SHA256(credential public key)`;
   `rpIdHash == SHA256(app id)` for an app id in `APP_ATTEST_APP_IDS`; counter 0; AAGUID
   `appattest` + 7 zero bytes (production), or `appattestdevelop` only with
-  `APP_ATTEST_DEVELOPMENT=true`.
+  `APP_ATTEST_DEVELOPMENT=true`. The launch validation category (`apple_validation_category_01`,
+  iOS 27 and later; a CBOR integer, or a byte string holding a little-endian integer) must be a
+  distribution signing: TestFlight (2), App Store (4), ad hoc or enterprise (5), Developer ID (6)
+  or another identity (10). A development build (3) passes only with `APP_ATTEST_DEVELOPMENT=true`;
+  invalid (0) and system categories (1, 7 to 9) never. Assertions check it the same way.
 - Assertion: ECDSA P-256 signature over `SHA256(authData || SHA256(clientData))` with the
   stored key; `rpIdHash` matches the key's app id; counter strictly greater than the stored
   one (then stored). The challenge is consumed on first use, success or not.

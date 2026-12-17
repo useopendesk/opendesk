@@ -63,10 +63,14 @@ const (
 	flagAttestedData = 0x40
 	flagExtensions   = 0x80
 
+	// Launch validation categories (Apple's ValidationCategory), sent from iOS 27.
 	extValidationCategory = "apple_validation_category_01"
 	categoryTestFlight    = 2
 	categoryDevelopment   = 3
 	categoryAppStore      = 4
+	categoryAdHoc         = 5 // ad hoc or enterprise distribution
+	categoryDeveloperID   = 6
+	categoryOtherIdentity = 10 // signed with an identity no other category names
 )
 
 // Policy is what a server accepts.
@@ -158,8 +162,13 @@ func parseAuthenticatorData(raw []byte, attested bool) (*authenticatorData, erro
 	return ad, nil
 }
 
-// checkCategory refuses a launch category the policy does not cover. Devices
-// that report none (older systems) are judged on the rest of the checks.
+// checkCategory refuses a launch category the policy does not cover. Every
+// distribution signing is accepted: the key is already bound to an accepted app id
+// and Apple's production environment, and which distribution channel a device
+// installed from (App Store, TestFlight, App Review) is not the server's concern.
+// Development-signed builds are accepted only when the policy allows them; invalid
+// and system categories never. Devices that report none (before iOS 27) are judged
+// on the rest of the checks.
 func (ad *authenticatorData) checkCategory(allowDevelopment bool) error {
 	raw, ok := ad.extensions[extValidationCategory]
 	if !ok {
@@ -169,11 +178,13 @@ func (ad *authenticatorData) checkCategory(allowDevelopment bool) error {
 	if err != nil {
 		return err
 	}
-	switch {
-	case category == categoryAppStore, category == categoryTestFlight:
+	switch category {
+	case categoryTestFlight, categoryAppStore, categoryAdHoc, categoryDeveloperID, categoryOtherIdentity:
 		return nil
-	case category == categoryDevelopment && allowDevelopment:
-		return nil
+	case categoryDevelopment:
+		if allowDevelopment {
+			return nil
+		}
 	}
 	return invalid("validation category %d is not accepted (sent as %T %v)", category, raw, raw)
 }
