@@ -16,6 +16,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/fxamacker/cbor/v2"
@@ -164,17 +165,9 @@ func (ad *authenticatorData) checkCategory(allowDevelopment bool) error {
 	if !ok {
 		return nil
 	}
-	var category uint64
-	switch v := raw.(type) {
-	case uint64:
-		category = v
-	case int64:
-		if v < 0 {
-			return invalid("validation category %d", v)
-		}
-		category = uint64(v)
-	default:
-		return invalid("validation category has type %T", raw)
+	category, err := categoryValue(raw)
+	if err != nil {
+		return err
 	}
 	switch {
 	case category == categoryAppStore, category == categoryTestFlight:
@@ -182,7 +175,47 @@ func (ad *authenticatorData) checkCategory(allowDevelopment bool) error {
 	case category == categoryDevelopment && allowDevelopment:
 		return nil
 	}
-	return invalid("validation category %d is not accepted", category)
+	return invalid("validation category %d is not accepted (sent as %T %v)", category, raw, raw)
+}
+
+// categoryValue reads the launch category as Apple encodes it: a CBOR unsigned integer,
+// or a byte or text string holding the number (as decimal digits, a CBOR unsigned integer
+// or a big-endian integer of up to 8 bytes). Anything else is refused, with the raw value in
+// the log text.
+func categoryValue(raw any) (uint64, error) {
+	switch v := raw.(type) {
+	case uint64:
+		return v, nil
+	case int64:
+		if v < 0 {
+			return 0, invalid("validation category %d", v)
+		}
+		return uint64(v), nil
+	case string:
+		return categoryBytes([]byte(v))
+	case []byte:
+		return categoryBytes(v)
+	}
+	return 0, invalid("validation category has type %T", raw)
+}
+
+func categoryBytes(b []byte) (uint64, error) {
+	if len(b) == 0 || len(b) > 8 {
+		return 0, invalid("validation category bytes %x", b)
+	}
+	if n, err := strconv.ParseUint(string(b), 10, 64); err == nil {
+		return n, nil
+	}
+	var n uint64
+	if b[0]>>5 == 0 { // CBOR major type 0, an unsigned integer
+		if rest, err := cbor.UnmarshalFirst(b, &n); err == nil && len(rest) == 0 {
+			return n, nil
+		}
+	}
+	for _, x := range b {
+		n = n<<8 | uint64(x)
+	}
+	return n, nil
 }
 
 func matchAppID(rpIDHash []byte, appIDs []string) (string, bool) {
