@@ -70,5 +70,6 @@ func followUpAssigned(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID, team *
 	if _, err := domain.LogActivity(ctx, tx, wid, tid, "system", nil, "assigned", data); err != nil {
 		return err
 	}
-	return hd.Notify(ctx, tx, wid, assignee, hd.NotifyAssigned, &tid, map[string]any{"by": nil, "actor_type": "system"})
+	// Assigned by the system, not by the assignee: always emailed.
+	return hd.NotifyAlwaysEmail(ctx, tx, wid, assignee, hd.NotifyAssigned, &tid, map[string]any{"by": nil, "actor_type": "system"})
 }

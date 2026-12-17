@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -95,6 +96,40 @@ var Types = []Type{
 	// To the admin who started a history import (contracts/imports.md).
 	{Type: "import_finished", Group: GroupWorkspace, Defaults: everywhere, Admins: true},
 	{Type: "support_channel_unhealthy", Group: GroupWorkspace, Defaults: notPhone, Admins: true},
+}
+
+// AlwaysEmailKey marks a notification, in its data, that is emailed whatever its recipient
+// chose: right away, even when already read in the app, paused, unsubscribed or with the
+// type's email off. hd.NotifyAlwaysEmail sets it while the workspace has
+// settings.always_email_assignee on (AlwaysEmailOn).
+const AlwaysEmailKey = "email_always"
+
+// alwaysEmailTypes are emailed every time they concern the member's own tickets: someone
+// else assigned them a ticket (every "assigned"), or the customer of a ticket assigned to
+// them replied (a "customer_replied" to its assignee; the people told about a reply on an
+// unassigned ticket keep their choices).
+var alwaysEmailTypes = []string{"assigned", "customer_replied"}
+
+// AlwaysEmails reports whether typ is emailed on the member's own tickets whatever they chose.
+func AlwaysEmails(typ string) bool { return slices.Contains(alwaysEmailTypes, typ) }
+
+// EmailLocked reports whether typ's email cannot be turned off: every notification of it is
+// emailed (AlwaysEmails without exceptions).
+func EmailLocked(typ string) bool { return typ == "assigned" }
+
+// AlwaysEmailOn reports whether the workspace emails assignees whatever they chose
+// (settings.always_email_assignee, default false). While it is off, nothing is always
+// emailed and no type's email is locked.
+func AlwaysEmailOn(ctx context.Context, q db.Querier, wid uuid.UUID) (bool, error) {
+	var on bool
+	err := q.QueryRow(ctx, `SELECT COALESCE(settings->>'always_email_assignee' = 'true', false) FROM workspaces WHERE id = $1`, wid).Scan(&on)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("always email setting: %w", err)
+	}
+	return on, nil
 }
 
 // Lookup finds a type of the catalogue.
@@ -212,13 +247,18 @@ func Channel(ctx context.Context, q db.Querier, wid, uid uuid.UUID, typ string) 
 	var o override
 	err := q.QueryRow(ctx, `SELECT email, push, desktop FROM notification_preferences
 		WHERE workspace_id = $1 AND user_id = $2 AND type = $3`, wid, uid, typ).Scan(&o.Email, &o.Push, &o.Desktop)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Defaults(typ), nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Channels{}, fmt.Errorf("notification preference: %w", err)
 	}
-	return o.apply(Defaults(typ)), nil
+	c := o.apply(Defaults(typ))
+	if EmailLocked(typ) && !c.Email {
+		on, err := AlwaysEmailOn(ctx, q, wid)
+		if err != nil {
+			return Channels{}, err
+		}
+		c.Email = on
+	}
+	return c, nil
 }
 
 // All is the member's effective channels for every type of the catalogue, keyed by type.
@@ -241,15 +281,34 @@ func All(ctx context.Context, q db.Querier, wid, uid uuid.UUID) (map[string]Chan
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	on, err := AlwaysEmailOn(ctx, q, wid)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]Channels, len(Types))
 	for _, t := range Types {
-		out[t.Type] = stored[t.Type].apply(t.Defaults)
+		c := stored[t.Type].apply(t.Defaults)
+		c.Email = c.Email || (on && EmailLocked(t.Type))
+		out[t.Type] = c
 	}
 	return out, nil
 }
 
-// Set stores a member's choice for one type; nil channels are left as they are.
+// Set stores a member's choice for one type; nil channels are left as they are. While the
+// workspace always emails assignees, a locked type's email stays on whatever is asked.
 func Set(ctx context.Context, q db.Querier, wid, uid uuid.UUID, typ string, email, push, desktop *bool) error {
+	if email != nil && EmailLocked(typ) {
+		on, err := AlwaysEmailOn(ctx, q, wid)
+		if err != nil {
+			return err
+		}
+		if on {
+			email = nil
+		}
+	}
+	if email == nil && push == nil && desktop == nil {
+		return nil
+	}
 	_, err := q.Exec(ctx, `INSERT INTO notification_preferences (workspace_id, user_id, type, email, push, desktop)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (workspace_id, user_id, type) DO UPDATE SET
@@ -258,6 +317,13 @@ func Set(ctx context.Context, q db.Querier, wid, uid uuid.UUID, typ string, emai
 			desktop = COALESCE(EXCLUDED.desktop, notification_preferences.desktop),
 			updated_at = now()`, wid, uid, typ, email, push, desktop)
 	return err
+}
+
+// AlwaysEmailDue is when a notification marked AlwaysEmailKey and made at created is
+// emailed: at once, with no wait for it to be read.
+func AlwaysEmailDue(created time.Time) *time.Time {
+	due := created.UTC()
+	return &due
 }
 
 // EmailDueFor is when a new notification of typ for the member is emailed, or nil.

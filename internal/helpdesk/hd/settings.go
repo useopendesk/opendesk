@@ -166,6 +166,9 @@ type Settings struct {
 	// FollowUpKeepsAssignee gives a follow-up of a closed ticket (an email answering it opens a
 	// new ticket) to the closed ticket's assignee. Default false.
 	FollowUpKeepsAssignee bool `json:"followup_keeps_assignee"`
+	// AlwaysEmailAssignee emails a ticket's assignee every time someone else assigns it to
+	// them or its customer replies, whatever their notification choices. Default false.
+	AlwaysEmailAssignee bool `json:"always_email_assignee"`
 	// BusinessHoursRaw is settings.business_hours; read it with Hours().
 	BusinessHoursRaw json.RawMessage `json:"business_hours"`
 	// Locale is the default language (BCP 47) of customer-facing pages; "" = the visitor's browser.
@@ -263,6 +266,7 @@ func ParseSettings(raw []byte) Settings {
 	field("auto_away_minutes", &s.AutoAwayMinutes)
 	field("new_ticket_notify", &s.NewTicketNotifyRaw)
 	field("followup_keeps_assignee", &s.FollowUpKeepsAssignee)
+	field("always_email_assignee", &s.AlwaysEmailAssignee)
 	field("business_hours", &s.BusinessHoursRaw)
 	field("auto_close_days", &s.AutoCloseDays)
 	field("ai", &s.AIRaw)

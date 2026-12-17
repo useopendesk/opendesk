@@ -1059,8 +1059,8 @@ func chooseCandidate(cands []candidate, last *uuid.UUID, mode string) uuid.UUID 
 	return best.ID
 }
 
-// notifyCustomerReplied tells the assignee about a customer's reply, or, on a ticket nobody
-// has, the people a new ticket would tell, so a reply never waits unseen.
+// notifyCustomerReplied tells the assignee about a customer's reply, always by email too, or,
+// on a ticket nobody has, the people a new ticket would tell, so a reply never waits unseen.
 func notifyCustomerReplied(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID, messageID, actor *uuid.UUID) error {
 	var assignee *uuid.UUID
 	if err := tx.QueryRow(ctx, `SELECT assignee_id FROM tickets WHERE workspace_id = $1 AND id = $2`, wid, tid).Scan(&assignee); err != nil {
@@ -1090,8 +1090,13 @@ func notifyCustomerReplied(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, ti
 		WHERE t.workspace_id = $1 AND t.id = $2`, wid, tid).Scan(&cid, &cname); err == nil {
 		data["contact"] = map[string]any{"id": cid.String(), "name": cname}
 	}
+	// The assignee is always emailed; the people told about an unassigned ticket keep their choices.
+	send := hd.Notify
+	if assignee != nil {
+		send = hd.NotifyAlwaysEmail
+	}
 	for _, uid := range recipients {
-		if err := hd.Notify(ctx, tx, wid, uid, hd.NotifyCustomerReplied, &tid, maps.Clone(data)); err != nil {
+		if err := send(ctx, tx, wid, uid, hd.NotifyCustomerReplied, &tid, maps.Clone(data)); err != nil {
 			return err
 		}
 	}

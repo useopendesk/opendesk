@@ -74,8 +74,34 @@ func (n Notification) EventTicketID() *uuid.UUID {
 // to user:<uid>. A user who is no longer a member, or who may not see the ticket (it is in
 // a private team they are not on and not assigned to), is skipped silently.
 func Notify(ctx context.Context, tx pgx.Tx, wid, userID uuid.UUID, typ string, ticketID *uuid.UUID, data map[string]any) error {
+	return notify(ctx, tx, wid, userID, typ, ticketID, data, false)
+}
+
+// NotifyAlwaysEmail is Notify for a notification that, while the workspace has
+// settings.always_email_assignee on, is emailed whatever its recipient chose
+// (notifyprefs.AlwaysEmailKey): at once, even when it is read in the app first, while
+// notifications are paused, after an unsubscribe, or with the type's email turned off.
+// Someone else assigning a ticket to its recipient, and a customer replying on a ticket
+// assigned to them, are sent this way.
+func NotifyAlwaysEmail(ctx context.Context, tx pgx.Tx, wid, userID uuid.UUID, typ string, ticketID *uuid.UUID, data map[string]any) error {
+	return notify(ctx, tx, wid, userID, typ, ticketID, data, true)
+}
+
+func notify(ctx context.Context, tx pgx.Tx, wid, userID uuid.UUID, typ string, ticketID *uuid.UUID, data map[string]any, always bool) error {
 	if data == nil {
 		data = map[string]any{}
+	}
+	// Always emailed only while the workspace has it on (settings.always_email_assignee);
+	// otherwise the recipient's choices decide, as for any notification.
+	if always {
+		on, err := notifyprefs.AlwaysEmailOn(ctx, tx, wid)
+		if err != nil {
+			return err
+		}
+		always = on
+	}
+	if always {
+		data[notifyprefs.AlwaysEmailKey] = true
 	}
 	var member bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = $2)`, wid, userID).Scan(&member); err != nil {
@@ -112,18 +138,24 @@ func Notify(ctx context.Context, tx pgx.Tx, wid, userID uuid.UUID, typ string, t
 		n.Ticket = &t
 	}
 	// The email waits (contracts/api.md "Notification preferences and emails"): reading the
-	// notification in the app first means it is never emailed.
-	due, err := notifyprefs.EmailDueFor(ctx, tx, wid, userID, typ, n.CreatedAt)
-	if err != nil {
-		return err
+	// notification in the app first means it is never emailed. One that is always emailed
+	// is due at once.
+	var due *time.Time
+	if always {
+		due = notifyprefs.AlwaysEmailDue(n.CreatedAt)
+	} else {
+		var err error
+		if due, err = notifyprefs.EmailDueFor(ctx, tx, wid, userID, typ, n.CreatedAt); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO notifications (id, workspace_id, user_id, type, ticket_id, data, created_at, email_due_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, n.ID, wid, userID, typ, ticketID, data, n.CreatedAt, due); err != nil {
 		return fmt.Errorf("insert notification: %w", err)
 	}
 	// An urgent one may cut a cooldown short: the sweep decides again for this member at
-	// its due time instead of waiting for the hold to end.
-	if due != nil && notifyprefs.Urgent(typ) {
+	// its due time instead of waiting for the hold to end. One always emailed passes any hold.
+	if due != nil && !always && notifyprefs.Urgent(typ) {
 		if _, err := tx.Exec(ctx, `UPDATE notification_email_state SET next_check_at = LEAST(next_check_at, $3)
 			WHERE workspace_id = $1 AND user_id = $2 AND next_check_at > $3`, wid, userID, *due); err != nil {
 			return err

@@ -714,7 +714,10 @@
       "phoneHint": "Phone: the opendesk iPhone app. Each phone can also mute types of its own, in the app's settings.",
       "desktopHint": "Desktop: in the opendesk desktop app, or in this browser once you allow notifications, while opendesk is in the background or closed.",
       "urgent": "Urgent",
-      "urgentHint": "Can be emailed sooner, at most every {{gap}}"
+      "urgentHint": "Can be emailed sooner, at most every {{gap}}",
+      "always": "Always emailed",
+      "alwaysAssignedHint": "Emailed right away every time someone else assigns you a ticket, even if you read it here first or paused notifications. Your workspace turned this on under Assignment, so it can't be turned off here.",
+      "alwaysRepliedHint": "On tickets assigned to you, emailed right away every time, even if you read it here first or paused notifications. The switch covers replies on unassigned tickets."
     },
     "teams": {
       "title": "Your teams",

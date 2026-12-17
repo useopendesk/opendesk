@@ -643,6 +643,13 @@
       "on": "The follow-up goes to whoever had the closed ticket, if they can still take tickets and, when it goes to a private team, are on that team",
       "off": "Follow-ups arrive unassigned, like any new ticket"
     },
+    "alwaysEmailTitle": "Assigned tickets",
+    "alwaysEmailHint": "When someone else gives a person a ticket, or that ticket's customer replies.",
+    "alwaysEmail": {
+      "label": "Always email the assignee",
+      "on": "The assignee is emailed right away every time, even if they read it in the app first, paused notifications or turned that email off",
+      "off": "Each person's notification settings decide, as for any notification"
+    },
     "chat": {
       "title": "Live chats",
       "hint": "Give each new chat to one teammate at once, so the visitor gets a person while still on the page. Emails keep the rules above.",

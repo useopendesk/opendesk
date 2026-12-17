@@ -570,7 +570,7 @@ func TestNotificationUnsubscribe(t *testing.T) {
 	}
 	for typ, ch := range all {
 		if ch.Email {
-			t.Fatalf("%s email still on", typ)
+			t.Fatalf("%s email %v after unsubscribe", typ, ch.Email)
 		}
 		if typ == "assigned" && !ch.Push {
 			t.Fatal("unsubscribe changed the phone channel")
@@ -578,7 +578,7 @@ func TestNotificationUnsubscribe(t *testing.T) {
 	}
 
 	// One-click, as a mail provider sends it.
-	f.c.do("PATCH", "/v1/me/notification-preferences", map[string]any{"types": []any{map[string]any{"type": "assigned", "email": true}}})
+	f.c.do("PATCH", "/v1/me/notification-preferences", map[string]any{"types": []any{map[string]any{"type": "mentioned", "email": true}}})
 	req, _ := http.NewRequest("POST", f.e.srv.URL+"/v1/notifications/unsubscribe/one-click?token="+url.QueryEscape(token), strings.NewReader("List-Unsubscribe=One-Click"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := http.DefaultClient.Do(req)
@@ -586,7 +586,7 @@ func TestNotificationUnsubscribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if ch, _ := notifyprefs.Channel(context.Background(), f.e.d.DB.Pool, f.wid, f.uid, "assigned"); res.StatusCode != 200 || ch.Email {
+	if ch, _ := notifyprefs.Channel(context.Background(), f.e.d.DB.Pool, f.wid, f.uid, "mentioned"); res.StatusCode != 200 || ch.Email {
 		t.Fatalf("one-click: %d %+v", res.StatusCode, ch)
 	}
 
@@ -717,7 +717,7 @@ func TestNotificationResubscribe(t *testing.T) {
 	}
 	// Turning one email on by hand also ends the unsubscribe.
 	anon.do("POST", "/v1/notifications/unsubscribe", map[string]any{"token": token})
-	f.c.do("PATCH", "/v1/me/notification-preferences", map[string]any{"types": []any{map[string]any{"type": "assigned", "email": true}}})
+	f.c.do("PATCH", "/v1/me/notification-preferences", map[string]any{"types": []any{map[string]any{"type": "mentioned", "email": true}}})
 	if f.count(`SELECT count(*) FROM notification_unsubscribes WHERE user_id = $1`, f.uid) != 0 {
 		t.Fatal("manual turn-on kept the unsubscribe")
 	}
@@ -758,5 +758,117 @@ func TestPushFollowsPreferences(t *testing.T) {
 	}
 	if fake.count() != 1 {
 		t.Fatalf("pushes after resume: %d", fake.count())
+	}
+}
+
+// notifyAlways runs hd.NotifyAlwaysEmail for the owner, as Maya.
+func (f *notifyFixture) notifyAlways(typ string, ticket *uuid.UUID) uuid.UUID {
+	f.e.t.Helper()
+	err := f.e.d.DB.Tx(context.Background(), func(tx pgx.Tx) error {
+		return hd.NotifyAlwaysEmail(context.Background(), tx, f.wid, f.uid, typ, ticket, map[string]any{"by": f.maya.String()})
+	})
+	if err != nil {
+		f.e.t.Fatal(err)
+	}
+	var id uuid.UUID
+	if err := f.e.d.DB.Pool.QueryRow(context.Background(), `SELECT id FROM notifications WHERE user_id = $1 AND workspace_id = $2
+		ORDER BY created_at DESC, id DESC LIMIT 1`, f.uid, f.wid).Scan(&id); err != nil {
+		f.e.t.Fatal(err)
+	}
+	return id
+}
+
+// TestNotificationEmailAlways: an assignment by someone else, or a customer's reply on the
+// member's own ticket, is emailed at once whatever they chose: read in the app first, type
+// email off, unsubscribed, paused, daily digest, mid-cooldown or active in the app. Other
+// notifications waiting keep their own time. Only a confirmed address is ever emailed.
+// All of it only while the workspace has always_email_assignee on.
+func TestNotificationEmailAlways(t *testing.T) {
+	f := newNotifyFixture(t, "notifalways")
+	tid := f.ticket("SAML with Okta", nil, &f.uid)
+	off := false
+	ctx := context.Background()
+	// Off (the default): assigned's email can be turned off like any other.
+	if err := notifyprefs.Set(ctx, f.e.d.DB.Pool, f.wid, f.uid, "assigned", &off, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := notifyprefs.Channel(ctx, f.e.d.DB.Pool, f.wid, f.uid, "assigned"); err != nil || c.Email {
+		t.Fatalf("assigned email with the setting off: %v %v", c.Email, err)
+	}
+	f.exec(`UPDATE workspaces SET settings = settings || '{"always_email_assignee": true}' WHERE id = $1`, f.wid)
+	if c, err := notifyprefs.Channel(ctx, f.e.d.DB.Pool, f.wid, f.uid, "assigned"); err != nil || !c.Email {
+		t.Fatalf("assigned email not locked on with the setting on: %v %v", c.Email, err)
+	}
+	if err := notifyprefs.Set(context.Background(), f.e.d.DB.Pool, f.wid, f.uid, "customer_replied", &off, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(24 * time.Hour)
+	f.exec(`INSERT INTO notification_settings (user_id, email_cadence, digest_hour, timezone, paused_until) VALUES ($1, 'daily', 9, 'UTC', $2)`, f.uid, until)
+	f.exec(`UPDATE members SET active_at = now() WHERE workspace_id = $1 AND user_id = $2`, f.wid, f.uid)
+	f.exec(`INSERT INTO notification_email_state (workspace_id, user_id, step, last_emailed_at, next_allowed_at, next_check_at)
+		VALUES ($1, $2, 2, now(), now() + interval '2 hours', now() + interval '2 hours')`, f.wid, f.uid)
+
+	nid := f.notifyAlways(hd.NotifyAssigned, &tid)
+	if f.count(`SELECT count(*) FROM notifications WHERE id = $1 AND email_due_at <= now()`, nid) != 1 {
+		t.Fatal("not due at once")
+	}
+	if r := f.c.do("POST", "/v1/notifications/read", map[string]any{"ids": []string{nid.String()}}); r.Status != 204 {
+		t.Fatalf("read: %d", r.Status)
+	}
+	// The sweep queues the member despite the hold and the read.
+	if err := f.e.s.sweepNotificationEmails(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT count(*) FROM river_job WHERE kind = $1 AND args->>'user_id' = $2`, jobs.NotificationEmailArgs{}.Kind(), f.uid.String()); n != 1 {
+		t.Fatalf("sweep queued %d", n)
+	}
+	f.send(time.Now())
+	if m := f.mails(); len(m) != 1 || !strings.HasPrefix(m[0].Subject, "Maya Chen assigned you #") {
+		t.Fatalf("assigned not emailed at once: %d", len(m))
+	}
+
+	// A customer reply with the type's email off; a mention waits for the digest and stays behind.
+	f.exec(`UPDATE notification_settings SET paused_until = NULL WHERE user_id = $1`, f.uid)
+	mention := f.notify(hd.NotifyMentioned, &tid, nil)
+	f.notifyAlways(hd.NotifyCustomerReplied, &tid)
+	f.send(time.Now())
+	m := f.mails()
+	if len(m) != 2 || strings.Contains(m[1].Subject, "mentioned") {
+		t.Fatalf("customer_replied: %d %q", len(m), m[len(m)-1].Subject)
+	}
+	if f.count(`SELECT count(*) FROM notifications WHERE id = $1 AND emailed_at IS NULL AND email_due_at > now()`, mention) != 1 {
+		t.Fatal("the digest's mention went early or was dropped")
+	}
+
+	// Unconfirmed address: never emailed.
+	f.exec(`UPDATE users SET email_verified_at = NULL WHERE id = $1`, f.uid)
+	f.notifyAlways(hd.NotifyAssigned, &tid)
+	f.send(time.Now())
+	if len(f.mails()) != 2 {
+		t.Fatal("emailed an unconfirmed address")
+	}
+
+	// The settings show assigned's email locked on, and turning it off changes nothing.
+	f.exec(`UPDATE users SET email_verified_at = now() WHERE id = $1`, f.uid)
+	r := f.c.do("PATCH", "/v1/me/notification-preferences", map[string]any{"types": []any{map[string]any{"type": "assigned", "email": false}}})
+	if r.Status != 200 {
+		t.Fatalf("patch: %d %s", r.Status, r.Raw)
+	}
+	for _, v := range r.Body["types"].([]any) {
+		row := v.(map[string]any)
+		switch row["type"] {
+		case "assigned":
+			if row["email"] != true || row["email_locked"] != true || row["email_always"] != true {
+				t.Fatalf("assigned: %v", row)
+			}
+		case "customer_replied":
+			if row["email"] != false || row["email_locked"] != false || row["email_always"] != true {
+				t.Fatalf("customer_replied: %v", row)
+			}
+		case "mentioned":
+			if row["email_locked"] != false || row["email_always"] != false {
+				t.Fatalf("mentioned: %v", row)
+			}
+		}
 	}
 }

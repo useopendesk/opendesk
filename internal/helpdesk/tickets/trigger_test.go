@@ -402,7 +402,7 @@ func TestAutomationDeletesTicket(t *testing.T) {
 
 func TestRoundRobinAndReplies(t *testing.T) {
 	e, ws := newEnv(t)
-	e.SetSettings(ws, map[string]any{"auto_assign": "round_robin"})
+	e.SetSettings(ws, map[string]any{"auto_assign": "round_robin", "always_email_assignee": true})
 	pool := []uuid.UUID{ws.Owner.ID, ws.Admin.ID, ws.Agent.ID}
 	slices.SortFunc(pool, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 	var got []uuid.UUID
@@ -430,6 +430,11 @@ func TestRoundRobinAndReplies(t *testing.T) {
 	runTriggers(t, e, ws.ID)
 	if n := countRows(t, e, `SELECT count(*) FROM notifications WHERE ticket_id = $1 AND type = 'customer_replied' AND user_id = $2`, tk.ID, ws.Admin.ID); n != 1 {
 		t.Fatalf("customer_replied notifications %d", n)
+	}
+	// ... and is always emailed, at once.
+	if n := countRows(t, e, `SELECT count(*) FROM notifications WHERE ticket_id = $1 AND type = 'customer_replied' AND user_id = $2
+		AND data->>'email_always' = 'true' AND email_due_at <= created_at`, tk.ID, ws.Admin.ID); n != 1 {
+		t.Fatal("customer_replied to the assignee is not always emailed")
 	}
 	// Viewers are never in the pool.
 	if slices.Contains(got, ws.Viewer.ID) {

@@ -663,6 +663,13 @@
       "on": "Navazující tiket připadne řešiteli uzavřeného tiketu, pokud stále může přijímat tikety a v případě soukromého týmu je jeho členem",
       "off": "Navazující tikety přicházejí nepřiřazené jako každý nový tiket"
     },
+    "alwaysEmailTitle": "Přiřazené tikety",
+    "alwaysEmailHint": "Když někdo jiný přidělí člověku tiket nebo když zákazník tohoto tiketu odpoví.",
+    "alwaysEmail": {
+      "label": "Vždy poslat řešiteli e-mail",
+      "on": "Řešitel dostane e-mail hned, pokaždé, i když už ho přečetl v aplikaci, pozastavil oznámení nebo tento e-mail vypnul",
+      "off": "Rozhoduje nastavení oznámení každého člověka, jako u jakéhokoli oznámení"
+    },
     "chat": {
       "title": "Živé chaty",
       "hint": "Každý nový chat ihned přiřaďte jednomu kolegovi, aby návštěvník zastihl konkrétní osobu, dokud je na stránce. Pro e-maily platí pravidla výše.",

@@ -653,6 +653,13 @@
       "on": "La suite va à la personne qui avait le ticket fermé, si elle peut encore recevoir des tickets et, pour une équipe privée, en fait partie",
       "off": "Les suites arrivent sans responsable, comme tout nouveau ticket"
     },
+    "alwaysEmailTitle": "Tickets attribués",
+    "alwaysEmailHint": "Quand quelqu’un d’autre attribue un ticket à une personne, ou que le client de ce ticket répond.",
+    "alwaysEmail": {
+      "label": "Toujours prévenir le responsable par e-mail",
+      "on": "Le responsable reçoit un e-mail tout de suite, à chaque fois, même s’il l’a déjà lu dans l’app, a mis les notifications en pause ou a désactivé cet e-mail",
+      "off": "Les réglages de notification de chacun décident, comme pour toute notification"
+    },
     "chat": {
       "title": "Chats en direct",
       "hint": "Chaque nouveau chat va aussitôt à un collègue, pour que le visiteur ait une personne pendant qu’il est encore sur la page. Les e-mails gardent les règles ci-dessus.",

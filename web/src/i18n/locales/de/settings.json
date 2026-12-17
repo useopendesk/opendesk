@@ -710,7 +710,10 @@
       "phoneHint": "Handy: die opendesk-App fürs iPhone. Jedes Handy kann in den Einstellungen der App zusätzlich eigene Arten stummschalten.",
       "desktopHint": "Desktop: in der opendesk-Desktop-App oder in diesem Browser, sobald du Benachrichtigungen erlaubst, während opendesk im Hintergrund oder geschlossen ist.",
       "urgent": "Dringend",
-      "urgentHint": "Kann früher gemailt werden, im Abstand von mindestens {{gap}}"
+      "urgentHint": "Kann früher gemailt werden, im Abstand von mindestens {{gap}}",
+      "always": "Immer per E-Mail",
+      "alwaysAssignedHint": "Wird jedes Mal sofort gemailt, wenn dir jemand anderes ein Ticket zuweist, auch wenn du es hier schon gelesen oder Benachrichtigungen pausiert hast. Dein Workspace hat das unter Zuweisung eingeschaltet, daher lässt es sich hier nicht abschalten.",
+      "alwaysRepliedHint": "Bei Tickets, die dir zugewiesen sind, jedes Mal sofort gemailt, auch wenn du es hier schon gelesen oder Benachrichtigungen pausiert hast. Der Schalter gilt für Antworten auf nicht zugewiesene Tickets."
     },
     "teams": {
       "title": "Deine Teams",

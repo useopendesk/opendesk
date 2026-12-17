@@ -694,7 +694,10 @@
       "phoneHint": "Téléphone : l’application opendesk pour iPhone. Chaque téléphone peut aussi désactiver certains types dans les paramètres de l’application.",
       "desktopHint": "Ordinateur : dans l’application opendesk pour ordinateur, ou dans ce navigateur une fois les notifications autorisées, lorsque opendesk est en arrière-plan ou fermé.",
       "urgent": "Urgente",
-      "urgentHint": "Peut être envoyée par e-mail plus tôt, au plus toutes les {{gap}}"
+      "urgentHint": "Peut être envoyée par e-mail plus tôt, au plus toutes les {{gap}}",
+      "always": "Toujours par e-mail",
+      "alwaysAssignedHint": "Envoyée par e-mail tout de suite chaque fois que quelqu’un d’autre vous assigne un ticket, même lue ici d’abord ou avec les notifications en pause. Votre espace l’a activé dans Attribution : impossible de la désactiver ici.",
+      "alwaysRepliedHint": "Sur les tickets qui vous sont assignés, envoyée par e-mail tout de suite à chaque fois, même lue ici d’abord ou avec les notifications en pause. L’interrupteur concerne les réponses sur les tickets non assignés."
     },
     "kinds": {
       "assigned": {

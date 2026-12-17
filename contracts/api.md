@@ -199,6 +199,7 @@ type NewTicketNotify = "auto" | "everyone" | "leads" | "off";
 type Assignment = { mode: AssignMode /* = settings.auto_assign */; rules: AssignmentRule[]; auto_away_minutes: number /* 0 = off */;
   new_ticket_notify: NewTicketNotify /* = settings.new_ticket_notify; empty or unknown reads as "auto" */;
   followup_keeps_assignee: boolean /* = settings.followup_keeps_assignee, default false: a customer's follow-up of a closed ticket is created assigned to that ticket's assignee; see "Assignment" */;
+  always_email_assignee: boolean /* = settings.always_email_assignee, default false: the assignee is always emailed when someone else assigns them a ticket or its customer replies; see "Always emailed" */;
   chat_mode: AssignMode /* = settings.chat_assign; default "none" */; chat_skill_id: string | null /* = settings.chat_assign_skill_id; null when unset or the skill is gone */ };
 type TriageField = "priority" | "severity" | "labels" | "team";
 type DecisionEngine = { provider: "typesafe" /* Jev, direct or through OpenRouter */ | "llm" | "none"; model: string /* "jev-latest", "~typesafe/jev-latest", or the LLM fast model */; connected: boolean };
@@ -307,7 +308,9 @@ type Device = { id: string; platform: "ios"; name: string; app_version: string; 
 // the email schedule and the pause are the account's, across workspaces.
 type NotificationChannels = { email: boolean; push: boolean /* the phone */; desktop: boolean /* the desktop app, or a browser that allowed notifications */ };
 type NotificationTypePrefs = NotificationChannels & { type: Notification["type"]; group: "tickets" | "team" | "mail" | "wiki" | "ai_billing" | "workspace"; defaults: NotificationChannels;
-  urgent: boolean /* may be emailed before a cooldown ends ("Pacing" below) */ };
+  urgent: boolean /* may be emailed before a cooldown ends ("Pacing" below) */;
+  email_always: boolean /* on tickets assigned to the member, emailed at once whatever they chose ("Always emailed" below) */;
+  email_locked: boolean /* the email cannot be turned off: a change to it is ignored and `email` stays true */ };
 type NotificationPacing = { delay_minutes: number; cooldown_minutes: number[]; quiet_reset_minutes: number; urgent_gap_minutes: number;
   urgent_per_day: number; per_hour: number; per_day: number; active_minutes: number } /* this instance's pacing, NOTIFY_EMAIL_* */;
 type NotificationPreferences = {
@@ -633,6 +636,18 @@ notifications from the desktop app, or from a browser that allowed them). A chan
 | `wiki_mention` (on a wiki page or in a comment on one), `wiki_reminder` (a reminder you set in a page is due) | wiki | on | on | on |
 | `wiki_comment` (comments on pages you follow and in threads you wrote in) | wiki | off | on | on |
 
+**Always emailed** (`email_always` on the type), only while the workspace has `settings.always_email_assignee` on
+(default false, set through "Assignment"; while it is off, `email_always` and `email_locked` read false and nothing
+below applies): two notifications to an assignee are emailed whatever they chose.
+`assigned`, when someone else, an API key, an automation or the system assigns them a ticket (assigning yourself never
+notifies), and `customer_replied` on a ticket assigned to them (the people `new_ticket` tells about a reply on a ticket
+nobody has keep their choices). These notifications carry `data.email_always = true`; their email is due at once
+(`email_due_at = created_at`) and goes even when read in the app first, while paused, after an unsubscribe, with the cadence
+`off` or the type's email off, and past pacing and `instance_per_minute`. Other notifications still wait for their own
+time. `assigned` is `email_locked`: `PATCH` ignores `email` for it and it reads `true`. A `customer_replied` email is
+still dropped once its ticket was taken care of (below), and every one still needs membership, a confirmed address and
+a visible ticket.
+
 Account-wide (`notification_settings`): `email_cadence` (`instant`, the default; `hourly`; `daily` at `digest_hour` in
 `timezone`, default 9; `off`) and `paused_until` (no email, push or desktop notification while it is in the future;
 notifications made meanwhile stay in the app and are never emailed or pushed later).
@@ -775,7 +790,7 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | PATCH | `/v1/view-sections` | admin (`settings:write`). `{section: string /* as its views name it, in any case */, name?: string /* renames it */, icon?: ViewIcon \| null}` → `{name, icon, views /* how many of the views the caller sees name it */}`. A section's icon belongs to its name in the workspace, matched case-insensitively: every view that names the section carries it as `section_icon`, personal, team and shared alike, and a view that takes the name takes the icon. It is checked as a view's `icon`; `null` clears it, and a patch without `icon` keeps it. `name` (as `section`: at most 60 characters, spaces collapsed) renames the section on every view the caller sees that names it (`GET /v1/views`), and the icon goes with it, unless `name` is a section with an icon of its own and no `icon` is sent, which keeps that one. The old name keeps its icon while a view (another member's own) still names it. An icon stays with its name when the section's views are deleted or moved, and shows again when a view names it. Each view of the section is announced as `view.updated`. `404` when no view the caller sees names `section` |
 | CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `pause_while_waiting?: boolean`, `team_id?` (null for every team). List `?team_id=` |
 | GET/PUT | `/v1/business-hours` | GET members → `BusinessHours`; PUT admin, full `BusinessHours` (`timezone` sets `settings.timezone`) → `BusinessHours`. Audit `business_hours.updated` |
-| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, followup_keeps_assignee?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, followup_keeps_assignee, chat_mode, chat_skill_id}` |
+| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, followup_keeps_assignee?, always_email_assignee?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, followup_keeps_assignee, always_email_assignee, chat_mode, chat_skill_id}` |
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |

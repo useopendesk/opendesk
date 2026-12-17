@@ -27,6 +27,10 @@ import (
 // that may not send yet records when to look again (notification_email_state.next_check_at)
 // and the sweep leaves that member alone until then.
 
+// alwaysEmailSQL is true for a notification n emailed whatever its recipient chose
+// (notifyprefs.AlwaysEmailKey): read or not, on hold or not.
+const alwaysEmailSQL = `COALESCE(n.data->>'` + notifyprefs.AlwaysEmailKey + `' = 'true', false)`
+
 // notificationSweepEvery is how often due notification emails are looked for.
 const notificationSweepEvery = time.Minute
 
@@ -58,9 +62,10 @@ func (s *svc) sweepNotificationEmails(ctx context.Context) error {
 		return err
 	}
 	rows, err := s.d.DB.Pool.Query(ctx, `SELECT n.user_id, n.workspace_id FROM notifications n
-		WHERE n.email_due_at <= now() AND n.emailed_at IS NULL AND n.read_at IS NULL
-			AND NOT EXISTS (SELECT 1 FROM notification_email_state st WHERE st.workspace_id = n.workspace_id
-				AND st.user_id = n.user_id AND st.next_check_at > now())
+		WHERE n.email_due_at <= now() AND n.emailed_at IS NULL
+			AND (`+alwaysEmailSQL+` OR n.read_at IS NULL
+				AND NOT EXISTS (SELECT 1 FROM notification_email_state st WHERE st.workspace_id = n.workspace_id
+					AND st.user_id = n.user_id AND st.next_check_at > now()))
 		GROUP BY n.user_id, n.workspace_id ORDER BY min(n.email_due_at) LIMIT $1`, notificationSweepBatch)
 	if err != nil {
 		return err
@@ -98,6 +103,8 @@ type waitingNote struct {
 	// gone: its ticket was deleted, the user may no longer see it, or it was settled
 	// (settledSQL).
 	gone bool
+	// always: emailed whatever the user chose (notifyprefs.AlwaysEmailKey).
+	always bool
 }
 
 // settledSQL is true for a new_ticket or customer_replied notification whose ticket was
@@ -119,13 +126,16 @@ const settledSQL = `COALESCE(n.type IN ('new_ticket', 'customer_replied') AND (
 // more stop waiting; the rest are marked emailed in this transaction, which also queues
 // the email, so each is emailed at most once. When pacing says later (a cooldown, a cap,
 // the member active in the app, the instance's send rate), nothing is sent and the member
-// is looked at again then; nothing is dropped.
+// is looked at again then; nothing is dropped. A notification always emailed
+// (notifyprefs.AlwaysEmailKey) skips the read check, the preferences, the pause and pacing:
+// it goes at once, alone when the others must still wait.
 func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uuid.UUID, now time.Time) error {
 	rows, err := tx.Query(ctx, `SELECT n.id, n.type, n.data, n.ticket_id, n.created_at, n.email_due_at, t.number, t.subject,
-			n.ticket_id IS NOT NULL AND t.id IS NULL, `+settledSQL+`
+			n.ticket_id IS NOT NULL AND t.id IS NULL, `+settledSQL+`, `+alwaysEmailSQL+`
 		FROM notifications n LEFT JOIN tickets t ON t.id = n.ticket_id AND t.workspace_id = n.workspace_id AND t.deleted_at IS NULL
 			AND `+domain.VisibleToUserSQL("t", 2)+`
-		WHERE n.workspace_id = $1 AND n.user_id = $2 AND n.email_due_at IS NOT NULL AND n.emailed_at IS NULL AND n.read_at IS NULL
+		WHERE n.workspace_id = $1 AND n.user_id = $2 AND n.email_due_at IS NOT NULL AND n.emailed_at IS NULL
+			AND (n.read_at IS NULL OR `+alwaysEmailSQL+`)
 		ORDER BY n.created_at DESC, n.id DESC
 		FOR UPDATE OF n SKIP LOCKED`, wid, uid)
 	if err != nil {
@@ -137,7 +147,7 @@ func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uui
 		var number *int64
 		var subject *string
 		var settled bool
-		if err := r.Scan(&x.note.ID, &x.note.Type, &raw, &x.note.TicketID, &x.note.CreatedAt, &x.due, &number, &subject, &x.gone, &settled); err != nil {
+		if err := r.Scan(&x.note.ID, &x.note.Type, &raw, &x.note.TicketID, &x.note.CreatedAt, &x.due, &number, &subject, &x.gone, &settled, &x.always); err != nil {
 			return x, err
 		}
 		x.gone = x.gone || settled
@@ -174,47 +184,60 @@ func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uui
 	if err != nil {
 		return err
 	}
-	stop := !member || !verified || set.Cadence == notifyprefs.CadenceOff || set.Paused(now)
+	// A notification always emailed still needs a member with a confirmed address; their
+	// schedule, pause and choices apply to the others only.
+	stop := !member || !verified
+	quiet := set.Cadence == notifyprefs.CadenceOff || set.Paused(now)
 
 	var keep []emails.Note
-	var keepIDs, dropIDs []uuid.UUID
+	var dropIDs []uuid.UUID
+	var always, paced []waitingNote
 	for _, x := range waiting {
 		ch, known := channels[x.note.Type]
 		if !known {
 			ch = notifyprefs.Defaults(x.note.Type)
 		}
-		if stop || x.gone || !ch.Email {
+		if stop || x.gone || !x.always && (quiet || !ch.Email) {
 			dropIDs = append(dropIDs, x.note.ID)
 			continue
 		}
-		keep = append(keep, x.note)
-		keepIDs = append(keepIDs, x.note.ID)
+		if x.always {
+			always = append(always, x)
+		} else {
+			paced = append(paced, x)
+		}
 	}
 	if len(dropIDs) > 0 {
 		if _, err := tx.Exec(ctx, `UPDATE notifications SET email_due_at = NULL WHERE id = ANY($1)`, dropIDs); err != nil {
 			return err
 		}
 	}
-	if len(keep) == 0 {
+	if len(always) == 0 && len(paced) == 0 {
 		return nil
 	}
-	var pending []notifyprefs.Waiting
-	for _, x := range waiting {
-		if slices.Contains(keepIDs, x.note.ID) {
+	// Pacing decides for the others; the ones always emailed go now whatever it says, and the
+	// others ride along only when their own time has come.
+	pace := notifyprefs.Current()
+	var d notifyprefs.Decision
+	pacedNow := false
+	if len(paced) > 0 {
+		var pending []notifyprefs.Waiting
+		for _, x := range paced {
 			pending = append(pending, notifyprefs.Waiting{Created: x.note.CreatedAt, Due: x.due, Urgent: notifyprefs.Urgent(x.note.Type)})
 		}
+		h, err := loadEmailHistory(ctx, tx, wid, uid, now)
+		if err != nil {
+			return err
+		}
+		d = pace.Decide(now, set.Cadence, pending, h)
+		pacedNow = !d.At.After(now)
 	}
-	pace := notifyprefs.Current()
-	h, err := loadEmailHistory(ctx, tx, wid, uid, now)
-	if err != nil {
-		return err
-	}
-	d := pace.Decide(now, set.Cadence, pending, h)
-	if d.At.After(now) {
+	if !pacedNow && len(always) == 0 {
 		return holdEmail(ctx, tx, wid, uid, d.At)
 	}
-	// The instance's send rate: past it, wait a minute; the email is not lost.
-	if pace.InstancePerMinute > 0 {
+	// The instance's send rate: past it, wait a minute; the email is not lost. One always
+	// emailed does not wait for it.
+	if pace.InstancePerMinute > 0 && len(always) == 0 {
 		var recent int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM notification_email_log WHERE sent_at > $1`, now.Add(-time.Minute)).Scan(&recent); err != nil {
 			return err
@@ -223,26 +246,45 @@ func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uui
 			return holdEmail(ctx, tx, wid, uid, now.Add(time.Minute))
 		}
 	}
+	var keepIDs []uuid.UUID
+	for _, x := range waiting {
+		if slices.ContainsFunc(always, func(a waitingNote) bool { return a.note.ID == x.note.ID }) ||
+			pacedNow && slices.ContainsFunc(paced, func(p waitingNote) bool { return p.note.ID == x.note.ID }) {
+			keep = append(keep, x.note)
+			keepIDs = append(keepIDs, x.note.ID)
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE notifications SET emailed_at = $2 WHERE id = ANY($1) AND emailed_at IS NULL`, keepIDs, now); err != nil {
 		return err
 	}
+	cadence := notifyprefs.CadenceInstant
+	if pacedNow {
+		cadence = set.Cadence
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO notification_email_log (user_id, workspace_id, sent_at, notifications, urgent) VALUES ($1, $2, $3, $4, $5)`,
-		uid, wid, now, len(keepIDs), d.Urgent); err != nil {
+		uid, wid, now, len(keepIDs), pacedNow && d.Urgent); err != nil {
 		return err
 	}
-	var lastUrgent *time.Time
-	if d.Urgent {
-		lastUrgent = &now
+	if pacedNow {
+		var lastUrgent *time.Time
+		if d.Urgent {
+			lastUrgent = &now
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO notification_email_state (workspace_id, user_id, step, last_emailed_at, next_allowed_at, last_urgent_at, next_check_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, NULL, now())
+			ON CONFLICT (workspace_id, user_id) DO UPDATE SET step = EXCLUDED.step, last_emailed_at = EXCLUDED.last_emailed_at,
+				next_allowed_at = EXCLUDED.next_allowed_at, last_urgent_at = COALESCE(EXCLUDED.last_urgent_at, notification_email_state.last_urgent_at),
+				next_check_at = NULL, updated_at = now()`,
+			wid, uid, d.Step, now, now.Add(pace.Cooldown(d.Step)), lastUrgent); err != nil {
+			return err
+		}
+	} else if len(paced) > 0 {
+		// Sent early for the ones always emailed: the others still wait for their time.
+		if err := holdEmail(ctx, tx, wid, uid, d.At); err != nil {
+			return err
+		}
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO notification_email_state (workspace_id, user_id, step, last_emailed_at, next_allowed_at, last_urgent_at, next_check_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, NULL, now())
-		ON CONFLICT (workspace_id, user_id) DO UPDATE SET step = EXCLUDED.step, last_emailed_at = EXCLUDED.last_emailed_at,
-			next_allowed_at = EXCLUDED.next_allowed_at, last_urgent_at = COALESCE(EXCLUDED.last_urgent_at, notification_email_state.last_urgent_at),
-			next_check_at = NULL, updated_at = now()`,
-		wid, uid, d.Step, now, now.Add(pace.Cooldown(d.Step)), lastUrgent); err != nil {
-		return err
-	}
-	b := emails.Batch{WorkspaceID: wid, Workspace: workspace, Cadence: set.Cadence, Location: set.Location(), Clock: clock, Now: now, Urgent: notifyprefs.Urgent, ThreadSubject: notifyprefs.Current().ThreadSubject}
+	b := emails.Batch{WorkspaceID: wid, Workspace: workspace, Cadence: cadence, Location: set.Location(), Clock: clock, Now: now, Urgent: notifyprefs.Urgent, ThreadSubject: notifyprefs.Current().ThreadSubject}
 	if len(keep) > emails.MaxListed {
 		b.More = len(keep) - emails.MaxListed
 		keep = keep[:emails.MaxListed]

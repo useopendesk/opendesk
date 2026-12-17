@@ -48,6 +48,8 @@ export type WorkspaceSettings = {
   new_ticket_notify?: NewTicketNotify;
   /** Where Assignment's followup_keeps_assignee is stored; read and set it through Assignment. Default false. */
   followup_keeps_assignee?: boolean;
+  /** Where Assignment's always_email_assignee is stored; read and set it through Assignment. Default false. */
+  always_email_assignee?: boolean;
   /** Where Assignment's chat_mode and chat_skill_id are stored; read and set them through Assignment. */
   chat_assign?: AssignMode;
   chat_assign_skill_id?: string | null;
@@ -821,6 +823,8 @@ export type Assignment = {
   new_ticket_notify: NewTicketNotify;
   /** settings.followup_keeps_assignee: an email that answers a closed ticket opens a follow-up assigned to that ticket's assignee. Default false. */
   followup_keeps_assignee: boolean;
+  /** settings.always_email_assignee: the assignee is emailed at once every time someone else assigns them a ticket or its customer replies, whatever their notification choices. Default false. */
+  always_email_assignee: boolean;
   /** settings.chat_assign: live chats' own rule, apart from the team, address and workspace rules; none leaves chats to them. Default none. */
   chat_mode: AssignMode;
   /** settings.chat_assign_skill_id: the skill a member must hold to be given a chat; null for anyone in the pool. Set "" to clear. */
@@ -1752,8 +1756,19 @@ export type Notification = {
 export type NotificationChannels = { email: boolean; push: boolean; desktop: boolean };
 export type NotificationChannel = keyof NotificationChannels;
 export type NotificationGroup = "tickets" | "team" | "mail" | "wiki" | "ai_billing" | "workspace";
-/** `urgent`: may be emailed sooner than the cooldown (contracts/api.md "Notification preferences and emails"). */
-export type NotificationTypePrefs = NotificationChannels & { type: NotificationType; group: NotificationGroup; defaults: NotificationChannels; urgent: boolean };
+/**
+ * `urgent`: may be emailed sooner than the cooldown. `email_always`: on the member's own tickets
+ * it is emailed at once whatever they chose; `email_locked`: its email cannot be turned off
+ * (contracts/api.md "Notification preferences and emails").
+ */
+export type NotificationTypePrefs = NotificationChannels & {
+  type: NotificationType;
+  group: NotificationGroup;
+  defaults: NotificationChannels;
+  urgent: boolean;
+  email_always?: boolean;
+  email_locked?: boolean;
+};
 /** How the server paces notification emails for this person. */
 export type NotificationPacing = {
   /** The first email after a quiet spell waits this long. */

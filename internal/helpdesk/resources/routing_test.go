@@ -17,7 +17,8 @@ func TestAssignmentSettings(t *testing.T) {
 
 	var a resources.Assignment
 	e.Do("GET", "/v1/assignment", ws.Viewer.As(ws), nil).Want(t, 200).JSON(t, &a)
-	if a.Mode != "none" || len(a.Rules) != 0 || a.AutoAwayMinutes != 0 || a.NewTicketNotify != "auto" || a.FollowUpKeepsAssignee {
+	if a.Mode != "none" || len(a.Rules) != 0 || a.AutoAwayMinutes != 0 || a.NewTicketNotify != "auto" || a.FollowUpKeepsAssignee ||
+		a.AlwaysEmailAssignee {
 		t.Fatalf("defaults %+v", a)
 	}
 	body := map[string]any{"mode": "load_balanced", "auto_away_minutes": 30, "new_ticket_notify": "leads", "followup_keeps_assignee": true,
@@ -65,6 +66,13 @@ func TestAssignmentSettings(t *testing.T) {
 		t.Fatal("followup_keeps_assignee still on")
 	}
 	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"followup_keeps_assignee": "yes"}).Want(t, 422)
+	// always_email_assignee: admins only, stored, and a non-boolean is refused.
+	e.Do("PATCH", "/v1/assignment", ws.Agent.As(ws), map[string]any{"always_email_assignee": true}).Want(t, 403)
+	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"always_email_assignee": true}).Want(t, 200).JSON(t, &a)
+	if !a.AlwaysEmailAssignee || a.FollowUpKeepsAssignee {
+		t.Fatalf("always_email_assignee not saved alone %+v", a)
+	}
+	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"always_email_assignee": "yes"}).Want(t, 422)
 	// An unknown stored value reads as auto.
 	e.SetSettings(ws, map[string]any{"new_ticket_notify": "sometimes"})
 	e.Do("GET", "/v1/assignment", ws.Viewer.As(ws), nil).Want(t, 200).JSON(t, &a)

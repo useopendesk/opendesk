@@ -53,11 +53,14 @@ describe("notification preferences (mock)", () => {
     const r = await call("POST", "/v1/notifications/unsubscribe", { token: "demo" });
     expect(r.status).toBe(200);
     expect(r.body.workspace.name).toBe(db.workspaces[0].workspace.name);
-    expect((await prefs()).types.every((x) => !x.email)).toBe(true);
+    // Every email turns off but the assignment one, which can't be (contracts/api.md).
+    const types = (await prefs()).types;
+    expect(types.filter((x) => !x.email_locked).every((x) => !x.email)).toBe(true);
+    expect(types.find((x) => x.type === "assigned")!.email).toBe(true);
   });
 
   it("turns email back on with the choices from before the unsubscribe", async () => {
-    await update({ types: [{ type: "team_joined", email: true }, { type: "assigned", email: false }, { type: "mentioned", email: true }] });
+    await update({ types: [{ type: "team_joined", email: true }, { type: "assigned", email: false }, { type: "mentioned", email: false }] });
     await call("POST", "/v1/notifications/unsubscribe", { token: "demo" });
     // A second link click keeps the first snapshot.
     await call("POST", "/v1/notifications/unsubscribe", { token: "demo" });
@@ -65,7 +68,7 @@ describe("notification preferences (mock)", () => {
     const p = (await call("POST", "/v1/me/notification-preferences/resubscribe")).body as NotificationPreferences;
     expect(p.unsubscribed_at).toBeNull();
     const email = (t: string) => p.types.find((x) => x.type === t)!.email;
-    expect([email("team_joined"), email("assigned"), email("mentioned")]).toEqual([true, false, true]);
+    expect([email("team_joined"), email("assigned"), email("mentioned")]).toEqual([true, true, false]);
   });
 
   it("ends the unsubscribe when an email is turned on by hand", async () => {

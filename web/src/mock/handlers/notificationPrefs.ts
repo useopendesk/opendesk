@@ -28,7 +28,9 @@ export function preferencesOut(ws: WsData, uid: string): NotificationPreferences
   const user = db.users.find((u) => u.id === uid);
   const types: NotificationTypePrefs[] = typesFor(ws, uid).map((type) => {
     const { group, defaults } = NOTIFICATION_DEFAULTS[type];
-    return { type, group, defaults, urgent: URGENT_TYPES.has(type), ...defaults, ...set[type] };
+    const locked = type === "assigned";
+    const row = { type, group, defaults, urgent: URGENT_TYPES.has(type), ...defaults, ...set[type] };
+    return { ...row, email: row.email || locked, email_locked: locked, email_always: locked || type === "customer_replied" };
   });
   return {
     email_cadence: s.email_cadence,

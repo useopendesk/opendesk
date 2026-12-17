@@ -593,7 +593,8 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 		data := map[string]any{"by": idOrNil(actor.UserID), "actor_type": actor.Type}
 		// The channel, so the app pops a chat up.
 		data["channel"] = next.Channel
-		if err := hd.Notify(ctx, tx, wid, *next.Assignee, hd.NotifyAssigned, &tid, data); err != nil {
+		// Someone else (a teammate, an API key, an automation) assigned it: always emailed.
+		if err := hd.NotifyAlwaysEmail(ctx, tx, wid, *next.Assignee, hd.NotifyAssigned, &tid, data); err != nil {
 			return nil, err
 		}
 	}

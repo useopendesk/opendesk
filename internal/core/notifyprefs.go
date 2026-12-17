@@ -34,6 +34,11 @@ type CoreNotificationTypePrefs struct {
 	Desktop  bool                 `json:"desktop"`
 	Defaults notifyprefs.Channels `json:"defaults"`
 	Urgent   bool                 `json:"urgent" doc:"May be emailed sooner than the cooldown"`
+	// EmailLocked: the email is always on; a change to it is ignored (settings.always_email_assignee).
+	EmailLocked bool `json:"email_locked" doc:"Always emailed while the workspace always emails assignees: turning the email off is ignored"`
+	// EmailAlways: on the member's own tickets this type is emailed at once whatever is chosen
+	// (settings.always_email_assignee).
+	EmailAlways bool `json:"email_always" doc:"While the workspace always emails assignees: emailed at once on tickets assigned to you, whatever the email choice, pause or schedule"`
 }
 
 // CoreNotificationPacing is the contract shape NotificationPacing: how this instance paces
@@ -143,11 +148,16 @@ func loadNotificationPrefs(ctx context.Context, q db.Querier, p *auth.Principal)
 	pace := notifyprefs.Current()
 	out.Pacing = pacingOut(pace)
 	out.DelayMinutes = out.Pacing.DelayMinutes
+	always, err := notifyprefs.AlwaysEmailOn(ctx, q, p.WorkspaceID)
+	if err != nil {
+		return out, err
+	}
 	out.Types = []CoreNotificationTypePrefs{}
 	for _, t := range typesFor(p.Role) {
 		c := all[t.Type]
 		out.Types = append(out.Types, CoreNotificationTypePrefs{Type: t.Type, Group: t.Group, Email: c.Email, Push: c.Push,
-			Desktop: c.Desktop, Defaults: t.Defaults, Urgent: notifyprefs.Urgent(t.Type)})
+			Desktop: c.Desktop, Defaults: t.Defaults, Urgent: notifyprefs.Urgent(t.Type),
+			EmailLocked: always && notifyprefs.EmailLocked(t.Type), EmailAlways: always && notifyprefs.AlwaysEmails(t.Type)})
 	}
 	// Observers never hear about a team's new tickets, so only leads and members choose.
 	rows, err := q.Query(ctx, `SELECT t.id, t.name, tm.notify FROM team_members tm JOIN teams t ON t.id = tm.team_id
@@ -162,10 +172,12 @@ func loadNotificationPrefs(ctx context.Context, q db.Querier, p *auth.Principal)
 	return out, err
 }
 
-// rescheduleEmails moves the user's waiting notification emails to the schedule in set.
+// rescheduleEmails moves the user's waiting notification emails to the schedule in set; the
+// ones always emailed keep going at once.
 func rescheduleEmails(ctx context.Context, tx pgx.Tx, uid uuid.UUID, set notifyprefs.Settings) error {
 	rows, err := tx.Query(ctx, `SELECT id, created_at FROM notifications
-		WHERE user_id = $1 AND email_due_at IS NOT NULL AND emailed_at IS NULL AND read_at IS NULL FOR UPDATE`, uid)
+		WHERE user_id = $1 AND email_due_at IS NOT NULL AND emailed_at IS NULL AND read_at IS NULL
+			AND (data->>'`+notifyprefs.AlwaysEmailKey+`') IS DISTINCT FROM 'true' FOR UPDATE`, uid)
 	if err != nil {
 		return err
 	}

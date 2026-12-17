@@ -1028,7 +1028,8 @@ func createTicket(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principa
 		}
 	}
 	if nt.AssigneeID != nil && !sameID(actor.UserID, nt.AssigneeID) {
-		if err := hd.Notify(ctx, tx, wid, *nt.AssigneeID, hd.NotifyAssigned, &t.ID,
+		// Someone else (a teammate, an API key) assigned it: always emailed.
+		if err := hd.NotifyAlwaysEmail(ctx, tx, wid, *nt.AssigneeID, hd.NotifyAssigned, &t.ID,
 			map[string]any{"by": idOrNil(actor.UserID), "actor_type": actor.Type}); err != nil {
 			return domain.Ticket{}, err
 		}

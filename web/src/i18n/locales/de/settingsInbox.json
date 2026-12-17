@@ -627,6 +627,13 @@
       "on": "Das Folgeticket geht an die Person, die das geschlossene Ticket hatte, wenn sie noch Tickets übernehmen kann und, bei einem privaten Team, dazugehört",
       "off": "Folgetickets kommen ohne Zuweisung an, wie jedes neue Ticket"
     },
+    "alwaysEmailTitle": "Zugewiesene Tickets",
+    "alwaysEmailHint": "Wenn jemand anderes einer Person ein Ticket gibt oder der Kunde dieses Tickets antwortet.",
+    "alwaysEmail": {
+      "label": "Die zuständige Person immer per E-Mail benachrichtigen",
+      "on": "Die zuständige Person bekommt jedes Mal sofort eine E-Mail, auch wenn sie es schon in der App gelesen, Benachrichtigungen pausiert oder diese E-Mail abgeschaltet hat",
+      "off": "Die Benachrichtigungseinstellungen jeder Person entscheiden, wie bei jeder Benachrichtigung"
+    },
     "chat": {
       "title": "Live-Chats",
       "hint": "Jeder neue Chat geht sofort an ein Teammitglied, damit der Besucher eine Person hat, solange er noch auf der Seite ist. E-Mails folgen weiter den Regeln oben.",

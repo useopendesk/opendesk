@@ -322,6 +322,11 @@ func TestCustomerReplyOnAnUnassignedTicketNotifies(t *testing.T) {
 	if preview != "Any news?" {
 		t.Fatalf("preview %q", preview)
 	}
+	// Those people keep their own email choices: nothing marks it to be always emailed.
+	if n := countRows(t, e, `SELECT count(*) FROM notifications WHERE ticket_id = $1 AND type = 'customer_replied'
+		AND data ? 'email_always'`, tid); n != 0 {
+		t.Fatalf("unassigned reply always emailed to %d", n)
+	}
 
 	// Once someone has it, only they hear.
 	e.Exec(`DELETE FROM notifications WHERE ticket_id = $1`, tid)

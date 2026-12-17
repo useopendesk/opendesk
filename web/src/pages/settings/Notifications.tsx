@@ -507,6 +507,13 @@ function TypesSection({ prefs, onChange }: { prefs: NotificationPreferences; onC
                   <div role="cell" className="min-w-0 pr-2">
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate text-[12.5px] font-medium text-fg">{label}</span>
+                      {row.email_always && (
+                        <Tooltip content={t(row.email_locked ? "notifications.types.alwaysAssignedHint" : "notifications.types.alwaysRepliedHint")}>
+                          <span tabIndex={0} className="shrink-0 rounded-[5px] outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]">
+                            <Badge tone="ok">{t("notifications.types.always")}</Badge>
+                          </span>
+                        </Tooltip>
+                      )}
                       {row.urgent && (
                         <Tooltip content={urgentHint}>
                           <span tabIndex={0} className="shrink-0 rounded-[5px] outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]">
@@ -527,8 +534,8 @@ function TypesSection({ prefs, onChange }: { prefs: NotificationPreferences; onC
                   {CHANNELS.map((c) => (
                     <div key={c} role="cell" className="flex justify-center">
                       <Switch
-                        checked={row[c]}
-                        disabled={c === "email" && emailOff}
+                        checked={c === "email" && row.email_locked ? true : row[c]}
+                        disabled={c === "email" && (emailOff || !!row.email_locked)}
                         onCheckedChange={(v) => set(row, c, v)}
                         aria-label={`${label}: ${column(c)}`}
                       />

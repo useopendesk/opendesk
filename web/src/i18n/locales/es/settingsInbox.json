@@ -653,6 +653,13 @@
       "on": "El seguimiento va a quien tenía el ticket cerrado, si todavía puede tomar tickets y, cuando va a un equipo privado, está en ese equipo",
       "off": "Los seguimientos llegan sin asignar, como cualquier ticket nuevo"
     },
+    "alwaysEmailTitle": "Tickets asignados",
+    "alwaysEmailHint": "Cuando otra persona le da un ticket a alguien, o el cliente de ese ticket responde.",
+    "alwaysEmail": {
+      "label": "Avisar siempre por correo al responsable",
+      "on": "El responsable recibe un correo enseguida, cada vez, aunque ya lo haya leído en la app, haya pausado las notificaciones o haya desactivado ese correo",
+      "off": "Deciden los ajustes de notificación de cada persona, como en cualquier notificación"
+    },
     "chat": {
       "title": "Chats en vivo",
       "hint": "Dale cada chat nuevo a un compañero de inmediato, para que el visitante tenga a una persona mientras sigue en la página. Los correos siguen las reglas de arriba.",

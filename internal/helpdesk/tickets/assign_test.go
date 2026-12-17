@@ -207,3 +207,39 @@ func TestBusinessHoursSLA(t *testing.T) {
 		t.Fatalf("due %s, want 10:00 on %s", due, day)
 	}
 }
+
+// TestAssignedByOthersIsAlwaysEmailed: a ticket assigned by a teammate or an API key is
+// marked to be emailed whatever the assignee chose, due at once; assigning yourself tells
+// nobody.
+func TestAssignedByOthersIsAlwaysEmailed(t *testing.T) {
+	e, ws := newEnv(t)
+	tk := createTicket(t, e, ws, map[string]any{"kind": "note"})
+	runTriggers(t, e, ws.ID)
+	always := func(uid uuid.UUID) (n int) {
+		return countRows(t, e, `SELECT count(*) FROM notifications WHERE ticket_id = $1 AND user_id = $2 AND type = 'assigned'
+			AND data->>'email_always' = 'true' AND email_due_at <= created_at`, tk.ID, uid)
+	}
+	assigned := func(uid uuid.UUID) int {
+		return countRows(t, e, `SELECT count(*) FROM notifications WHERE ticket_id = $1 AND user_id = $2 AND type = 'assigned'`, tk.ID, uid)
+	}
+	// Off (the default): the assignee's own choices decide, nothing is always emailed.
+	e.Do("PATCH", "/v1/tickets/"+tk.ID.String(), ws.Admin.As(ws), map[string]any{"assignee_id": ws.Agent.ID.String()}).Want(t, 200)
+	if assigned(ws.Agent.ID) != 1 || always(ws.Agent.ID) != 0 {
+		t.Fatal("always emailed while always_email_assignee is off")
+	}
+	// On (Settings → Assignment): someone else's assignment is emailed whatever was chosen.
+	e.SetSettings(ws, map[string]any{"always_email_assignee": true})
+	key := e.APIKey(ws, "tickets:write", "tickets:read")
+	e.Do("PATCH", "/v1/tickets/"+tk.ID.String(), hdtest.Auth{Bearer: key}, map[string]any{"assignee_id": ws.Admin.ID.String()}).Want(t, 200)
+	if always(ws.Admin.ID) != 1 {
+		t.Fatal("assigned by an API key: not always emailed")
+	}
+	e.Do("PATCH", "/v1/tickets/"+tk.ID.String(), ws.Admin.As(ws), map[string]any{"assignee_id": ws.Agent.ID.String()}).Want(t, 200)
+	if always(ws.Agent.ID) != 1 {
+		t.Fatal("assigned by a teammate: not always emailed")
+	}
+	e.Do("PATCH", "/v1/tickets/"+tk.ID.String(), ws.Admin.As(ws), map[string]any{"assignee_id": ws.Admin.ID.String()}).Want(t, 200)
+	if n := assigned(ws.Admin.ID); n != 1 {
+		t.Fatalf("self-assignment notified: %d", n)
+	}
+}

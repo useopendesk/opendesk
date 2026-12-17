@@ -46,7 +46,7 @@ func TestFollowUpKeepsTheAssignee(t *testing.T) {
 			w := newWorld(t)
 			m := w.mailbox(InboundForwarding, OutboundSystem, nil)
 			if tc.on {
-				mustExec(t, w.d, `UPDATE workspaces SET settings = settings || '{"followup_keeps_assignee": true}' WHERE id = $1`, w.wid)
+				mustExec(t, w.d, `UPDATE workspaces SET settings = settings || '{"followup_keeps_assignee": true, "always_email_assignee": true}' WHERE id = $1`, w.wid)
 			}
 			from := customer()
 			tk, ours := firstTicket(t, w, m, from)
@@ -110,6 +110,11 @@ func TestFollowUpKeepsTheAssignee(t *testing.T) {
 			notified := w.count(`SELECT count(*) FROM notifications WHERE ticket_id = $1 AND type = 'assigned'`, nt.ID)
 			if (notified == 1) != tc.kept {
 				t.Fatalf("assigned notifications: %d", notified)
+			}
+			// The system assigned it, so with always_email_assignee on it is always emailed.
+			always := w.count(`SELECT count(*) FROM notifications WHERE ticket_id = $1 AND type = 'assigned' AND data->>'email_always' = 'true'`, nt.ID)
+			if always != notified {
+				t.Fatalf("assigned notifications always emailed: %d of %d", always, notified)
 			}
 		})
 	}
