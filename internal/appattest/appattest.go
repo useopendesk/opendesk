@@ -178,10 +178,10 @@ func (ad *authenticatorData) checkCategory(allowDevelopment bool) error {
 	return invalid("validation category %d is not accepted (sent as %T %v)", category, raw, raw)
 }
 
-// categoryValue reads the launch category as Apple encodes it: a CBOR unsigned integer,
-// or a byte or text string holding the number (as decimal digits, a CBOR unsigned integer
-// or a big-endian integer of up to 8 bytes). Anything else is refused, with the raw value in
-// the log text.
+// categoryValue reads the launch category: a CBOR unsigned integer, a byte string
+// holding the number as a little-endian integer (devices send a 4-byte one, so
+// TestFlight is 02 00 00 00), or a text string of decimal digits. Anything else is
+// refused, with the raw value in the log text.
 func categoryValue(raw any) (uint64, error) {
 	switch v := raw.(type) {
 	case uint64:
@@ -191,31 +191,23 @@ func categoryValue(raw any) (uint64, error) {
 			return 0, invalid("validation category %d", v)
 		}
 		return uint64(v), nil
-	case string:
-		return categoryBytes([]byte(v))
 	case []byte:
-		return categoryBytes(v)
-	}
-	return 0, invalid("validation category has type %T", raw)
-}
-
-func categoryBytes(b []byte) (uint64, error) {
-	if len(b) == 0 || len(b) > 8 {
-		return 0, invalid("validation category bytes %x", b)
-	}
-	if n, err := strconv.ParseUint(string(b), 10, 64); err == nil {
+		if len(v) == 0 || len(v) > 8 {
+			return 0, invalid("validation category bytes %x", v)
+		}
+		var n uint64
+		for i, x := range v {
+			n |= uint64(x) << (8 * i)
+		}
+		return n, nil
+	case string:
+		n, err := strconv.ParseUint(v, 10, 64)
+		if err != nil {
+			return 0, invalid("validation category text %q", v)
+		}
 		return n, nil
 	}
-	var n uint64
-	if b[0]>>5 == 0 { // CBOR major type 0, an unsigned integer
-		if rest, err := cbor.UnmarshalFirst(b, &n); err == nil && len(rest) == 0 {
-			return n, nil
-		}
-	}
-	for _, x := range b {
-		n = n<<8 | uint64(x)
-	}
-	return n, nil
+	return 0, invalid("validation category has type %T", raw)
 }
 
 func matchAppID(rpIDHash []byte, appIDs []string) (string, bool) {

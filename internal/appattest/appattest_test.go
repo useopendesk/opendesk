@@ -154,16 +154,18 @@ func TestValidationCategory(t *testing.T) {
 	if err := ad.checkCategory(false); err != nil {
 		t.Errorf("no category reported: %v", err)
 	}
-	// Systems that send the category as a byte or text string: one byte, a CBOR integer,
-	// decimal digits or a big-endian integer, all read as the number they hold.
+	// Devices send the category as a little-endian integer in a byte string (a TestFlight
+	// build sent 02 00 00 00), and some as decimal text.
 	for _, c := range []struct {
 		raw  any
 		want bool
 	}{
-		{[]byte{0x02}, true}, {[]byte{0x04}, true}, {[]byte{0x03}, false}, {[]byte{0x05}, false},
-		{[]byte{0x18, 0x04}, true}, {[]byte("4"), true}, {[]byte("2"), true}, {[]byte("3"), false},
-		{[]byte{0x00, 0x00, 0x00, 0x04}, true}, {"4", true}, {"10", false},
-		{[]byte{}, false}, {make([]byte, 9), false}, {true, false}, {int64(-4), false},
+		{[]byte{0x02, 0x00, 0x00, 0x00}, true}, {[]byte{0x04, 0x00, 0x00, 0x00}, true},
+		{[]byte{0x03, 0x00, 0x00, 0x00}, false}, {[]byte{0x05, 0x00, 0x00, 0x00}, false},
+		{[]byte{0x00, 0x00, 0x00, 0x04}, false}, {[]byte{0x02}, true}, {[]byte{0x04}, true},
+		{[]byte{0x04, 0, 0, 0, 0, 0, 0, 0}, true}, {"4", true}, {"2", true}, {"3", false},
+		{"10", false}, {"x", false}, {[]byte{}, false}, {make([]byte, 9), false},
+		{true, false}, {int64(-4), false},
 	} {
 		ad.extensions[extValidationCategory] = c.raw
 		if got := ad.checkCategory(false) == nil; got != c.want {
