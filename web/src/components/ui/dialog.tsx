@@ -40,6 +40,14 @@ export function Dialog({
           aria-modal="true"
           onEscapeKeyDown={onEscapeKeyDown}
           onInteractOutside={onInteractOutside}
+          onOpenAutoFocus={(e) => {
+            // On a touch screen the panel takes focus, not its first button: that popped the
+            // button's tooltip (New ticket's "Open full page") the moment the dialog opened.
+            if (!window.matchMedia?.("(pointer: coarse)").matches) return;
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+          }}
+          tabIndex={-1}
           className={cn(
             "fixed left-1/2 top-[12vh] z-50 flex max-h-[76vh] w-[calc(100vw-32px)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-float outline-none data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out",
             w,
