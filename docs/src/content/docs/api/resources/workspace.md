@@ -45,6 +45,7 @@ type WorkspaceSettings = {
   domain_logos?: boolean; // default true
   undo_send_seconds?: 0 | 5 | 10 | 20 | 30;      // default 5: how long the app holds an email reply before sending it
   undo_send_chat_seconds?: 0 | 5 | 10 | 20 | 30; // default 0: the same for chat replies, which go at once
+  chat_waiting_alerts?: "all" | "except_handoffs" | "off"; // default "all". "except_handoffs" skips chats with custom.ai_handoff set to true
   send_and_finish_button?: boolean;              // default false: a Send and solve button (named after solved's display label) next to Send in the reply box
   message_delete?: "off" | "own" | "all";        // default "own" (own internal notes); "all": any agent's notes and replies; admins any
   agent_online_time?: boolean;                   // default true: record each member's online time for the agents report; false deletes it and records none
@@ -128,6 +129,8 @@ type Notification = {
   created_at: string;
 };
 ```
+
+An `assigned` notification with `data.channel` set to `"chat"` includes `data.ai_handoff: true` when a bot handed the chat to the team. [Waiting in chat](/guides/live-chat/#waiting-in-chat) controls the live alert. The assignment notification still arrives when the alert is off.
 
 `new_ticket` (`{ channel, contact?: { id, name } }`) tells the team about a ticket nobody is assigned to; who gets it follows `new_ticket_notify` in [assignment](/api/resources/pictures-assignment/).
 

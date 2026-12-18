@@ -1372,7 +1372,8 @@ it is shown by choice: `show_waiting_chats`, off by default, so a member who nev
 saved before it included) doesn't see it. The web app lists it as a hidden row of Inbox: edit mode shows it
 dimmed with its eye, and Customize sidebar has its switch. Its row key stays `row:waiting_chats` in `names`,
 `icons` and `row_order`; in `hidden` it is not used. A client that leaves `show_waiting_chats` out keeps the
-saved value. The ticket lists' own notice of waiting visitors is not this row and stays.
+saved value. Hiding this row leaves the ticket lists' own notice alone. Both follow the workspace's
+`settings.chat_waiting_alerts` (contracts/api.md "Assignment").
 
 **Pages and the wiki.** Pages is the sidebar's one home for pages. The wiki's home (`page:wiki`, the
 Wiki row under More) is a row a member adds: while the workspace has Pages on, `GET /v1/collab/sidebar`

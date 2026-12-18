@@ -30,6 +30,8 @@ export type UserRef = { id: string; name: string; email: string; avatar_url: str
 /** POST /v1/signature-images: a stored signature picture, a PNG of at most 600 px on its longer side. */
 export type SignatureImage = { url: string; width: number; height: number };
 
+export type ChatWaitingAlerts = "all" | "except_handoffs" | "off";
+
 export type WorkspaceSettings = {
   /** Whether ticketing is enabled for this workspace. Defaults to true. */
   tickets_enabled?: boolean;
@@ -66,6 +68,8 @@ export type WorkspaceSettings = {
   undo_send_seconds?: number;
   /** The same for chat replies. Default 0: a chat reply goes at once. */
   undo_send_chat_seconds?: number;
+  /** Chats that show the team live waiting alerts and timers. Default "all". */
+  chat_waiting_alerts?: ChatWaitingAlerts;
   /** With Collab, members may answer email tickets from their own mail accounts. Default true. */
   collab_ticket_replies?: boolean;
   /** Where answers to such a reply go when it names no Reply-To: the address's own reply-to (else the address), or the ticket's reply address. Default "address". */
