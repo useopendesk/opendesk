@@ -481,7 +481,7 @@ type ImportUndoArgs struct {
 
 func (ImportUndoArgs) Kind() string { return "import.undo" }
 
-// ImportSweepArgs removes import credentials and files that are no longer needed
+// ImportSweepArgs removes import credentials, files and local copies that are no longer needed
 // (contracts/imports.md "Security"). Owner: helpdesk.
 type ImportSweepArgs struct{}
 

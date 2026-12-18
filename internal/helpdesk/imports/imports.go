@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,6 +84,9 @@ type Service struct {
 	Factories map[string]source.Factory
 	// Options reach the sources' APIs.
 	Options source.Options
+	// CopyRoot is where an import's first run keeps its local copy of the source, one
+	// directory per import (DATA_DIR/imports); "" keeps none.
+	CopyRoot string
 	// fileLimits, when set, replaces the plan's file limits (tests).
 	fileLimits func(plan.Entitlements) fileLimits
 }
@@ -93,7 +97,7 @@ func New(d *deps.Deps) *Service {
 	for k, v := range factories {
 		f[k] = v
 	}
-	return &Service{d: d, Factories: f, Options: source.Options{Dev: !d.Cfg.IsProduction()}}
+	return &Service{d: d, Factories: f, Options: source.Options{Dev: !d.Cfg.IsProduction()}, CopyRoot: filepath.Join(d.Cfg.DataDir, "imports")}
 }
 
 var svc *Service

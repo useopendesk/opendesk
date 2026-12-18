@@ -75,7 +75,12 @@ func (s *Service) open(ctx context.Context, x *row) (source.Source, error) {
 	if err := s.d.Box.OpenJSON(x.Credentials, &c); err != nil {
 		return nil, fmt.Errorf("open credentials: %w", err)
 	}
-	return f(c, s.Options)
+	o := s.Options
+	// Only the first run keeps a local copy: a sync must read the source as it is now.
+	if x.UpdatedSince == nil {
+		o.CacheDir = s.copyDir(x.ID)
+	}
+	return f(c, o)
 }
 
 // uploadReadError is a failure to read a stored upload: its text names storage internals,
@@ -282,6 +287,9 @@ func (s *Service) finish(ctx context.Context, x *row) error {
 	})
 	if errors.Is(err, errStopped) {
 		return nil
+	}
+	if err == nil {
+		s.dropCopy(x.ID)
 	}
 	if err == nil && file != nil {
 		_ = s.d.Storage.Delete(context.WithoutCancel(ctx), *file)

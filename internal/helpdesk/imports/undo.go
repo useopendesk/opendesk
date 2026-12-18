@@ -114,6 +114,9 @@ func (s *Service) undo(ctx context.Context, args jobs.ImportUndoArgs) error {
 	if errors.Is(err, errStopped) {
 		return nil
 	}
+	if err == nil {
+		s.dropCopy(x.ID)
+	}
 	if err == nil && file != nil {
 		_ = s.d.Storage.Delete(context.WithoutCancel(ctx), *file)
 	}
@@ -225,5 +228,5 @@ func (s *Service) sweep(ctx context.Context) error {
 			_ = s.d.Storage.Delete(ctx, k)
 		}
 	}
-	return nil
+	return s.sweepCopies(ctx)
 }

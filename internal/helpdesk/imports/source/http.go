@@ -25,6 +25,10 @@ type Options struct {
 	HTTP *http.Client
 	// Files is the client for attachment downloads; nil is a guarded client.
 	Files *http.Client
+	// CacheDir, when set, is a directory the source may keep a copy of what it read in,
+	// so a resumed run need not ask the source again. The import service sets it for an
+	// import's first run and deletes it when the import ends. Sources may ignore it.
+	CacheDir string
 }
 
 // Factory builds a source from its credentials. It checks their shape only; Check signs in.

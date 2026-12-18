@@ -322,6 +322,13 @@ identifies the account, including a subdirectory installation. Re-importing that
   unless an import started from it. The import's file is deleted when it completes, is canceled or
   undone, or by the sweep 30 days after the import last ran; until then a paused or failed import
   keeps it to resume. Deleting the workspace deletes both.
+- A Front import's first run keeps a copy of what it read (conversation pages, messages, comments,
+  files, each email's header block, contact notes) under `DATA_DIR/imports/<import id>`, files
+  0600 in 0700 directories, and a resumed first run reads from it instead of Front. Refusals (401,
+  403, 429) and 5xx answers are not kept; the account, inboxes and teammates are always fetched, and
+  a sync never uses a copy. The copy is deleted when the import completes, is canceled or undone,
+  and the hourly sweep deletes any copy whose import is gone or can no longer resume (not running,
+  paused or failed, or without credentials).
 - Audit: `import.started`, `import.synced`, `import.canceled`, `import.undone`,
   `import.credentials_removed` (source and account name only).
 

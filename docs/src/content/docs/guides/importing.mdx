@@ -152,6 +152,8 @@ Every email keeps its original Message-ID, In-Reply-To and References, so a cust
 
 Front's API is read at most 60 requests a minute, so a large account takes a while. Bringing over what changed reads Front's events feed; if the token cannot read events, the import walks each inbox from its newest conversations instead.
 
+The first import keeps a copy of what it has read from Front on the server, so if it stops partway (a restart, a pause, Front not answering), it goes on from that copy and does not ask Front again. The copy is deleted when the import completes, is canceled or undone. Bringing over what changed always reads Front as it is now.
+
 </TabItem>
 <TabItem label="FreeScout">
 
@@ -324,6 +326,8 @@ A ticket your team has written on since the import stays, with everything on it,
 ## Self-hosting
 
 Imports work the same on a self-host, with nothing to configure. Your server reads the source over https, so it needs outbound access to the product's API: `<subdomain>.zendesk.com`, `api.helpscout.net` and `docsapi.helpscout.net`, `<domain>.freshdesk.com`, or `api.intercom.io` (`api.eu.intercom.io`, `api.au.intercom.io`), and to the hosts their attachments are stored on. Imported attachments go to your [storage](/self-hosting/storage/) like any other, with no limit on how many files or how much comes over, only the 25 MB of any one file.
+
+A Front import's first run keeps its copy of what it read under `DATA_DIR/imports`, readable by the server only. Leave room for it: about as much as the account's conversations and attachments take in Front, for as long as the import runs. It is deleted when the import ends, and the hourly import cleanup removes any copy an import can no longer resume from.
 
 The API for imports is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/imports.md), and its progress arrives as [`import.updated` events](/api/events/).
 
