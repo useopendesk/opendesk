@@ -199,6 +199,8 @@ type AssignmentRule = { target_type: "mailbox" | "team"; target_id: string; mode
 type NewTicketNotify = "auto" | "everyone" | "leads" | "off";
 type Assignment = { mode: AssignMode /* = settings.auto_assign */; rules: AssignmentRule[]; auto_away_minutes: number /* 0 = off */;
   new_ticket_notify: NewTicketNotify /* = settings.new_ticket_notify; empty or unknown reads as "auto" */;
+  new_ticket_notify_delay: number /* = settings.new_ticket_notify_delay, seconds 0..900, default 0; see "Assignment" */;
+  new_ticket_quiet_labels: string[] /* = settings.new_ticket_quiet_labels, at most 20, default []; see "Assignment" */;
   followup_keeps_assignee: boolean /* = settings.followup_keeps_assignee, default false: a customer's follow-up of a closed ticket is created assigned to that ticket's assignee; see "Assignment" */;
   chat_mode: AssignMode /* = settings.chat_assign; default "none" */; chat_skill_id: string | null /* = settings.chat_assign_skill_id; null when unset or the skill is gone */ };
 type TriageField = "priority" | "severity" | "labels" | "team";
@@ -776,7 +778,7 @@ Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. 
 | PATCH | `/v1/view-sections` | admin (`settings:write`). `{section: string /* as its views name it, in any case */, name?: string /* renames it */, icon?: ViewIcon \| null}` → `{name, icon, views /* how many of the views the caller sees name it */}`. A section's icon belongs to its name in the workspace, matched case-insensitively: every view that names the section carries it as `section_icon`, personal, team and shared alike, and a view that takes the name takes the icon. It is checked as a view's `icon`; `null` clears it, and a patch without `icon` keeps it. `name` (as `section`: at most 60 characters, spaces collapsed) renames the section on every view the caller sees that names it (`GET /v1/views`), and the icon goes with it, unless `name` is a section with an icon of its own and no `icon` is sent, which keeps that one. The old name keeps its icon while a view (another member's own) still names it. An icon stays with its name when the section's views are deleted or moved, and shows again when a view names it. Each view of the section is announced as `view.updated`. `404` when no view the caller sees names `section` |
 | CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `pause_while_waiting?: boolean`, `team_id?` (null for every team). List `?team_id=` |
 | GET/PUT | `/v1/business-hours` | GET members → `BusinessHours`; PUT admin, full `BusinessHours` (`timezone` sets `settings.timezone`) → `BusinessHours`. Audit `business_hours.updated` |
-| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, followup_keeps_assignee?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, followup_keeps_assignee, chat_mode, chat_skill_id}` |
+| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, new_ticket_notify_delay? /* 0..900 */, new_ticket_quiet_labels? /* replaces; trimmed, blanks and repeats (any case) dropped, at most 20 */, followup_keeps_assignee?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, a `new_ticket_notify_delay` outside 0..900, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, new_ticket_notify_delay, new_ticket_quiet_labels, followup_keeps_assignee, chat_mode, chat_skill_id}` |
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |
@@ -1253,8 +1255,11 @@ automations act on every ticket of the workspace.
   token refresh, `POST /v1/me/heartbeat`) for that long. `auto_away_minutes`: 0 or 10..1440, default 0.
 - Rules: at most 200, one per target, targets must be the workspace's mailboxes and teams (deleting one deletes its rule).
 - New tickets nobody is assigned to are announced with a `new_ticket` notification, in the `ticket_created` trigger
-  after auto-assignment: only a ticket still unassigned, not spam, not solved or closed and not handed off by the bot
-  (`custom.ai_handoff`). The person who created it is never told. Who hears follows `settings.new_ticket_notify`, for
+  after auto-assignment: only a ticket still unassigned, not spam, not solved or closed, without a label of
+  `settings.new_ticket_quiet_labels` (any case) and not handed off by the bot (`custom.ai_handoff`). With
+  `settings.new_ticket_notify_delay` > 0 the trigger queues `helpdesk.new_ticket_notify` that many seconds later
+  instead, and all of this, recipients included, is decided when it runs, so people, rules and integrations that
+  sort new mail act first. The person who created it is never told. Who hears follows `settings.new_ticket_notify`, for
   the ticket's team, else its mailbox's team (the assignment pool):
   - `auto` (the default): the team's leads and members (not observers or viewers), or every owner, admin and agent
     when there is no team, when that is at most 5 people; when more, the team's leads, or the owners and admins when
