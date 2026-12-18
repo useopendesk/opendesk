@@ -282,6 +282,10 @@
       "label": "Gesprächsansicht",
       "hint": "Nachrichten des Kunden links, Antworten und Notizen deines Teams rechts, wie in einem Chat. Volle Breite auf schmalen Bildschirmen."
     },
+    "highContrast": {
+      "label": "Höherer Kontrast",
+      "hint": "Nachrichten von Kunden bekommen einen dunkleren, dickeren Rahmen und einen leichten Schatten, damit sie sich von den Antworten und Notizen deines Teams abheben. In diesem Browser."
+    },
     "textSize": {
       "label": "Textgröße",
       "hint": "Macht opendesk auf diesem Browser größer und leichter lesbar. Der Zoom des Browsers funktioniert auch.",

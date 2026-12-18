@@ -296,6 +296,10 @@
       "label": "Rozvržení konverzace",
       "hint": "Zprávy zákazníka vlevo, odpovědi a poznámky vašeho týmu vpravo, jako v chatu. Na úzké obrazovce přes celou šířku."
     },
+    "highContrast": {
+      "label": "Vyšší kontrast",
+      "hint": "Zprávy zákazníků dostanou tmavší a silnější rámeček a jemný stín, aby vynikly mezi odpověďmi a poznámkami vašeho týmu. V tomto prohlížeči."
+    },
     "textSize": {
       "label": "Velikost textu",
       "hint": "Zvětší vše v opendesku a usnadní čtení, v tomto prohlížeči. Funguje i lupa prohlížeče.",

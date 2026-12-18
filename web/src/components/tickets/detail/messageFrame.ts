@@ -17,13 +17,21 @@ export function messageAuthor(m: Pick<Message, "kind" | "direction" | "author" |
   return "customer";
 }
 
-/** The border and surface of a message: a neutral card for the customer, the reply tint for the team, the note tint for notes. */
-export function messageFrame(author: MessageAuthor, failed: boolean): string {
+/** The customer's card with Higher contrast on (Settings → Profile → Appearance). */
+export const CUSTOMER_FRAME_STRONG = "border-2 border-fg-3 bg-surface shadow-[0_3px_12px_rgb(0_0_0/0.12)]";
+
+/**
+ * The border and surface of a message: a neutral card for the customer, the reply tint for
+ * the team, the note tint for notes. With Higher contrast on, the customer's card has the
+ * strongest frame: a darker two-pixel edge and a soft lift.
+ */
+export function messageFrame(author: MessageAuthor, failed: boolean, contrast = false): string {
   if (author === "note") return "border-dashed border-note-line bg-note";
   const surface = author === "team" ? "bg-reply" : "bg-surface";
   if (failed) return cn(tone.red.line, surface);
   if (author === "thread") return cn(tone.cyan.line, surface);
-  return author === "team" ? "border-reply-line bg-reply" : "border-line bg-surface";
+  if (author === "team") return "border-reply-line bg-reply";
+  return contrast ? CUSTOMER_FRAME_STRONG : "border-line bg-surface";
 }
 
 /** The side of the timeline a message sits on in the conversation layout. */

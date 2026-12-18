@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ContactRef, Message, UserRef } from "@/lib/api/types";
-import { messageAuthor, messageFrame, messageSide, sideClass } from "./messageFrame";
+import { CUSTOMER_FRAME_STRONG, messageAuthor, messageFrame, messageSide, sideClass } from "./messageFrame";
 
 type Shape = Pick<Message, "kind" | "direction" | "author" | "thread_id">;
 
@@ -44,6 +44,8 @@ describe("messageAuthor", () => {
 describe("messageFrame", () => {
   it("gives each author its own surface and border", () => {
     expect(messageFrame("customer", false)).toBe("border-line bg-surface");
+    expect(messageFrame("customer", false, true)).toBe(CUSTOMER_FRAME_STRONG);
+    expect(messageFrame("team", false, true)).toBe("border-reply-line bg-reply");
     expect(messageFrame("team", false)).toBe("border-reply-line bg-reply");
     expect(messageFrame("note", false)).toBe("border-dashed border-note-line bg-note");
   });

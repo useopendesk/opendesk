@@ -29,6 +29,7 @@ import { updateUser, useRole, useSession } from "@/lib/session";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { useCollab, useSaveSidebarPrefs, useSidebarPrefs } from "@/lib/collab/hooks";
 import { setConversationLayout, useConversationLayout } from "@/lib/conversationLayout";
+import { setHighContrast, useHighContrast } from "@/lib/highContrast";
 import { setConversationWidth, useConversationWidth, type ConversationWidth } from "@/lib/conversationWidth";
 import { setTextSize, useTextSize, type TextSize } from "@/lib/textSize";
 import { setTicketPropertiesPlace, useTicketPropertiesPlace, type TicketPropertiesPlace } from "@/lib/ticketPropertiesPlace";
@@ -187,6 +188,7 @@ export default function Profile() {
         <AssigneeSetting />
         <LastNoteSetting />
         <ConversationLayout />
+        <HighContrast />
         <ConversationWidthSetting />
         <MailListSetting />
         <TicketPropertiesSetting />
@@ -289,6 +291,17 @@ function LastNoteSetting() {
   return (
     <Row label={t("profile.lastNote.label")} description={t("profile.lastNote.hint")}>
       <Switch checked={on} onCheckedChange={setShowLastNote} aria-label={t("profile.lastNote.label")} />
+    </Row>
+  );
+}
+
+/** Higher contrast: the customer's messages get a darker frame. Off by default, per browser. */
+function HighContrast() {
+  const { t } = useTranslation("settings");
+  const on = useHighContrast();
+  return (
+    <Row label={t("profile.highContrast.label")} description={t("profile.highContrast.hint")}>
+      <Switch checked={on} onCheckedChange={setHighContrast} aria-label={t("profile.highContrast.label")} />
     </Row>
   );
 }

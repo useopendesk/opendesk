@@ -32,6 +32,7 @@ import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/compo
 import { toast } from "@/components/ui/toast";
 import { useNow } from "@/lib/useNow";
 import { messageAuthor, messageFrame } from "./messageFrame";
+import { useHighContrast } from "@/lib/highContrast";
 import { authorName, messageHtml, sanitizeBody, type SanitizedBody } from "./messageBody";
 import { asNote, release, undo, useHeld } from "./outbox";
 import { showInTimeline } from "./Timeline";
@@ -538,6 +539,7 @@ export const MessageItem = memo(function MessageItem({
   const note = m.kind === "note" && !inThread;
   const outbound = m.direction === "outbound" && !note;
   const failed = m.delivery_status === "failed" || m.delivery_status === "bounced";
+  const contrast = useHighContrast();
   const avatar = m.author.user?.avatar_url ?? m.author.contact?.avatar_url;
   const tr = useMessageTranslation(m);
   const { t } = useTranslation("inbox");
@@ -607,7 +609,7 @@ export const MessageItem = memo(function MessageItem({
       aria-label={t(note ? "message.noteFrom" : inThread ? "message.threadFrom" : "message.from", { name })}
       className={cn(
         "group/msg relative rounded-lg border transition-shadow duration-300",
-        messageFrame(messageAuthor(m), failed),
+        messageFrame(messageAuthor(m), failed, contrast),
         highlight && "shadow-[0_0_0_3px_var(--focus)]",
       )}
     >

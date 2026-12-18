@@ -282,6 +282,10 @@
       "label": "Disposition en conversation",
       "hint": "Les messages du client à gauche, les réponses et notes de votre équipe à droite, comme dans un chat. Pleine largeur sur un écran étroit."
     },
+    "highContrast": {
+      "label": "Contraste renforcé",
+      "hint": "Les messages des clients ont une bordure plus foncée et plus épaisse et une ombre légère, pour se détacher des réponses et notes de votre équipe. Sur ce navigateur."
+    },
     "textSize": {
       "label": "Taille du texte",
       "hint": "Agrandit tout opendesk pour une lecture plus facile, sur ce navigateur. Le zoom du navigateur fonctionne aussi.",
