@@ -224,6 +224,7 @@ Every mailbox can send through Google or Microsoft, or over SMTP through its mai
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MAILBOX_SYSTEM_SEND` | `true` | `false` turns sending through opendesk off. The wizard and the mailbox's settings then offer Google, Microsoft and SMTP only. Mailboxes that send through opendesk are kept with their tickets and settings, but send nothing: the Mailboxes page marks them **Not sending**, the reply box in their tickets says the address can't send yet, and their page asks for SMTP or a Google or Microsoft connection. Automations skip their email replies, Ollie's email answers wait as suggested replies, and auto-replies and satisfaction surveys are not sent. |
+| `MAILBOX_RESEND_API` | `false` | `true` sends mailboxes whose SMTP server is `smtp.resend.com` through Resend's HTTP API instead, with the mailbox's SMTP password as the API key. Resend's SMTP relay drops `References`, and drops `In-Reply-To` on replies to mail it sent itself, so replies can split from the customer's conversation; the API keeps both. Message-ID is still Resend's, as over SMTP. |
 
 With it off, the API refuses `outbound_kind` `system` on a new or changed mailbox with `422 system_send_off`, and an email reply from a mailbox that still has it with `422 mailbox_cannot_send`; a reply queued before the change fails with that reason. Mailboxes report `sending: "system_off"`, and the web app reads the setting from `GET /v1/mailboxes/connect-options` (`system_send`). See [Mailboxes](/api/resources/mailboxes/#sending-through-opendesk).
 

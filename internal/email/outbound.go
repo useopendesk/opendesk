@@ -348,6 +348,13 @@ func (s *service) deliver(ctx context.Context, m *mailboxRow, out *outMessage, e
 		if err != nil {
 			return "", permanent(err.Error())
 		}
+		if s.usesResendAPI(m) {
+			if err := s.sendResend(ctx, creds.smtpPassword(), out); err != nil {
+				return out.MessageID, err
+			}
+			s.keepSentCopy(ctx, m, raw)
+			return out.MessageID, nil
+		}
 		ep := smtpEndpoint{host: m.Config.SMTPHost, port: m.Config.SMTPPort, mode: m.Config.SMTPTLS, user: m.Config.SMTPUsername,
 			pass: creds.smtpPassword(), guarded: true, helo: s.heloName(), allowNoTLS: s.guard.allowPrivate, authRequired: true}
 		if err := s.sendSMTP(ctx, ep, &envelope{from: envFrom, rcpts: rcpts, raw: raw}); err != nil {

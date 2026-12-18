@@ -31,7 +31,11 @@ type service struct {
 	// detector names a domain's mail host and servers (POST /v1/mailboxes/detect).
 	detector  *mailhost.Detector
 	gmailBase string // https://gmail.googleapis.com
-	graphBase string // https://graph.microsoft.com/v1.0
+	// resendBase is Resend's API (https://api.resend.com); resendAPI sends mailboxes set
+	// up with Resend's SMTP server through it instead (MAILBOX_RESEND_API, resendapi.go).
+	resendBase string
+	resendAPI  bool
+	graphBase  string // https://graph.microsoft.com/v1.0
 
 	// mailboxIMAP: mailboxes may receive over IMAP (MAILBOX_IMAP). Off, Google and
 	// Microsoft never sync over IMAP, and generic IMAP is dialled only for workspaces
@@ -46,12 +50,14 @@ type service struct {
 
 func newService(d *deps.Deps) *service {
 	s := &service{
-		d:         d,
-		log:       d.Log.With("area", "email"),
-		guard:     &netGuard{allowPrivate: d.Cfg.Env == "development"},
-		http:      &http.Client{Timeout: httpTimeout},
-		gmailBase: "https://gmail.googleapis.com",
-		graphBase: "https://graph.microsoft.com/v1.0",
+		d:          d,
+		log:        d.Log.With("area", "email"),
+		guard:      &netGuard{allowPrivate: d.Cfg.Env == "development"},
+		http:       &http.Client{Timeout: httpTimeout},
+		gmailBase:  "https://gmail.googleapis.com",
+		graphBase:  "https://graph.microsoft.com/v1.0",
+		resendBase: "https://api.resend.com",
+		resendAPI:  d.Cfg.MailboxResendAPI,
 
 		mailboxIMAP: d.Cfg.MailboxIMAP,
 		systemSend:  d.Cfg.MailboxSystemSend,
