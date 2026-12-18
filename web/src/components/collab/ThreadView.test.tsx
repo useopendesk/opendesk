@@ -53,11 +53,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-function renderMarkup() {
+function renderMarkup(extra: Partial<React.ComponentProps<typeof ThreadView>> = {}) {
   qc.setQueryData(qk.mailThread(detail.thread.id), detail);
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}><TooltipProvider>
-      <ThreadView threadId={detail.thread.id} onClose={() => undefined} onAction={() => undefined} markReadOnOpen={false} />
+      <ThreadView threadId={detail.thread.id} onClose={() => undefined} onAction={() => undefined} markReadOnOpen={false} {...extra} />
     </TooltipProvider></QueryClientProvider>,
   );
 }
@@ -318,4 +318,36 @@ it("names in the reply field who the reply goes to: the sender, or its recipient
   expect(field()).toContain("Reply to Nora Okafor");
   detail.messages = [{ ...first, cc: [], from: { name: "Maya", email: account.email }, to: [{ name: "Nora Okafor", email: "nora@example.com" }], reply_to: [], outgoing: true }];
   expect(field()).toContain("Reply to Nora Okafor");
+});
+
+it("shows a message picked in the list alone, or the whole conversation at the member's choice", () => {
+  const m = detail.messages[0];
+  detail = {
+    ...detail,
+    messages: [
+      { ...m, id: "m-1", snippet: "", body_text: "First words", body_html: "", sent_at: "2026-01-01T09:00:00Z" },
+      { ...m, id: "m-2", snippet: "", body_text: "Second words", body_html: "", sent_at: "2026-01-02T09:00:00Z" },
+      { ...m, id: "m-3", snippet: "", body_text: "Third words", body_html: "", sent_at: "2026-01-03T09:00:00Z" },
+      { ...m, id: "d-1", draft: true, outgoing: true, snippet: "", body_text: "Draft words", body_html: "", sent_at: "2026-01-04T09:00:00Z" },
+    ],
+  };
+  const doc = (extra: Partial<React.ComponentProps<typeof ThreadView>>) => new DOMParser().parseFromString(renderMarkup({ onToggleReading: () => undefined, ...extra }), "text/html");
+  const shown = (d: Document) => [...d.querySelectorAll("[data-message-id]")].map((e) => e.getAttribute("data-message-id"));
+  const toggle = (d: Document) => d.querySelector("button[aria-label='Show the whole conversation']");
+
+  const alone = doc({ picked: "m-1", reading: "message" });
+  expect(shown(alone)).toEqual(["m-1"]);
+  expect(alone.body.textContent).toContain("2 more messages in this conversation");
+  expect(toggle(alone)?.getAttribute("aria-pressed")).toBe("false");
+
+  const whole = doc({ picked: "m-1", reading: "conversation" });
+  expect(shown(whole)).toEqual(expect.arrayContaining(["m-1", "m-2", "m-3", "d-1"]));
+  expect(toggle(whole)?.getAttribute("aria-pressed")).toBe("true");
+
+  // Opened from its row, or at a draft (which continues in the composer): the whole conversation, no switch.
+  for (const picked of [null, "d-1"]) {
+    const d = doc({ picked, reading: "message" });
+    expect(shown(d)).toEqual(expect.arrayContaining(["m-1", "m-2", "m-3"]));
+    expect(toggle(d)).toBeNull();
+  }
 });

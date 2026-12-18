@@ -71,17 +71,19 @@ import { AccountDot } from "@/components/collab/bits";
 import { discardOwnDrafts } from "@/components/collab/discardDrafts";
 import { canOfferCategories, CategoryOffer, CategoryTabs, useCategoryReorder, useCategorySettingsTarget } from "@/components/collab/CategoryTabs";
 import { FolderBar } from "@/components/collab/FolderBar";
-import { holdSend, undoSendSeconds, useUndoneSends } from "@/components/collab/outbox";
+import { holdSend, undoSendSeconds, useHeldSends, useUndoneSends } from "@/components/collab/outbox";
 import { SearchCoverage, SpamBesideWork, StorageFullBanner } from "@/components/collab/MailNotices";
 import { AssignPicker, LabelsPicker, MovePicker, type MoveTarget } from "@/components/collab/pickers";
 import { ListShareDialog, SnoozeItems } from "@/components/collab/ThreadMenu";
 import { SelectAllBar, SelectAllCheckbox } from "@/components/collab/SelectAllBar";
 import { SnoozeUnavailable } from "@/components/collab/SnoozeUnavailable";
-import { ThreadRow, type AIDraftAction } from "@/components/collab/ThreadRow";
+import { rowDomId, ThreadRow, type AIDraftAction } from "@/components/collab/ThreadRow";
 import { SnoozeMenu } from "@/components/tickets/detail/SnoozeMenu";
 import { useConfirm } from "@/components/ui/confirm";
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub } from "@/components/ui/context-menu";
-import { ThreadView, type ThreadViewHandle } from "@/components/collab/ThreadView";
+import { showInThread, ThreadView, type ThreadViewHandle } from "@/components/collab/ThreadView";
+import { lineDomId, ThreadLines, threadExpandable, threadLines, type MailLine } from "@/components/collab/ThreadLines";
+import { stepFocus } from "@/lib/listFocus";
 
 const NO_LABELS: MailFolder[] = [];
 
@@ -118,17 +120,19 @@ function BulkButton({ label, shortcut, onClick, children }: { label: string; sho
   );
 }
 
-function usePhone() {
+function useMedia(query: string) {
   return useSyncExternalStore(
     (cb) => {
-      const m = window.matchMedia("(max-width: 767px)");
+      const m = window.matchMedia(query);
       m.addEventListener("change", cb);
       return () => m.removeEventListener("change", cb);
     },
-    () => window.matchMedia("(max-width: 767px)").matches,
+    () => window.matchMedia(query).matches,
     () => false,
   );
 }
+
+const usePhone = () => useMedia("(max-width: 767px)");
 
 export default function MailPage() {
   const { t } = useTranslation("collab");
@@ -212,10 +216,18 @@ export default function MailPage() {
   const [pickMove, setPickMove] = useState(false);
   const [pickLabels, setPickLabels] = useState(false);
   const [q2, setQ2] = useState(search.q ?? "");
+  // Conversations whose messages show under their row (Outlook's conversations), the line the
+  // keyboard is on, and the one whose message is open beside the list. A line counts only while
+  // its conversation is the focused or open one.
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [focusLine, setFocusLine] = useState<{ threadId: string; key: string } | null>(null);
+  const [openLine, setOpenLine] = useState<{ threadId: string; key: string } | null>(null);
 
   useEffect(() => {
     setSelected(new Set());
     setFocusIdx(0);
+    setExpanded(new Set());
+    setFocusLine(null);
   }, [listKey]);
   useEffect(() => setQ2(search.q ?? ""), [search.q]);
 
@@ -235,9 +247,18 @@ export default function MailPage() {
     if (i >= 0) setFocusIdx(i);
   }, [openId, threads]);
 
+  // An open conversation hides the list below lg, or when the member put the list away:
+  // then the keyboard walks conversations only, not the lines of a list out of sight.
+  const lgUp = useMedia("(min-width: 1024px)");
+  const listShown = !openId || (prefs.mail_list !== "hidden" && lgUp);
+  const focusedThread = threads[focusIdx];
+  const focusedLine =
+    listShown && focusLine && focusedThread && focusLine.threadId === focusedThread.id && threadExpandable(focusedThread) && expanded.has(focusedThread.id) ? focusLine.key : null;
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-thread-id="${threads[focusIdx]?.id}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [focusIdx, threads]);
+    if (!focusedThread) return;
+    const sel = focusedLine ? `[data-line-key="${focusedThread.id}:${focusedLine}"]` : `[data-thread-id="${focusedThread.id}"]`;
+    listRef.current?.querySelector<HTMLElement>(sel)?.scrollIntoView({ block: "nearest" });
+  }, [focusedThread, focusedLine]);
 
   const go = useCallback(
     (threadId: string | undefined, s: MailSearch | true = true, replace?: boolean) =>
@@ -246,10 +267,64 @@ export default function MailPage() {
   );
   const open = useCallback((x: MailThread | undefined) => x && go(x.id), [go]);
   const close = useCallback(() => go(undefined), [go]);
+  // A conversation opened any other way than from one of its lines (the arrows above it, the
+  // browser's back, a link) opens as it always does: the list drops the line it marked.
+  const lineOpening = useRef<string | null>(null);
+  useEffect(() => {
+    const own = !!openId && lineOpening.current === openId;
+    lineOpening.current = null;
+    if (own) return;
+    setOpenLine(null);
+    setFocusLine(null);
+  }, [openId]);
+  // A row's click opens the conversation itself, not one of its lines.
+  const openRow = useCallback(
+    (x: MailThread) => {
+      setFocusLine(null);
+      setOpenLine(null);
+      open(x);
+    },
+    [open],
+  );
+  // A line opens its conversation at that message.
+  const openLineOf = useCallback(
+    (x: MailThread, e: MailLine) => {
+      const i = threads.findIndex((y) => y.id === x.id);
+      if (i >= 0) setFocusIdx(i);
+      setFocusLine({ threadId: x.id, key: e.key });
+      setOpenLine({ threadId: x.id, key: e.key });
+      if (x.id !== openId) {
+        lineOpening.current = x.id;
+        open(x);
+      }
+      showInThread(e.key);
+    },
+    [threads, open, openId],
+  );
+  const dropFocusLine = useCallback((x: MailThread) => setFocusLine((f) => (f?.threadId === x.id ? null : f)), []);
+  const toggleExpanded = useCallback((x: MailThread, to?: boolean) => {
+    setExpanded((s) => {
+      const on = to ?? !s.has(x.id);
+      if (on === s.has(x.id)) return s;
+      const next = new Set(s);
+      if (on) next.add(x.id);
+      else next.delete(x.id);
+      return next;
+    });
+    if (to !== true) setFocusLine((f) => (f?.threadId === x.id ? null : f));
+  }, []);
   // Hiding the list gives an open conversation the full width; it comes back when the conversation closes.
   // The member's choice (SidebarPrefs.mail_list, also in Settings → Profile), so it follows them to every browser.
   const listOpen = prefs.mail_list !== "hidden";
   const toggleList = () => savePrefs.mutate({ ...prefs, mail_list: listOpen ? "hidden" : "beside" });
+  // A message picked among the open conversation's lines shows alone or in the whole conversation
+  // (SidebarPrefs.reading_view), but only while those lines are in sight beside it.
+  const toggleReading = () => {
+    const to = prefs.reading_view === "message" ? "conversation" : "message";
+    savePrefs.mutate({ ...prefs, reading_view: to });
+    // The whole conversation opens where the picked message is, not at its top.
+    if (to === "conversation" && openLine && openLine.threadId === openId) showInThread(openLine.key);
+  };
 
   const setQuery = (v: string) => {
     const next: MailSearch = { ...search, q: v.trim() || undefined };
@@ -291,11 +366,32 @@ export default function MailPage() {
   /** The master checkbox: every loaded conversation, or none when any is selected or the rest is loading. */
   const toggleAll = () => (selected.size || every.running ? clearSelection() : setSelected(new Set(threads.map((x) => x.id))));
 
+  // The lines of an expanded conversation, as its ThreadLines shows them (from the same cache).
+  const linesOf = (x: MailThread | undefined) =>
+    listShown && x && threadExpandable(x) && expanded.has(x.id)
+      ? threadLines(qc.getQueryData<MailThreadDetail>(qk.mailThread(x.id))?.messages, { skipDraftId: draftsInRows ? x.ai_draft?.draft_id : null, held: useHeldSends.getState() })
+      : [];
+  // j/k and the arrows walk the rows and, under an expanded conversation, its lines.
   const move = (d: 1 | -1) => {
-    const i = Math.max(0, Math.min(threads.length - 1, focusIdx + d));
-    setFocusIdx(i);
-    if (openId) open(threads[i]);
-    if (d === 1 && i >= threads.length - 5 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    const from = { idx: focusIdx, line: focusedLine };
+    const to = stepFocus(from, d, threads.length, (i) => linesOf(threads[i]));
+    if (d === 1 && to.idx >= threads.length - 5 && list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
+    if (to === from) return;
+    const x = threads[to.idx];
+    const e = to.line ? linesOf(x).find((l) => l.key === to.line) : undefined;
+    setFocusIdx(to.idx);
+    setFocusLine(e ? { threadId: x.id, key: e.key } : null);
+    if (openId) {
+      if (e) openLineOf(x, e);
+      else openRow(x);
+    }
+  };
+  const openFocused = () => {
+    const x = threads[focusIdx];
+    if (!x) return;
+    const e = focusedLine ? linesOf(x).find((l) => l.key === focusedLine) : undefined;
+    if (e) openLineOf(x, e);
+    else openRow(x);
   };
 
   /** What a key acts on: the selection, else the open conversation, else the focused one. */
@@ -872,9 +968,17 @@ export default function MailPage() {
       : {
           "mail.down": () => move(1),
           "mail.up": () => move(-1),
-          "mail.enter": () => open(threads[focusIdx]),
+          "mail.enter": openFocused,
+          "mail.expand": () => {
+            const x = threads[focusIdx];
+            if (x && threadExpandable(x)) toggleExpanded(x, true);
+          },
+          "mail.collapse": () => {
+            const x = threads[focusIdx];
+            if (x) toggleExpanded(x, false);
+          },
         }),
-    "mail.open": () => open(threads[focusIdx]),
+    "mail.open": openFocused,
     "mail.select": () => threads[focusIdx] && toggle(threads[focusIdx], false),
     "mail.archive": () => act(targets(), "archive"),
     "mail.trash": () => trash(targets()),
@@ -1259,7 +1363,13 @@ export default function MailPage() {
           </div>
         )}
 
-        <div ref={listRef} role="listbox" aria-label={t("list.label")} aria-multiselectable className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div
+          ref={listRef}
+          role="listbox"
+          aria-label={t("list.label")}
+          aria-multiselectable
+          aria-activedescendant={focusedThread ? (focusedLine ? lineDomId(focusedThread.id, focusedLine) : rowDomId(focusedThread.id)) : undefined}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {noAccounts ? (
             <EmptyState
               art="inbox"
@@ -1297,7 +1407,7 @@ export default function MailPage() {
                       key={x.id}
                       thread={x}
                       active={x.id === openId}
-                      focused={i === focusIdx}
+                      focused={i === focusIdx && !focusedLine}
                       selected={selected.has(x.id)}
                       selecting={selecting}
                       compact={compact}
@@ -1307,7 +1417,7 @@ export default function MailPage() {
                       labels={labelsFor(x)}
                       category={category ? undefined : categoryOf(x)}
                       ownEmails={ownEmails}
-                      onOpen={open}
+                      onOpen={openRow}
                       onToggle={toggle}
                       onHover={prefetch}
                       onAction={canAct ? onRowAction : undefined}
@@ -1320,7 +1430,21 @@ export default function MailPage() {
                       menu={renderRowMenu}
                       onMenuPoint={onPoint}
                       onMenuCloseFocus={onMenuCloseFocus}
+                      expanded={threadExpandable(x) ? expanded.has(x.id) : undefined}
+                      onExpand={toggleExpanded}
                     />,
+                    threadExpandable(x) && expanded.has(x.id) && (
+                      <ThreadLines
+                        key={`${x.id}:lines`}
+                        thread={x}
+                        compact={compact}
+                        skipDraftId={draftsInRows ? x.ai_draft?.draft_id : null}
+                        activeKey={openLine?.threadId === x.id && x.id === openId ? openLine.key : null}
+                        focusedKey={i === focusIdx ? focusedLine : null}
+                        onOpen={openLineOf}
+                        onLost={dropFocusLine}
+                      />
+                    ),
                   ];
                 })}
               </AnimatePresence>
@@ -1344,6 +1468,9 @@ export default function MailPage() {
             onClose={close}
             listOpen={listOpen}
             onToggleList={toggleList}
+            picked={openLine && openLine.threadId === openId && listShown && idx >= 0 && expanded.has(openId) ? openLine.key : null}
+            reading={prefs.reading_view}
+            onToggleReading={toggleReading}
             onPrev={idx > 0 ? () => open(threads[idx - 1]) : undefined}
             onNext={idx >= 0 && idx < threads.length - 1 ? () => open(threads[idx + 1]) : undefined}
             position={idx >= 0 ? { index: idx + 1, total: threads.length } : undefined}

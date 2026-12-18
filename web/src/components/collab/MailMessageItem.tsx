@@ -123,6 +123,7 @@ export const MailMessageItem = memo(function MailMessageItem({
       <button
         ref={row}
         type="button"
+        data-message-id={m.id}
         onClick={onToggle}
         aria-expanded={false}
         aria-label={t("thread.expand", { name })}
@@ -148,7 +149,7 @@ export const MailMessageItem = memo(function MailMessageItem({
     );
 
   return (
-    <article aria-label={t("thread.expand", { name })} className="border-t border-line-soft bg-surface pb-4 pt-2 first-of-type:border-t-0">
+    <article data-message-id={m.id} aria-label={t("thread.expand", { name })} className="border-t border-line-soft bg-surface pb-4 pt-2 first-of-type:border-t-0">
       {/* A click on the header folds the message, as in a mail app. Only its text (data-text, the text cursor)
           selects, and a click there never folds; buttons and links keep their own clicks. A double click is one
           fold, never a selection. It stays at the top while a long message scrolls under it, so folding is

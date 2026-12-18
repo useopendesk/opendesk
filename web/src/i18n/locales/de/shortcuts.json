@@ -92,6 +92,8 @@
       "up": "Vorige Unterhaltung",
       "open": "Unterhaltung öffnen",
       "enter": "Unterhaltung öffnen",
+      "expand": "Nachrichten der Unterhaltung anzeigen",
+      "collapse": "Nachrichten der Unterhaltung ausblenden",
       "select": "Unterhaltung auswählen",
       "selectAll": "Alle Unterhaltungen auswählen",
       "archive": "Archivieren",

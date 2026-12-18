@@ -106,6 +106,8 @@ export const SHORTCUTS = def([
   { id: "mail.up", keys: "arrowup", scope: "mail", needs: "mail" },
   { id: "mail.open", keys: "o", scope: "mail", needs: "mail" },
   { id: "mail.enter", keys: "enter", scope: "mail", needs: "mail" },
+  { id: "mail.expand", keys: "arrowright", scope: "mail", needs: "mail" },
+  { id: "mail.collapse", keys: "arrowleft", scope: "mail", needs: "mail" },
   { id: "mail.select", keys: "x", scope: "mail", needs: "mail" },
   { id: "mail.selectAll", keys: "mod+a", scope: "mail", needs: "mail" },
   { id: "mail.archive", keys: "e", scope: "mail", needs: "mail" },

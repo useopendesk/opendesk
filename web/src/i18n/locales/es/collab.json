@@ -306,6 +306,10 @@
     "back": "Volver a la lista",
     "hideList": "Ocultar la lista",
     "showList": "Mostrar la lista",
+    "wholeConversation": "Mostrar toda la conversación",
+    "others_one": "{{count}} mensaje más en esta conversación",
+    "others_many": "{{count}} mensajes más en esta conversación",
+    "others_other": "{{count}} mensajes más en esta conversación",
     "snoozedUntil": "Pospuesta hasta {{when}}",
     "sharedWith": "Compartida con {{who}}",
     "assignedTo": "Asignada a {{who}}",
@@ -1202,5 +1206,15 @@
   },
   "section": {
     "hide": "Ocultar sección"
+  },
+  "conversation": {
+    "label": "Mensajes en {{subject}}",
+    "show": "Mostrar los mensajes en {{subject}}",
+    "hide": "Ocultar los mensajes en {{subject}}",
+    "received": "Recibido",
+    "sent": "Enviado",
+    "draft": "Borrador",
+    "noText": "Sin texto",
+    "error": "No se pudieron cargar los mensajes."
   }
 }

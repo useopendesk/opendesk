@@ -63,6 +63,24 @@ export const shots = [
     ],
   },
   {
+    // A conversation's messages folded out under its row, an older one opened at its place.
+    name: 'collab/conversation-lines',
+    path: '/mail',
+    run: async (p) => {
+      await openAccount(p);
+      await p.getByRole('button', { name: /^Show the messages in/ }).first().click();
+      await settle(p, 500);
+      await p.getByRole('group', { name: /^Messages in/ }).getByRole('option').last().click();
+      await conversation(p).waitFor();
+      await settle(p, 1200);
+    },
+    highlight: [
+      { target: (p) => p.getByRole('button', { name: /^Hide the messages in/ }).locator('svg'), label: 1, inset: 4 },
+      { target: (p) => p.getByRole('group', { name: /^Messages in/ }), label: 2, badge: 'tr', inset: -2 },
+      { target: (p) => p.getByRole('button', { name: 'Show the whole conversation' }), label: 3, inset: 2 },
+    ],
+  },
+  {
     name: 'collab/handling',
     path: '/settings/mail-accounts',
     run: async (p) => {

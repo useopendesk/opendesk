@@ -291,6 +291,9 @@
     "back": "Back to the list",
     "hideList": "Hide the list",
     "showList": "Show the list",
+    "wholeConversation": "Show the whole conversation",
+    "others_one": "{{count}} more message in this conversation",
+    "others_other": "{{count}} more messages in this conversation",
     "snoozedUntil": "Snoozed until {{when}}",
     "sharedWith": "Shared with {{who}}",
     "assignedTo": "Assigned to {{who}}",
@@ -1248,5 +1251,15 @@
       "cancelled": "Cancelled",
       "failed": "Failed"
     }
+  },
+  "conversation": {
+    "label": "Messages in {{subject}}",
+    "show": "Show the messages in {{subject}}",
+    "hide": "Hide the messages in {{subject}}",
+    "received": "Received",
+    "sent": "Sent",
+    "draft": "Draft",
+    "noText": "No text",
+    "error": "Couldn't load the messages."
   }
 }

@@ -261,6 +261,8 @@
     "back": "返回列表",
     "hideList": "隐藏列表",
     "showList": "显示列表",
+    "wholeConversation": "显示整个会话",
+    "others_other": "此会话中还有 {{count}} 条消息",
     "snoozedUntil": "已稍后处理至 {{when}}",
     "sharedWith": "已共享给 {{who}}",
     "assignedTo": "分配给 {{who}}",
@@ -1121,5 +1123,15 @@
   },
   "section": {
     "hide": "隐藏分区"
+  },
+  "conversation": {
+    "label": "{{subject}} 中的邮件",
+    "show": "显示 {{subject}} 中的邮件",
+    "hide": "隐藏 {{subject}} 中的邮件",
+    "received": "已收到",
+    "sent": "已发送",
+    "draft": "草稿",
+    "noText": "无文本",
+    "error": "无法加载邮件。"
   }
 }

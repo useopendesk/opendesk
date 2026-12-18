@@ -92,6 +92,8 @@
       "up": "上一个会话",
       "open": "打开会话",
       "enter": "打开会话",
+      "expand": "显示会话中的邮件",
+      "collapse": "隐藏会话中的邮件",
       "select": "选择会话",
       "selectAll": "选择全部会话",
       "archive": "归档",
