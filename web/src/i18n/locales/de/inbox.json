@@ -91,6 +91,9 @@
     "deleteBody": "Das Ticket und seine Unterhaltung werden für alle im Workspace gelöscht.",
     "hideDetails": "Details ausblenden",
     "showDetails": "Details einblenden",
+    "wholeConversation": "Ganze Unterhaltung zeigen",
+    "others_one": "{{count}} weitere Nachricht in diesem Ticket",
+    "others_other": "{{count}} weitere Nachrichten in diesem Ticket",
     "notFound": "Dieses Ticket gibt es nicht",
     "notFoundHint": "Es wurde vielleicht gelöscht oder zusammengeführt.",
     "loadError": "Dieses Ticket konnte nicht geladen werden",
@@ -1327,5 +1330,17 @@
       "asked": "fragt zuerst, einem Teammitglied überlassen",
       "refused": "nicht ausgeführt"
     }
+  },
+  "conversation": {
+    "you": "Du",
+    "label": "Nachrichten in Ticket {{number}}",
+    "show": "Nachrichten in Ticket {{number}} aufklappen",
+    "hide": "Nachrichten in Ticket {{number}} zuklappen",
+    "inbound": "Eingang",
+    "outbound": "Gesendet",
+    "note": "Notiz",
+    "draft": "Entwurf",
+    "files": "Mit Anhängen",
+    "noText": "Kein Text"
   }
 }

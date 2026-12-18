@@ -59,6 +59,8 @@
       "up": "Previous ticket",
       "open": "Open ticket",
       "enter": "Open ticket",
+      "expand": "Show the ticket's messages",
+      "collapse": "Hide the ticket's messages",
       "select": "Select ticket",
       "selectAll": "Select every ticket",
       "solve": "Solve focused ticket",

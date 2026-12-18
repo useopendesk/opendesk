@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { AlarmClock, Check, Lock, UserPlus } from "lucide-react";
+import { AlarmClock, Check, ChevronRight, Lock, UserPlus } from "lucide-react";
 import { forwardRef, memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Ticket, TicketLastNote } from "@/lib/api/types";
@@ -43,6 +43,10 @@ export type RowProps = {
   onHover?: (t: Ticket) => void;
   /** Hover actions; left out for viewers. */
   onQuick?: (t: Ticket, a: QuickAction) => void;
+  /** Its replies are shown under it (./ConversationRows); undefined when it has only one. */
+  expanded?: boolean;
+  /** Shows or hides its replies under it; the chevron in the row's left edge (wider screens). */
+  onExpand?: (t: Ticket) => void;
 };
 
 /** The customer wrote last and nobody has answered yet. */
@@ -132,7 +136,7 @@ function QuickButton({ label, shortcut, onClick, children }: { label: string; sh
 }
 
 const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
-  { ticket: t, active, focused, selected, selecting, compact, hideAssignee, fresh, href, onOpen, onToggle, onHover, onQuick },
+  { ticket: t, active, focused, selected, selecting, compact, hideAssignee, fresh, href, onOpen, onToggle, onHover, onQuick, expanded, onExpand },
   ref,
 ) {
   const { t: tr } = useTranslation("inbox");
@@ -287,6 +291,27 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
     </span>
   );
 
+  // Outlook's way to a conversation's history: a chevron at the row's edge folds its replies out under it.
+  const chevron = onExpand && expanded !== undefined && (
+    <button
+      type="button"
+      aria-label={tr(expanded ? "conversation.hide" : "conversation.show", { number: t.number })}
+      aria-expanded={expanded}
+      onClick={(e) => {
+        // Inside the row's link: the click neither opens the ticket nor follows the link.
+        e.preventDefault();
+        e.stopPropagation();
+        onExpand(t);
+      }}
+      className={cn(
+        "absolute left-0 hidden w-5 items-start justify-center text-fg-4 outline-none transition-colors duration-100 hover:text-fg focus-visible:text-fg md:flex",
+        compact ? "inset-y-0 pt-[13px]" : "inset-y-0 items-center",
+      )}
+    >
+      <ChevronRight aria-hidden className={cn("size-3.5 transition-transform duration-150 motion-reduce:transition-none", expanded && "rotate-90")} />
+    </button>
+  );
+
   return (
     // A real link, so the browser opens the ticket in a new tab on a right, Ctrl/Cmd or middle
     // click; a plain click opens it here. The option keeps the listbox's own keyboard focus.
@@ -296,6 +321,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
       role="option"
       aria-selected={active}
       data-ticket-id={t.id}
+      data-row-key={t.id}
       data-focused={focused || undefined}
       tabIndex={-1}
       onClick={(e) => {
@@ -313,11 +339,12 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
       {compact ? (
         <div
           className={cn(
-            "group relative flex cursor-pointer gap-2.5 border-b border-line-soft py-2.5 pl-3.5 pr-3 transition-colors duration-100",
+            "group relative flex cursor-pointer gap-2.5 border-b border-line-soft py-2.5 pl-3.5 pr-3 transition-colors duration-100 md:pl-5",
             urgent ? cn(urgentWash, active && "shadow-[inset_0_0_0_1px_var(--tone-red-line)]") : active ? "bg-active" : selected ? "bg-hover" : "hover:bg-sunken/70",
           )}
         >
           {urgent && <UrgentEdge />}
+          {chevron}
           <div className="flex w-4 shrink-0 flex-col items-center gap-[7px] pt-px">
             {statusSlot}
             {prioritySlot}
@@ -356,11 +383,12 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
       ) : (
         <div
           className={cn(
-            "group relative flex h-11 cursor-pointer items-center gap-3 border-b border-line-soft pl-3.5 pr-4 transition-colors duration-100",
+            "group relative flex h-11 cursor-pointer items-center gap-3 border-b border-line-soft pl-3.5 pr-4 transition-colors duration-100 md:pl-5",
             urgent ? cn(urgentWash, active && "shadow-[inset_0_0_0_1px_var(--tone-red-line)]") : active ? "bg-active" : selected ? "bg-hover" : "hover:bg-sunken/70",
           )}
         >
           {urgent && <UrgentEdge />}
+          {chevron}
           {statusSlot}
           {prioritySlot}
           <span className="flex w-[180px] shrink-0 items-center gap-1.5">

@@ -3988,12 +3988,16 @@ export type SidebarPrefs = {
   ticket_details: TicketDetailsPrefs | null;
   /** Mail's list while a conversation is open on a wide screen: beside it, or hidden so the conversation takes the full width. Default "beside". */
   mail_list: MailListPlace;
+  /** A message picked among a conversation's or ticket's lines in the list: shown alone ("message", Outlook's way) or in its whole conversation. Default "message". */
+  reading_view: ReadingView;
 };
 
 /** Folded sections of a ticket's details column: "properties", "fields", "ollie", "links", "wiki", "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>". */
 export type TicketDetailsPrefs = { folded: string[] };
 
 export type MailListPlace = "beside" | "hidden";
+
+export type ReadingView = "message" | "conversation";
 
 /** A row of a member's own section: a Space row of this workspace. */
 export type SidebarItem = Omit<SpaceItem, "workspace_id" | "kind" | "rows" | "hidden"> & { kind: Exclude<SpaceItemKind, "section" | "everywhere"> };

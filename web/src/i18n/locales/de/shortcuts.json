@@ -59,6 +59,8 @@
       "up": "Voriges Ticket",
       "open": "Ticket öffnen",
       "enter": "Ticket öffnen",
+      "expand": "Nachrichten des Tickets aufklappen",
+      "collapse": "Nachrichten des Tickets zuklappen",
       "select": "Ticket auswählen",
       "selectAll": "Alle Tickets auswählen",
       "solve": "Markiertes Ticket lösen",

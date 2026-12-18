@@ -91,6 +91,8 @@
     "deleteBody": "工单及其会话会从工作区内所有人的界面中删除。",
     "hideDetails": "隐藏详情",
     "showDetails": "显示详情",
+    "wholeConversation": "显示整个会话",
+    "others_other": "此工单中还有 {{count}} 条消息",
     "notFound": "这个工单不存在",
     "notFoundHint": "它可能已被删除或合并。",
     "loadError": "无法加载这个工单",
@@ -1241,5 +1243,17 @@
       "asked": "需先确认，留给同事",
       "refused": "未执行"
     }
+  },
+  "conversation": {
+    "you": "你",
+    "label": "工单 {{number}} 的消息",
+    "show": "展开工单 {{number}} 的消息",
+    "hide": "收起工单 {{number}} 的消息",
+    "inbound": "收到",
+    "outbound": "已发送",
+    "note": "备注",
+    "draft": "草稿",
+    "files": "有附件",
+    "noText": "无文本"
   }
 }

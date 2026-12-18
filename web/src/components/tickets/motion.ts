@@ -25,12 +25,19 @@ export function rowMotion(reduced: boolean | null) {
   } as const;
 }
 
-// Opening a ticket to reply from the list or the preview: the ticket view
-// focuses its composer once it mounts.
+// Opening a ticket to reply from the list or the preview: the ticket view focuses its
+// composer once it mounts, or at once when it is already open.
 let replyIntent: string | null = null;
+const replyAsks = new Set<() => void>();
 export const intent = {
   reply(ticketId: string) {
     replyIntent = ticketId;
+    replyAsks.forEach((ask) => ask());
+  },
+  /** An open ticket view hears each ask; `take` says whether it is its own. */
+  subscribe(ask: () => void) {
+    replyAsks.add(ask);
+    return () => void replyAsks.delete(ask);
   },
   take(ticketId: string, number?: number) {
     if (!replyIntent || (replyIntent !== ticketId && replyIntent !== String(number))) return false;

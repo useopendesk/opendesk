@@ -40,6 +40,7 @@ export function defaultSidebarPrefs(pages = true): SidebarPrefs {
     show_waiting_chats: false,
     ticket_details: null,
     mail_list: "beside",
+    reading_view: "message",
   };
 }
 
@@ -80,6 +81,7 @@ export function normalizePrefs(p: Partial<SidebarPrefs> | null | undefined): Sid
     show_waiting_chats: p.show_waiting_chats === true,
     ticket_details: readTicketDetails(p.ticket_details),
     mail_list: p.mail_list === "hidden" ? "hidden" : "beside",
+    reading_view: p.reading_view === "conversation" ? "conversation" : "message",
   };
 }
 
