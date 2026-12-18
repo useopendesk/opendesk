@@ -55,7 +55,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <A.Root open={!!pending} onOpenChange={(o) => !o && !busy && setPending(null)}>
         <A.Portal>
           <A.Overlay className="fixed inset-0 z-[70] bg-scrim backdrop-blur-[1.5px] data-[state=open]:animate-fade-in" />
-          <A.Content className="fixed left-1/2 top-[22vh] z-[70] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 overflow-hidden rounded-xl border border-line bg-raised shadow-float outline-none data-[state=open]:animate-dialog-in">
+          <A.Content className="fixed left-1/2 top-[22vh] z-[70] w-[calc(100vw-32px)] max-w-[420px] -translate-x-1/2 overflow-hidden rounded-xl border border-line bg-raised shadow-float outline-none">
             <div className="px-5 pb-4 pt-5"><A.Title className="text-[15px] font-semibold tracking-[-0.015em]">{pending?.title ?? ui("areYouSure")}</A.Title>
             <A.Description className="mt-1.5 text-[13px] leading-5 text-fg-2">{pending?.text}</A.Description>
             {pending?.typeToConfirm && (
