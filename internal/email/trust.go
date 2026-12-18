@@ -633,11 +633,11 @@ func nullSender(envFrom *string, pm *parsedMail) bool {
 // bulk or list mail, mail that asks not to be answered automatically, mail carrying
 // someone's loop marker, a delivery report, or an out-of-office. A group address that
 // redistributes the customer's own support mail is not list mail here.
-func automaticMail(pm *parsedMail, mailboxEmail string, null bool) bool {
+func automaticMail(pm *parsedMail, self []string, null bool) bool {
 	if v := strings.ToLower(strings.TrimSpace(pm.header("Auto-Submitted"))); v != "" && v != "no" {
 		return true
 	}
-	own := ownList(pm.header("List-Id"), mailboxEmail)
+	own := ownList(pm.header("List-Id"), self)
 	switch strings.ToLower(strings.TrimSpace(pm.header("Precedence"))) {
 	case "bulk", "junk", "auto_reply":
 		return true

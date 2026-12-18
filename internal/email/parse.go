@@ -166,7 +166,7 @@ func (pm *parsedMail) headerValues(key string) []string {
 
 // noiseReason returns why a message is machine-generated (and must not open a ticket
 // or trigger replies), or "". null is whether the envelope sender is the null sender.
-func noiseReason(pm *parsedMail, ownAddrs []string, mailboxEmail string, null bool) string {
+func noiseReason(pm *parsedMail, ownAddrs []string, null bool) string {
 	// Mail From the mailbox's own address is ours only when it carries our Message-ID:
 	// another sender using that address (a booking system's notices, say) writes in.
 	from := pm.FromAddr
@@ -189,7 +189,7 @@ func noiseReason(pm *parsedMail, ownAddrs []string, mailboxEmail string, null bo
 	case "list":
 		// A group address that redistributes the customer's own support mail (Google
 		// Groups) marks it as list mail; only foreign lists are noise.
-		if !ownList(pm.header("List-Id"), mailboxEmail) {
+		if !ownList(pm.header("List-Id"), ownAddrs) {
 			return "precedence"
 		}
 	}
@@ -208,16 +208,46 @@ func looksAutomatic(pm *parsedMail) bool {
 	return hd.AutoReplySubject(pm.Subject) || pm.header("X-MS-Exchange-Generated-Message-Source") != "" || pm.header("X-MS-Exchange-Inbox-Rules-Loop") != ""
 }
 
-func ownList(listID, mailboxEmail string) bool {
-	if listID == "" || mailboxEmail == "" {
+// ownList reports a List-Id naming one of the mailbox's own addresses: a group that
+// redistributes the customer's support mail (Google Groups writes "<info.example.com>"
+// for info@example.com), whichever of the mailbox's addresses the group is.
+func ownList(listID string, addrs []string) bool {
+	if listID == "" {
 		return false
 	}
-	want := strings.ToLower(strings.Replace(mailboxEmail, "@", ".", 1))
 	id := strings.ToLower(listID)
 	if m := msgIDRe.FindStringSubmatch(id); m != nil {
 		id = m[1]
 	}
-	return strings.TrimSpace(id) == want
+	id = strings.TrimSpace(id)
+	for _, a := range addrs {
+		if a != "" && id == strings.ToLower(strings.Replace(a, "@", ".", 1)) {
+			return true
+		}
+	}
+	return false
+}
+
+// groupSender is the person who wrote a message that one of the mailbox's own groups
+// passed on under the group's name ("'Ann' via info" <info@example.com>), which a group
+// does for senders whose domain forbids others to send as them. Google Groups names the
+// writer in X-Original-Sender. It returns "" for any other message.
+func groupSender(pm *parsedMail, self, own []string) (addr, name string) {
+	if !ownList(pm.header("List-Id"), self) || !slicesContainsFold(self, pm.FromAddr) {
+		return "", ""
+	}
+	addr = strings.ToLower(strings.Trim(strings.TrimSpace(pm.header("X-Original-Sender")), "<>"))
+	if !validAddress(addr) || slicesContainsFold(self, addr) || slicesContainsFold(own, addr) {
+		return "", ""
+	}
+	if strings.EqualFold(pm.ReplyTo, addr) && pm.ReplyName != "" {
+		return addr, pm.ReplyName
+	}
+	name = pm.FromName
+	if i := strings.LastIndex(strings.ToLower(name), " via "); i > 0 {
+		name = name[:i]
+	}
+	return addr, strings.Trim(strings.TrimSpace(name), `'"`)
 }
 
 // systemSender reports mail from a mail system's own address, which never reads replies.

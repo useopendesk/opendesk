@@ -125,7 +125,7 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	}
 	self := m.addresses()
 	null := nullSender(envFrom, pm)
-	reason := noiseReason(pm, self, m.Email, null)
+	reason := noiseReason(pm, self, null)
 	// A trusted contact form marks its mail as generated or bulk; it is still a visitor
 	// writing in. An autoresponder through the form stays noise.
 	if (reason == "auto_submitted" || reason == "precedence") && formSenderTrusted(m.TrustedFormSenders, pm.FromAddr) && !autoresponse(pm, null) {
@@ -152,7 +152,18 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if loop {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "loop")
 	}
+	// The DMARC verdict a trusted receiving server reported. It is read before the sender,
+	// since only a group's copy that passed authentication can name its writer.
+	trusted := s.trustedAuthserv(m, via)
+	verdict := dmarcVerdict(raw, trusted)
 	sender, senderName := pm.sender()
+	// A copy one of the mailbox's own groups passed on under its name, whose mail passed
+	// sender authentication, is the writer's mail: only the group can name the writer.
+	if verdict == authPass {
+		if a, n := groupSender(pm, self, own); a != "" {
+			sender, senderName = a, n
+		}
+	}
 	if !validAddress(sender) {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "no_sender")
 	}
@@ -173,8 +184,6 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	// ticket. A failure the receiving server took no action on, as the From domain's own
 	// policy asks (p=none), is unverified and not held, unless the mail claims one of the
 	// workspace's own addresses or domains.
-	trusted := s.trustedAuthserv(m, via)
-	verdict := dmarcVerdict(raw, trusted)
 	unverified := verdict == authFail
 	held := unverified && (internal || claimsOwnDomain(own, sender) || !dmarcNoAction(raw, trusted))
 	// A website contact form the mailbox trusts, whose mail passed sender authentication,
@@ -213,6 +222,13 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if err != nil {
 		return err
 	}
+	if !dup && taken {
+		// The same message from the same writer, by another route: a group's copy under
+		// its own name and the copy sent straight to the mailbox differ only in From.
+		if dup, err = s.sameWriter(ctx, wid, pm.MessageID, sender); err != nil {
+			return err
+		}
+	}
 	if dup {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "duplicate")
 	}
@@ -235,7 +251,7 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	// addresses never reply to each other) or mail that failed authentication, held or
 	// not. A trusted form's mail is machine-sent by design and written for a person, so
 	// only an autoresponder or a loop marker stops an answer to its visitor.
-	automatic := automaticMail(pm, m.Email, null)
+	automatic := automaticMail(pm, self, null)
 	if formSender != "" {
 		automatic = autoresponse(pm, null)
 	}
@@ -426,6 +442,14 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 		return err
 	}
 	return nil
+}
+
+// sameWriter reports an inbound message with Message-ID msgID from sender.
+func (s *service) sameWriter(ctx context.Context, wid uuid.UUID, msgID, sender string) (bool, error) {
+	var ok bool
+	err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM messages WHERE workspace_id = $1 AND email_message_id = $2
+		AND direction = 'inbound' AND lower(from_email) = lower($3))`, wid, msgID, sender).Scan(&ok)
+	return ok, err
 }
 
 // seenBefore reports whether an inbound message was already taken in: the same message
