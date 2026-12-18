@@ -354,9 +354,17 @@ const teamRoute = createRoute({
   getParentRoute: () => appLayout,
   path: "/teams/$teamId/{-$ticketId}",
   validateSearch: parseInboxSearch,
-  beforeLoad: ({ params, search }) => {
+  beforeLoad: async ({ context, params, search }) => {
     const s = withRememberedSort({ teamId: params.teamId }, search);
     if (s) throw redirect({ to: "/teams/$teamId/{-$ticketId}", params, search: s, replace: true });
+    // With no tab picked, a team inbox opens on Unassigned only when something waits
+    // there; when Unassigned is empty and Open is not, it opens on Open instead, so the
+    // first page is never blank while the next tab has work (Indy Hall, Dec 15 2026).
+    if (!search.tab) {
+      const counts = await context.queryClient.ensureQueryData(q.counts()).catch(() => null);
+      const c = params.teamId === "mine" ? counts?.my_teams : counts?.teams?.[params.teamId];
+      if (c && !c.unassigned && c.open) throw redirect({ to: "/teams/$teamId/{-$ticketId}", params, search: { ...search, tab: "open" }, replace: true });
+    }
   },
   loaderDeps: ({ search }) => search,
   loader: async ({ context, params, deps }) => {
