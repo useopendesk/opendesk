@@ -45,6 +45,16 @@ type AIConfig struct {
 	// DecisionsOwnKey reports that its decisions run on its own TypeSafe or provider key
 	// and charge nothing to the AI balance (GET /v1/ai/provider "decisions").
 	DecisionsOwnKey bool `json:"decisions_own_key"`
+	// Pictures says how the chat agent can read pictures visitors send (contracts/agent.md
+	// "Pictures").
+	Pictures PicturesSupport `json:"pictures"`
+}
+
+// PicturesSupport is what the instance and the workspace's chat agent model offer for
+// settings.ai.widget_images.
+type PicturesSupport struct {
+	Vision bool `json:"vision" doc:"The chat agent's model sees pictures"`
+	OCR    bool `json:"ocr" doc:"This instance reads the text in pictures (tesseract)"`
 }
 
 // ModelList is GET /v1/ai/models.
@@ -74,7 +84,7 @@ func (s *Service) register(api huma.API) {
 				return nil, httpx.Wrap(err)
 			}
 			out := AIConfig{Enabled: s.Enabled(), Provider: "none", Features: st.AI(), Costs: map[string]float64{}, AssistantName: AssistantName,
-				Decisions: hd.Engine(s.d.Cfg), Metered: true}
+				Decisions: hd.Engine(s.d.Cfg), Metered: true, Pictures: PicturesSupport{OCR: s.OCRAvailable()}}
 			for k, v := range plan.Typical {
 				out.Costs[k] = v.USD()
 			}
@@ -86,6 +96,7 @@ func (s *Service) register(api huma.API) {
 				out.Provider, out.OwnKey = rt.p.Name(), rt.own
 				out.Models.Default, out.Models.Fast = s.tierModelOn(ctx, rt, out.Features, tierDefault), s.tierModelOn(ctx, rt, out.Features, tierFast)
 				out.Embeddings = s.semantic()
+				out.Pictures.Vision = s.seesPictures(ctx, rt, s.tierModelOn(ctx, rt, out.Features, tierWidget))
 				s.featureCosts(ctx, out.Features, out.Costs, rt.own)
 				dr, err := s.decisionsFor(ctx, p.WorkspaceID, rt)
 				if err != nil {

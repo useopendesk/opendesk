@@ -12,6 +12,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/crypto"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hdtest"
+	"github.com/useopendesk/opendesk/internal/helpdesk/widget"
 	"github.com/useopendesk/opendesk/internal/jobs"
 )
 
@@ -289,6 +290,47 @@ func TestVerificationMergesTheDuplicate(t *testing.T) {
 	_, since := e.Events(ws.ID, 0)
 	e.Do("POST", "/v1/public/chat-verification/confirm", hdtest.Auth{}, map[string]any{"token": tok}).Want(t, 200)
 
+	// The visitor is still chatting: they are verified on their own contact, the merge waits, and
+	// their chat goes on in the same session.
+	if got := contactVerification(t, e, ws.ID, s.Contact.ID); got.Status != domain.VerificationVerified {
+		t.Fatalf("visitor while chatting: %+v", got)
+	}
+	if got := contactVerification(t, e, ws.ID, kim); got.Status == domain.VerificationVerified {
+		t.Fatalf("kim before the merge: %+v", got)
+	}
+	types, since := e.Events(ws.ID, since)
+	if strings.Join(types, ",") != "contact.updated,contact.verified" {
+		t.Fatalf("events while chatting: %v", types)
+	}
+	var waiting map[string]any
+	e.Scalar(`SELECT data FROM events WHERE workspace_id = $1 AND type = 'contact.verified'`, &waiting, ws.ID)
+	if waiting["contact_id"] != s.Contact.ID.String() || waiting["merged"] != false {
+		t.Fatalf("contact.verified while chatting: %v", waiting)
+	}
+	e.Do("GET", "/v1/widget/conversations", a, nil).Want(t, 200)
+	e.Do("POST", "/v1/widget/conversations/"+chatID+"/messages", a, map[string]any{"body": "Thanks!"}).Want(t, 201)
+	if err := widget.RunPendingMerges(e.Ctx, e.D.DB, 100); err != nil {
+		t.Fatal(err)
+	}
+	var pending int
+	e.Scalar(`SELECT count(*) FROM contact_pending_merges WHERE contact_id = $1`, &pending, s.Contact.ID)
+	var stillThere int
+	e.Scalar(`SELECT count(*) FROM contacts WHERE id = $1`, &stillThere, s.Contact.ID)
+	if pending != 1 || stillThere != 1 {
+		t.Fatalf("merged while chatting: pending %d, visitor %d", pending, stillThere)
+	}
+
+	// A day later the chat has gone quiet, and the merge runs.
+	_, since = e.Events(ws.ID, 0)
+	e.Exec(`UPDATE widget_sessions SET last_seen_at = now() - interval '25 hours' WHERE contact_id = $1`, s.Contact.ID)
+	if err := widget.RunPendingMerges(e.Ctx, e.D.DB, 100); err != nil {
+		t.Fatal(err)
+	}
+	e.Scalar(`SELECT count(*) FROM contact_pending_merges WHERE contact_id = $1`, &pending, s.Contact.ID)
+	if pending != 0 {
+		t.Fatalf("pending after the merge: %d", pending)
+	}
+
 	// The visitor was Kim: their contact merged into Kim's, chat and all, and Kim is verified.
 	var left int
 	e.Scalar(`SELECT count(*) FROM contacts WHERE id = $1`, &left, s.Contact.ID)
@@ -308,12 +350,12 @@ func TestVerificationMergesTheDuplicate(t *testing.T) {
 	if _, ok := c.Custom["widget_email"]; ok || c.Email == nil || *c.Email != addr {
 		t.Fatalf("kim after the merge: %+v %v", c.Custom, c.Email)
 	}
-	types, _ := e.Events(ws.ID, since)
+	types, _ = e.Events(ws.ID, since)
 	if strings.Join(types, ",") != "contact.deleted,contact.updated,ticket.updated,contact.verified" {
 		t.Fatalf("events: %v", types)
 	}
 	var data map[string]any
-	e.Scalar(`SELECT data FROM events WHERE workspace_id = $1 AND type = 'contact.verified'`, &data, ws.ID)
+	e.Scalar(`SELECT data FROM events WHERE workspace_id = $1 AND type = 'contact.verified' ORDER BY seq DESC LIMIT 1`, &data, ws.ID)
 	if data["contact_id"] != s.Contact.ID.String() || data["merged"] != true {
 		t.Fatalf("contact.verified: %v", data)
 	}
@@ -323,8 +365,8 @@ func TestVerificationMergesTheDuplicate(t *testing.T) {
 		t.Fatalf("audit: %d", audited)
 	}
 
-	// The browser that typed the address is not proven to be Kim's: its session ended, so it
-	// never reads Kim's conversations.
+	// The browser that typed the address is not proven to be Kim's: the merge ended its session,
+	// so it never reads Kim's conversations.
 	e.Do("GET", "/v1/widget/conversations", a, nil).Want(t, 401)
 	// The link still says the address is verified.
 	var p verifyPage
@@ -430,5 +472,59 @@ func TestVerificationMergeKeepsProof(t *testing.T) {
 	}
 	if c.Verification.Status != domain.VerificationVerified || *c.Verification.Via != domain.VerifiedViaEmail {
 		t.Fatalf("merged: %+v (emails %v)", c.Verification, c.Emails)
+	}
+}
+
+// A visitor who is no longer chatting when they confirm merges at once.
+func TestVerificationMergesAtOnceWhenTheChatIsQuiet(t *testing.T) {
+	e, ws := setup(t)
+	addr := "ren-" + ws.Slug + "@example.com"
+	var ren uuid.UUID
+	e.Scalar(`INSERT INTO contacts (id, workspace_id, email, name) VALUES (gen_random_uuid(), $1, $2, 'Ren') RETURNING id`, &ren, ws.ID, addr)
+	s := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr}), map[string]any{"key": ws.WidgetKey})
+	requestVerification(t, e, hdtest.Auth{Visitor: s.VisitorToken}, false, 200)
+	e.Exec(`UPDATE widget_sessions SET last_seen_at = now() - interval '25 hours' WHERE contact_id = $1`, s.Contact.ID)
+	e.Do("POST", "/v1/public/chat-verification/confirm", hdtest.Auth{}, map[string]any{"token": linkToken(t, verifyMails(t, e, addr)[0])}).Want(t, 200)
+	var left, pending int
+	e.Scalar(`SELECT count(*) FROM contacts WHERE id = $1`, &left, s.Contact.ID)
+	e.Scalar(`SELECT count(*) FROM contact_pending_merges WHERE workspace_id = $1`, &pending, ws.ID)
+	if left != 0 || pending != 0 {
+		t.Fatalf("visitor left %d, pending %d", left, pending)
+	}
+	if got := contactVerification(t, e, ws.ID, ren); got.Status != domain.VerificationVerified {
+		t.Fatalf("ren: %+v", got)
+	}
+}
+
+// A waiting merge is dropped when the visitor's contact goes first (an agent merged or deleted
+// it), and skipped when its address is no longer theirs.
+func TestVerificationPendingMergeFollowsTheContact(t *testing.T) {
+	e, ws := setup(t)
+	addr := "sol-" + ws.Slug + "@example.com"
+	var sol uuid.UUID
+	e.Scalar(`INSERT INTO contacts (id, workspace_id, email, name) VALUES (gen_random_uuid(), $1, $2, 'Sol') RETURNING id`, &sol, ws.ID, addr)
+	s := wroteVerify(t, e, startVerify(t, e, map[string]any{"key": ws.WidgetKey, "email": addr}), map[string]any{"key": ws.WidgetKey})
+	requestVerification(t, e, hdtest.Auth{Visitor: s.VisitorToken}, false, 200)
+	e.Do("POST", "/v1/public/chat-verification/confirm", hdtest.Auth{}, map[string]any{"token": linkToken(t, verifyMails(t, e, addr)[0])}).Want(t, 200)
+
+	// The address is no longer the visitor's: the quiet chat stays apart.
+	e.Exec(`UPDATE contacts SET custom = custom - 'widget_email' WHERE id = $1`, s.Contact.ID)
+	e.Exec(`UPDATE widget_sessions SET last_seen_at = now() - interval '25 hours' WHERE contact_id = $1`, s.Contact.ID)
+	if err := widget.RunPendingMerges(e.Ctx, e.D.DB, 100); err != nil {
+		t.Fatal(err)
+	}
+	var left, pending int
+	e.Scalar(`SELECT count(*) FROM contacts WHERE id = $1`, &left, s.Contact.ID)
+	e.Scalar(`SELECT count(*) FROM contact_pending_merges WHERE workspace_id = $1`, &pending, ws.ID)
+	if left != 1 || pending != 0 {
+		t.Fatalf("visitor left %d, pending %d", left, pending)
+	}
+
+	// A contact deleted while its merge waited takes the wait with it.
+	e.Exec(`INSERT INTO contact_pending_merges (workspace_id, contact_id, email) VALUES ($1, $2, $3)`, ws.ID, s.Contact.ID, addr)
+	e.Exec(`DELETE FROM contacts WHERE id = $1`, s.Contact.ID)
+	e.Scalar(`SELECT count(*) FROM contact_pending_merges WHERE workspace_id = $1`, &pending, ws.ID)
+	if pending != 0 {
+		t.Fatalf("pending after delete: %d", pending)
 	}
 }

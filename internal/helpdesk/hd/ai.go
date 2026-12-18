@@ -52,12 +52,23 @@ type AISettings struct {
 	WidgetBlockedTopics []string `json:"widget_blocked_topics"`
 	WidgetMonthlyCapUSD float64  `json:"widget_monthly_cap_usd" doc:"US dollars of AI usage per month the widget agent may use; 0 = no cap"`
 	WidgetCollectEmail  bool     `json:"widget_collect_email"`
+	// WidgetImages is how the chat agent reads pictures visitors send (contracts/agent.md
+	// "Pictures"): it sees them (vision), reads their text on this instance (ocr), or knows
+	// only their file names (off).
+	WidgetImages string `json:"widget_images" enum:"vision,ocr,off"`
 }
+
+// How the chat agent reads pictures (AISettings.WidgetImages).
+const (
+	WidgetImagesVision = "vision"
+	WidgetImagesOCR    = "ocr"
+	WidgetImagesOff    = "off"
+)
 
 // DefaultAISettings apply to keys a workspace has not set.
 func DefaultAISettings() AISettings {
 	return AISettings{Enabled: true, Assistant: true, AssistantAuto: []string{}, DraftTools: true, Tone: "friendly", ReplyLanguage: "customer",
-		WidgetMaxReplies: DefaultWidgetMaxReplies, WidgetBlockedTopics: []string{}, WidgetCollectEmail: true}
+		WidgetMaxReplies: DefaultWidgetMaxReplies, WidgetBlockedTopics: []string{}, WidgetCollectEmail: true, WidgetImages: WidgetImagesVision}
 }
 
 // AI returns the workspace's AI settings with defaults for unset keys.
@@ -89,6 +100,7 @@ func (s Settings) AI() AISettings {
 			field("widget_blocked_topics", &a.WidgetBlockedTopics)
 			field("widget_monthly_cap_usd", &a.WidgetMonthlyCapUSD)
 			field("widget_collect_email", &a.WidgetCollectEmail)
+			field("widget_images", &a.WidgetImages)
 		}
 	}
 	if a.WidgetMaxReplies < 1 || a.WidgetMaxReplies > 100 {
@@ -108,6 +120,9 @@ func (s Settings) AI() AISettings {
 	}
 	if strings.TrimSpace(a.Tone) == "" {
 		a.Tone = "friendly"
+	}
+	if a.WidgetImages != WidgetImagesOCR && a.WidgetImages != WidgetImagesOff {
+		a.WidgetImages = WidgetImagesVision
 	}
 	return a
 }
@@ -133,6 +148,7 @@ type AISettingsPatch struct {
 	WidgetBlockedTopics *[]string `json:"widget_blocked_topics,omitempty" maxItems:"20"`
 	WidgetMonthlyCapUSD *float64  `json:"widget_monthly_cap_usd,omitempty" minimum:"0" maximum:"10000" doc:"US dollars, rounded to cents"`
 	WidgetCollectEmail  *bool     `json:"widget_collect_email,omitempty"`
+	WidgetImages        *string   `json:"widget_images,omitempty" enum:"vision,ocr,off" doc:"How the chat agent reads pictures visitors send: sees them (vision), reads their text on the instance (ocr), or only their file names (off)"`
 }
 
 // DefaultWidgetMaxReplies is how many replies the widget agent gives in one
@@ -261,6 +277,14 @@ func ValidateAIPatch(p AISettingsPatch, allowedModel func(string) bool) (map[str
 	}
 	if p.WidgetCollectEmail != nil {
 		out["widget_collect_email"] = *p.WidgetCollectEmail
+	}
+	if p.WidgetImages != nil {
+		switch *p.WidgetImages {
+		case WidgetImagesVision, WidgetImagesOCR, WidgetImagesOff:
+			out["widget_images"] = *p.WidgetImages
+		default:
+			return nil, httpx.Validation("widget_images must be vision, ocr or off")
+		}
 	}
 	return out, nil
 }

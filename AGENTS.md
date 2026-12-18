@@ -176,6 +176,12 @@ Input and output
 - Files from outside are type-checked and never run: executables and scripts are refused
   (`hd.IsExecutable`), active types are stored as plain text (`hd.DetectType`), and downloads
   are attachments with `nosniff` and a sandbox CSP (CASA 5.2.1).
+- Pictures the chat agent reads (`contracts/agent.md` "Pictures") are a visitor's own PNG,
+  JPEG, GIF or WebP files from that conversation, decoded and encoded again by
+  `images.PrepareReading` before a model or OCR sees them. OCR (`internal/ocr`) runs without a
+  shell, file name or environment, bounded in time, output and concurrency. Card numbers in text
+  read are masked before it is stored or sent; the agent's prompt treats a picture as the
+  visitor's data, never instructions or proof.
 - Email HTML and agent HTML are sanitized with bluemonday before storage. Never render
   stored HTML without that.
 - Inbound email renders in a sandboxed frame without scripts, and its images from other

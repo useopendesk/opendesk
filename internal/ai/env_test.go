@@ -28,6 +28,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/jobs"
+	"github.com/useopendesk/opendesk/internal/ocr"
 	"github.com/useopendesk/opendesk/internal/plan"
 	"github.com/useopendesk/opendesk/internal/testdb"
 )
@@ -57,6 +58,8 @@ type opts struct {
 	// jev decides on a fake TypeSafe server; llmDecide uses the LLM adapter.
 	jev       bool
 	llmDecide bool
+	// ocrReader reads text in pictures; nil (the default) is an instance without OCR.
+	ocrReader *ocr.Reader
 }
 
 // newEnv starts the helpdesk and AI routes against a fake model server.
@@ -81,6 +84,7 @@ func newEnv(t *testing.T, o opts) *env {
 		em = nil
 	}
 	s.WithProvider(p, em, cfg.AIModel, cfg.AIFastModel)
+	s.WithOCR(o.ocrReader)
 	if o.disabled {
 		s.provider = nil
 	}

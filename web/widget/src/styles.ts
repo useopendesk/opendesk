@@ -483,6 +483,13 @@ input.field:focus { border-color: var(--fg-4); box-shadow: 0 0 0 3px var(--ring)
 .verify-note { font-size: 12px; color: var(--fg-3); }
 .verify-note.is-ok { color: var(--ok); }
 .verify-x { width: 24px; height: 24px; margin-top: -3px; }
+.signout { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: 12px; color: var(--fg-3); min-width: 0; }
+.signout-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.signout-open { flex: none; margin-inline-start: auto; padding: 2px 4px; border-radius: 4px; font-size: 12px; font-weight: 500; color: var(--fg-2); transition: color .12s, background .12s; }
+.signout-open:hover { color: var(--fg); background: var(--bg-3); }
+.signout-ask { padding: 12px 14px; }
+.signout-ask p { margin: 0; font-size: 12.5px; line-height: 18px; color: var(--fg-2); overflow-wrap: anywhere; }
+.signout-row { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .foot { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; font-size: 11px; color: var(--fg-4); border-top: 1px solid var(--line); text-decoration: none; flex: none; transition: color .12s; }
 .foot:hover { color: var(--fg-2); }
 [dir="rtl"] .flip svg { transform: scaleX(-1); }

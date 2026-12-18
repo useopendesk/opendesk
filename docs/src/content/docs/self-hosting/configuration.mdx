@@ -279,6 +279,9 @@ AI features are on when a provider is configured. See [AI features](/guides/ai/)
 | `AI_MODEL` | `claude-sonnet-5-5` with Anthropic | Model for drafting, summaries and answers. Required for `openai`. |
 | `AI_FAST_MODEL` | `claude-haiku-4-5-20251001` with Anthropic, else `AI_MODEL` | Model for triage, classification and short rewrites. |
 | `AI_AGENT_INSTRUCTIONS` | empty | Optional instance-wide instructions for the chat and email support agents in every workspace, at most 8,000 characters (more refuses to boot). Keep universal rules here and product-specific ones in each bot: a bot's instructions win over the workspace's, which win over these. In `.env`, double-quote text that spans several lines. |
+| `AI_VISION` | `false` | Set to `true` when `AI_MODEL` on the `openai` provider accepts images, so the chat agent sees the pictures visitors send. Anthropic models always do. See [Pictures](/self-hosting/ai/#pictures). |
+| `OCR_TESSERACT` | empty | The tesseract program that reads the text in pictures visitors send: empty looks for `tesseract` on `PATH`, a path names it, `off` turns reading text off. The opendesk image does not include tesseract. |
+| `OCR_LANGS` | `eng` | tesseract languages joined with `+`, such as `eng+deu`. Each needs its language data installed. Anything else refuses to boot. |
 | `EMBEDDINGS_DRIVER` | detected | `voyage`, `openai` or `none`. When empty: `voyage` if `VOYAGE_API_KEY` is set, else `openai` with the `openai` provider, else `none` (search falls back to Postgres full-text search). |
 | `VOYAGE_API_KEY` | | Voyage AI key for embeddings. |
 | `EMBEDDINGS_MODEL` | | Embeddings model. |

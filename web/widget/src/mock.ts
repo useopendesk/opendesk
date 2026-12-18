@@ -202,6 +202,8 @@ export type Mock = {
   readonly verificationLinks: number;
   /** The visitor opens their verification link: contact.verified reaches the widget; `merged`, their address was another contact's. */
   verify(merged?: boolean): boolean;
+  /** Widget sessions ended (DELETE /v1/widget/session: the visitor signed out, or the host page's shutdown). */
+  readonly sessionsEnded: number;
   dispose(): void;
 };
 
@@ -234,6 +236,7 @@ export function createMock(o: MockOptions = {}): Mock {
   let verified = false;
   let sentAt = 0;
   let links = 0;
+  let ended = 0;
   const verification = (): Verification => {
     if (verified) return { status: "verified", email: null, sent_at: null, resend_at: null };
     if (!contact.email) return { status: "none", email: null, sent_at: null, resend_at: null };
@@ -448,6 +451,15 @@ export function createMock(o: MockOptions = {}): Mock {
       served = (o.config ?? ((k) => demoConfig(k, params)))(u.searchParams.get("key") ?? "");
       return json(served);
     }
+    // The session ends: the next one is a new anonymous visitor's, with nothing of this one.
+    if (path === "/v1/widget/session" && method === "DELETE") {
+      ended++;
+      Object.assign(contact, { id: uid(), email: null, name: "" });
+      verified = false;
+      sentAt = 0;
+      conversations.length = 0;
+      return json(null, 204);
+    }
     if (path === "/v1/widget/session") {
       if (typeof body.email === "string") contact.email = body.email;
       if (typeof body.name === "string") contact.name = body.name;
@@ -614,6 +626,9 @@ export function createMock(o: MockOptions = {}): Mock {
     },
     get verificationLinks() {
       return links;
+    },
+    get sessionsEnded() {
+      return ended;
     },
     verify(merged = false) {
       if (verified || !hasContact || !contact.email) return false;

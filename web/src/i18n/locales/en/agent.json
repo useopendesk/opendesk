@@ -80,7 +80,19 @@
     "capHint": "When the agent has spent this much of the AI balance in a calendar month, it goes quiet and your team takes over. Owners and admins get one notification.",
     "noCap": "No cap",
     "collectEmail": "Ask for an email before handing off",
-    "collectEmailHint": "When the visitor hasn't shared an email, the agent asks for one so your team can follow up."
+    "collectEmailHint": "When the visitor hasn't shared an email, the agent asks for one so your team can follow up.",
+    "pictures": "Pictures",
+    "picturesHint": "Visitors often answer with a screenshot or a photo: an error on screen, a receipt, the page they are stuck on.",
+    "picturesMode": "How the agent reads pictures",
+    "pictures_vision": "Sees them",
+    "pictures_ocr": "Reads the text",
+    "pictures_off": "Off",
+    "picturesLine_vision": "The model sees the latest 3 pictures in the conversation. They count as input, like the rest of a reply.",
+    "picturesLine_ocr": "This server reads the text in the latest 6 pictures and the model gets only that text. Pictures never leave your server and cost nothing extra.",
+    "picturesLine_off": "The agent knows only the file names and asks the visitor to describe what they sent.",
+    "picturesInstead_vision_ocr": "The agent model doesn't see pictures, so the agent reads the text in them instead.",
+    "picturesInstead_vision_off": "The agent model doesn't see pictures and this server can't read the text in them, so the agent knows only the file names.",
+    "picturesInstead_ocr_off": "This server can't read the text in pictures (tesseract isn't installed), so the agent knows only the file names."
   },
   "retry": "Try again",
   "overview": {

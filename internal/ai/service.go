@@ -21,6 +21,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 	"github.com/useopendesk/opendesk/internal/httpx"
+	"github.com/useopendesk/opendesk/internal/ocr"
 	"github.com/useopendesk/opendesk/internal/plan"
 )
 
@@ -51,6 +52,8 @@ type Service struct {
 	anthropicBase string
 	// guardDev relaxes the SSRF guard for user-chosen endpoints on a development instance.
 	guardDev bool
+	// ocr reads the text in pictures visitors send (pictures.go); nil without an OCR program.
+	ocr *ocr.Reader
 }
 
 // New builds the service from configuration. It never fails: a missing provider turns
@@ -110,6 +113,12 @@ func New(ctx context.Context, d *deps.Deps) *Service {
 		if s.provider != nil {
 			s.decider = &llmDecider{s: s}
 		}
+	}
+	if r, err := ocr.New(cfg.OCRTesseract, cfg.OCRLangs); err != nil {
+		d.Log.Warn("ocr: off", "err", err)
+	} else if r != nil {
+		s.ocr = r
+		d.Log.Info("ocr ready", "langs", cfg.OCRLangs)
 	}
 	if s.decider != nil {
 		d.Log.Info("decisions ready", "engine", s.decider.Name(), "model", s.decider.Model())

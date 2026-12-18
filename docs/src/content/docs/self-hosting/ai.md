@@ -48,6 +48,45 @@ AI_MODEL=<the served model name>
 
 When `AI_FAST_MODEL` is empty, `AI_MODEL` is used for everything.
 
+## Pictures
+
+Visitors can send pictures in chat: screenshots, photos, receipts. Each workspace chooses how its chat agent reads them in **Settings > AI agent > Behaviour > Pictures**:
+
+| Setting | What the agent gets |
+| --- | --- |
+| Sees them (the default) | The latest 3 pictures of the conversation, as images. They are metered like other input tokens. |
+| Reads the text | Only the text tesseract reads in the latest 6 pictures, on your server. Pictures never leave it and cost nothing extra. |
+| Off | Only the file names. |
+
+Only PNG, JPEG, GIF and WebP files a visitor sent in that conversation are read, up to 20 MB and 16 megapixels each. Each one is decoded, turned upright, scaled down when large and encoded again before anything reads it, which drops its metadata. Card numbers in the text read are masked before the model or the database sees them. The email agent, the playground and agent tests do not read pictures.
+
+### Models that see pictures
+
+Anthropic models always see pictures. On the `openai` provider, set `AI_VISION=true` when `AI_MODEL` accepts images (most current OpenAI models, and vision models on Ollama or vLLM):
+
+```sh
+AI_VISION=true
+```
+
+A model that does not see pictures falls back to reading the text when the instance has tesseract, otherwise to file names. The settings page says so under the choice, and `GET /v1/ai/config` reports `pictures: {vision, ocr}`.
+
+### Reading text with tesseract
+
+opendesk finds `tesseract` on `PATH` when it starts. Install it with the language data you need, for example on Debian or Ubuntu:
+
+```sh
+apt-get install -y tesseract-ocr tesseract-ocr-deu
+```
+
+```sh
+OCR_LANGS=eng+deu         # languages joined with +, default eng
+OCR_TESSERACT=/usr/local/bin/tesseract   # optional: a path, or off
+```
+
+Each picture is read once and the text kept with it, and deleted with it. At most 2 pictures are read at a time, each for at most 20 seconds. tesseract runs without a shell or environment and gets the picture on standard input.
+
+The opendesk Docker image does not include tesseract, so in Docker, **Reads the text** falls back to file names unless you build an image that adds it.
+
 ## Embeddings and semantic search
 
 Embeddings power semantic search and the chat answer bot's article retrieval.

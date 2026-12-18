@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/useopendesk/opendesk/internal/ocr"
 	"github.com/useopendesk/opendesk/internal/crypto"
 )
 
@@ -248,9 +249,18 @@ type Config struct {
 	// AIAgentInstructions holds optional instance-wide guidance for chat and email support
 	// agents across every workspace (AI_AGENT_INSTRUCTIONS), at most MaxAIAgentInstructions characters.
 	AIAgentInstructions string
-	EmbeddingsDriver    string // openrouter | voyage | openai | none
-	VoyageAPIKey        string
-	EmbeddingsModel     string
+	// AIVision says the models behind the instance's OpenAI-compatible endpoint
+	// (AI_PROVIDER=openai) see pictures (AI_VISION). Claude models always do; OpenRouter's
+	// catalog says which of its models do (contracts/agent.md "Pictures").
+	AIVision bool
+	// OCRTesseract is the OCR program that reads the text in pictures visitors send
+	// (OCR_TESSERACT): "" looks for tesseract on PATH, "off" turns OCR off, anything else is
+	// its path. OCRLangs are its languages, tesseract names joined with + (OCR_LANGS).
+	OCRTesseract     string
+	OCRLangs         string
+	EmbeddingsDriver string // openrouter | voyage | openai | none
+	VoyageAPIKey     string
+	EmbeddingsModel  string
 	// AIUsageMarkup multiplies a call's provider cost into what the workspace pays when
 	// billing is on (contracts/billing.md "Metered usage").
 	AIUsageMarkup float64
@@ -577,6 +587,9 @@ func Load() (*Config, error) {
 		AIFastModel:         env("AI_FAST_MODEL", ""),
 		AIModels:            envList("AI_MODELS"),
 		AIAgentInstructions: strings.TrimSpace(strings.ReplaceAll(env("AI_AGENT_INSTRUCTIONS", ""), "\r\n", "\n")),
+		AIVision:            envBool("AI_VISION", false),
+		OCRTesseract:        strings.TrimSpace(env("OCR_TESSERACT", "")),
+		OCRLangs:            env("OCR_LANGS", ocr.DefaultLangs),
 		EmbeddingsDriver:    env("EMBEDDINGS_DRIVER", ""),
 		VoyageAPIKey:        env("VOYAGE_API_KEY", ""),
 		EmbeddingsModel:     env("EMBEDDINGS_MODEL", ""),
@@ -603,6 +616,11 @@ func Load() (*Config, error) {
 	if utf8.RuneCountInString(c.AIAgentInstructions) > MaxAIAgentInstructions {
 		return nil, fmt.Errorf("AI_AGENT_INSTRUCTIONS must be at most %d characters", MaxAIAgentInstructions)
 	}
+	langs, ok := ocr.ValidLangs(c.OCRLangs)
+	if !ok {
+		return nil, errors.New("OCR_LANGS must be tesseract language names joined with +, such as eng+deu")
+	}
+	c.OCRLangs = langs
 	if c.AIProvider == "" {
 		switch {
 		case c.OpenRouterAPIKey != "":

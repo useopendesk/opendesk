@@ -15,9 +15,11 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/useopendesk/opendesk/internal/audit"
+	"github.com/useopendesk/opendesk/internal/auth"
 	"github.com/useopendesk/opendesk/internal/config"
 	"github.com/useopendesk/opendesk/internal/crypto"
 	"github.com/useopendesk/opendesk/internal/db"
+	"github.com/useopendesk/opendesk/internal/deps"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/emails"
 	"github.com/useopendesk/opendesk/internal/events"
@@ -284,6 +286,37 @@ func visitorTopics(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID) ([]string
 	return topics, nil
 }
 
+// mergeQuietAfter is how long a verified visitor's widget sessions stay unused before their
+// contact merges into the one that holds the address they verified: the chat they are having
+// goes on until then, and the merge ends their sessions.
+const mergeQuietAfter = 24 * time.Hour
+
+// duplicateOf is the contact that holds addr (its primary or an extra address) other than the
+// visitor's own cid, the oldest when several do; uuid.Nil when none does.
+func duplicateOf(ctx context.Context, q db.Querier, wid, cid uuid.UUID, addr string) (uuid.UUID, error) {
+	var owner uuid.UUID
+	err := q.QueryRow(ctx, `SELECT id FROM (
+			SELECT id, created_at FROM contacts WHERE workspace_id = $1 AND email = $2 AND id <> $3
+			UNION ALL
+			SELECT c.id, c.created_at FROM contact_emails e JOIN contacts c ON c.workspace_id = e.workspace_id AND c.id = e.contact_id
+				WHERE e.workspace_id = $1 AND e.email = $2 AND e.contact_id <> $3
+		) o ORDER BY created_at, id LIMIT 1`, wid, addr, cid).Scan(&owner)
+	if db.IsNotFound(err) {
+		return uuid.Nil, nil
+	}
+	return owner, err
+}
+
+// visitorActive reports whether the contact has a widget session that still works and was
+// used within mergeQuietAfter.
+func visitorActive(ctx context.Context, q db.Querier, wid, cid uuid.UUID) (bool, error) {
+	var active bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM widget_sessions s WHERE s.workspace_id = $1 AND s.contact_id = $2
+		AND s.last_seen_at > now() - make_interval(secs => $3) AND `+auth.VisitorSessionLive+`)`,
+		wid, cid, mergeQuietAfter.Seconds()).Scan(&active)
+	return active, err
+}
+
 // mergeVerified folds the visitor's contact into the contact that holds the address they just
 // verified, when another one does: while the address was unproven the widget kept the visitor
 // apart, with the address as their claim (custom.widget_email); proven, the visitor is that
@@ -293,17 +326,8 @@ func visitorTopics(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID) ([]string
 // browser that typed the address is not proven to be the one that opened the link, so it never
 // reads the stayer's conversations.
 func mergeVerified(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID, addr string) (uuid.UUID, []uuid.UUID, error) {
-	var owner uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT id FROM (
-			SELECT id, created_at FROM contacts WHERE workspace_id = $1 AND email = $2 AND id <> $3
-			UNION ALL
-			SELECT c.id, c.created_at FROM contact_emails e JOIN contacts c ON c.workspace_id = e.workspace_id AND c.id = e.contact_id
-				WHERE e.workspace_id = $1 AND e.email = $2 AND e.contact_id <> $3
-		) o ORDER BY created_at, id LIMIT 1`, wid, addr, cid).Scan(&owner)
-	if db.IsNotFound(err) {
-		return uuid.Nil, nil, nil
-	}
-	if err != nil {
+	owner, err := duplicateOf(ctx, tx, wid, cid, addr)
+	if err != nil || owner == uuid.Nil {
 		return uuid.Nil, nil, err
 	}
 	sp, err := tx.Begin(ctx)
@@ -332,19 +356,44 @@ func mergeVerified(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID, addr stri
 	return owner, moved, sp.Commit(ctx)
 }
 
-// verifiedEvents merges a verified duplicate (mergeVerified), then tells the team what changed
-// (contact.updated, or for a merge contact.deleted, contact.updated and ticket.updated like the
-// merge route) and the visitor's widgets that they are verified (contact.verified on the contact
-// topic of each brand where they had a session; merged: their session ended).
+// verifiedEvents follows a visitor's confirmed link. When another contact holds the address and
+// the visitor is still chatting (a widget session used within mergeQuietAfter), the merge waits
+// in contact_pending_merges, so their chat is not cut off; otherwise it runs now
+// (mergeVerified). Then it publishes what changed (publishVerified).
 func verifiedEvents(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID, addr string) error {
 	topics, err := visitorTopics(ctx, tx, wid, cid)
 	if err != nil {
 		return err
 	}
+	owner, err := duplicateOf(ctx, tx, wid, cid, addr)
+	if err != nil {
+		return err
+	}
+	if owner != uuid.Nil {
+		active, err := visitorActive(ctx, tx, wid, cid)
+		if err != nil {
+			return err
+		}
+		if active {
+			if _, err := tx.Exec(ctx, `INSERT INTO contact_pending_merges (workspace_id, contact_id, email) VALUES ($1, $2, $3)
+				ON CONFLICT (workspace_id, contact_id) DO UPDATE SET email = EXCLUDED.email, created_at = now()`, wid, cid, addr); err != nil {
+				return err
+			}
+			return publishVerified(ctx, tx, wid, cid, uuid.Nil, nil, topics)
+		}
+	}
 	stay, moved, err := mergeVerified(ctx, tx, wid, cid, addr)
 	if err != nil {
 		return err
 	}
+	return publishVerified(ctx, tx, wid, cid, stay, moved, topics)
+}
+
+// publishVerified tells the team what changed (contact.updated, or for a merge into stay
+// contact.deleted, contact.updated and ticket.updated like the merge route) and the visitor's
+// widgets, on their topics, that they are verified (contact.verified; merged: their session
+// ended).
+func publishVerified(ctx context.Context, tx pgx.Tx, wid, cid, stay uuid.UUID, moved []uuid.UUID, topics []string) error {
 	merged := stay != uuid.Nil
 	if !merged {
 		stay = cid
@@ -375,6 +424,96 @@ func verifiedEvents(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID, addr str
 	_, err = events.Publish(ctx, tx, events.Event{WorkspaceID: wid, Type: "contact.verified", Visibility: events.VisibilityPublic,
 		Topics: topics, Data: map[string]any{"contact_id": cid, "verification": c.Verification, "merged": merged}})
 	return err
+}
+
+// Periodic merges the visitors whose merge waited for their chat to go quiet.
+func Periodic() []*river.PeriodicJob {
+	return []*river.PeriodicJob{
+		river.NewPeriodicJob(river.PeriodicInterval(10*time.Minute),
+			func() (river.JobArgs, *river.InsertOpts) {
+				return jobs.WidgetPendingMergesArgs{}, &river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByPeriod: 10 * time.Minute}}
+			}, &river.PeriodicJobOpts{RunOnStart: true}),
+	}
+}
+
+// RegisterWorkers adds the pending merges' worker.
+func RegisterWorkers(d *deps.Deps, w *river.Workers) {
+	river.AddWorker(w, &pendingMergeWorker{d: d})
+}
+
+type pendingMergeWorker struct {
+	river.WorkerDefaults[jobs.WidgetPendingMergesArgs]
+	d *deps.Deps
+}
+
+func (pw *pendingMergeWorker) Work(ctx context.Context, _ *river.Job[jobs.WidgetPendingMergesArgs]) error {
+	return runPendingMerges(ctx, pw.d.DB, 200)
+}
+
+// runPendingMerges merges up to limit visitors whose merge waited (verifiedEvents) and whose
+// widget sessions have now gone quiet, each in its own transaction. Only quiet visitors are
+// picked, so the ones still chatting never hold the others back. A visitor no longer verified
+// by that address, or whose address no other contact holds now, stays as they are.
+func runPendingMerges(ctx context.Context, d *db.DB, limit int) error {
+	rows, err := d.Pool.Query(ctx, `SELECT p.workspace_id, p.contact_id FROM contact_pending_merges p
+		WHERE NOT EXISTS (SELECT 1 FROM widget_sessions s WHERE s.workspace_id = p.workspace_id AND s.contact_id = p.contact_id
+			AND s.last_seen_at > now() - make_interval(secs => $2) AND `+auth.VisitorSessionLive+`)
+		ORDER BY p.created_at LIMIT $1`, limit, mergeQuietAfter.Seconds())
+	if err != nil {
+		return err
+	}
+	type pending struct{ wid, cid uuid.UUID }
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (pending, error) {
+		var p pending
+		return p, r.Scan(&p.wid, &p.cid)
+	})
+	if err != nil {
+		return err
+	}
+	for _, p := range list {
+		if err := d.Tx(ctx, func(tx pgx.Tx) error { return runPendingMerge(ctx, tx, p.wid, p.cid) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func runPendingMerge(ctx context.Context, tx pgx.Tx, wid, cid uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM contacts WHERE workspace_id = $1 AND id = $2 FOR UPDATE`, wid, cid); err != nil {
+		return err
+	}
+	active, err := visitorActive(ctx, tx, wid, cid)
+	if err != nil || active {
+		return err
+	}
+	var addr string
+	err = tx.QueryRow(ctx, `DELETE FROM contact_pending_merges WHERE workspace_id = $1 AND contact_id = $2 RETURNING email::text`, wid, cid).Scan(&addr)
+	if db.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	c, err := domain.LoadContact(ctx, tx, wid, cid)
+	if db.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	v := c.Verification
+	if v.Status != domain.VerificationVerified || v.Via == nil || *v.Via != domain.VerifiedViaEmail || !domain.HasAddress(c, addr) {
+		return nil
+	}
+	topics, err := visitorTopics(ctx, tx, wid, cid)
+	if err != nil {
+		return err
+	}
+	stay, moved, err := mergeVerified(ctx, tx, wid, cid, addr)
+	if err != nil || stay == uuid.Nil {
+		return err
+	}
+	return publishVerified(ctx, tx, wid, cid, stay, moved, topics)
 }
 
 func (h *handler) registerVerification(api huma.API) {

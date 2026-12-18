@@ -80,7 +80,19 @@
     "capHint": "Lorsque l’agent a consommé ce montant du solde IA sur un mois civil, il cesse de répondre et votre équipe prend le relais. Les propriétaires et les administrateurs reçoivent une notification.",
     "noCap": "Aucun plafond",
     "collectEmail": "Demander une adresse e-mail avant de passer le relais",
-    "collectEmailHint": "Si le visiteur n’a pas communiqué d’adresse e-mail, l’agent lui en demande une pour que votre équipe puisse le recontacter."
+    "collectEmailHint": "Si le visiteur n’a pas communiqué d’adresse e-mail, l’agent lui en demande une pour que votre équipe puisse le recontacter.",
+    "pictures": "Images",
+    "picturesHint": "Les visiteurs répondent souvent avec une capture d’écran ou une photo : une erreur à l’écran, un reçu, la page où ils sont bloqués.",
+    "picturesMode": "Comment l’agent lit les images",
+    "pictures_vision": "Les voit",
+    "pictures_ocr": "Lit le texte",
+    "pictures_off": "Désactivé",
+    "picturesLine_vision": "Le modèle voit les 3 dernières images de la conversation. Elles comptent comme entrée, comme le reste d’une réponse.",
+    "picturesLine_ocr": "Ce serveur lit le texte des 6 dernières images et le modèle ne reçoit que ce texte. Les images ne quittent jamais votre serveur et ne coûtent rien de plus.",
+    "picturesLine_off": "L’agent ne connaît que les noms des fichiers et demande au visiteur de décrire ce qu’il a envoyé.",
+    "picturesInstead_vision_ocr": "Le modèle de l’agent ne voit pas les images, l’agent lit donc le texte qu’elles contiennent.",
+    "picturesInstead_vision_off": "Le modèle de l’agent ne voit pas les images et ce serveur ne peut pas en lire le texte, l’agent ne connaît donc que les noms des fichiers.",
+    "picturesInstead_ocr_off": "Ce serveur ne peut pas lire le texte des images (tesseract n’est pas installé), l’agent ne connaît donc que les noms des fichiers."
   },
   "retry": "Réessayer",
   "overview": {

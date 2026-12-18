@@ -60,6 +60,8 @@ type ModelInfo struct {
 	// USD per token, for the cost of calls whose provider reports none.
 	inUSD, outUSD float64
 	priced        bool
+	// vision: the provider lists pictures among the model's inputs.
+	vision bool
 }
 
 // MTokPrice is US dollars per million tokens, markup included.
@@ -191,6 +193,9 @@ func fetchOpenRouterModels(ctx context.Context, base, key string) (map[string]Mo
 				Prompt     string `json:"prompt"`
 				Completion string `json:"completion"`
 			} `json:"pricing"`
+			Architecture struct {
+				InputModalities []string `json:"input_modalities"`
+			} `json:"architecture"`
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&body); err != nil {
@@ -202,7 +207,7 @@ func fetchOpenRouterModels(ctx context.Context, base, key string) (map[string]Mo
 		if v, n, ok := strings.Cut(m.Name, ": "); ok {
 			vendor, name = v, n
 		}
-		mi := ModelInfo{ID: m.ID, Name: name, Vendor: vendor}
+		mi := ModelInfo{ID: m.ID, Name: name, Vendor: vendor, vision: slices.Contains(m.Architecture.InputModalities, "image")}
 		if m.ContextLength > 0 {
 			cl := m.ContextLength
 			mi.ContextLength = &cl
@@ -354,6 +359,9 @@ func chatTokens(req ChatRequest) int {
 	}
 	for _, t := range req.Turns {
 		n += promptTokens(t.Text)
+		for _, im := range t.Images {
+			n += promptTokens(im.Label) + imageTokens(im)
+		}
 		for _, c := range t.Calls {
 			n += promptTokens(c.Name, string(c.Input))
 		}

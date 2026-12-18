@@ -61,12 +61,13 @@ func RegisterWorkers(d *deps.Deps, w *river.Workers) {
 	imports.RegisterWorkers(d, w)
 	wiki.RegisterWorkers(d, w)
 	contacts.RegisterWorkers(d, w)
+	widget.RegisterWorkers(d, w)
 	contacts.InstallImageHooks()
 }
 
 // Periodic returns this area's scheduled jobs.
 func Periodic(d *deps.Deps) []*river.PeriodicJob {
-	return slices.Concat(customerportal.Periodic(d), tickets.Periodic(d), images.Periodic(), helpdomains.Periodic(d), imports.Periodic(d), wiki.Periodic())
+	return slices.Concat(customerportal.Periodic(d), tickets.Periodic(d), images.Periodic(), helpdomains.Periodic(d), imports.Periodic(d), wiki.Periodic(), widget.Periodic())
 }
 
 // Background runs until ctx is done, in the worker role only. The helpdesk has no
