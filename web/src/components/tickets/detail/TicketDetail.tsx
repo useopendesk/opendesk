@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, CircleCheck, CircleDot, ClipboardCopy, Signal, Copy, GitMerge, History, MoreHorizontal, PanelRight, Printer, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, X, MessageSquare, MessagesSquare, StickyNote } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, ChevronUp, CircleCheck, CircleDot, ClipboardCopy, Signal, Copy, Filter, GitMerge, History, MoreHorizontal, PanelRight, Printer, RotateCcw, ShieldAlert, ShieldCheck, Trash2, UserRound, Users, X, MessageSquare, MessagesSquare, StickyNote } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { tone } from "@/lib/tones";
@@ -55,6 +56,7 @@ import { readPanel, savePanel } from "./panel";
 import { useVisitorPresence, VisitorPresenceBar } from "./VisitorPresence";
 import { useChatVerification } from "@/components/contacts/VerificationBadge";
 import { AIWorkingLine } from "../AIWorking";
+import { ticketSender } from "@/components/settings2/automation";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -124,6 +126,9 @@ export default function TicketDetail({
   const role = useRole();
   const canEdit = atLeast(role, "agent");
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  // Admins start an automation for mail from this ticket's sender; tickets without an address (most calls and chats) offer none.
+  const sender = atLeast(role, "admin") && messages.data ? ticketSender(messages.data, ticket.data?.contact?.email) : "";
   const threadActions = useMemo(
     () =>
       canEdit
@@ -468,6 +473,11 @@ export default function TicketDetail({
                 {canEdit && (
                   <>
                     <MenuSeparator />
+                    {sender && (
+                      <MenuItem icon={<Filter />} onSelect={() => void navigate({ to: "/settings/automations/$automationId", params: { automationId: "new" }, search: { from: sender, subject: t.subject || undefined } })}>
+                        {tr("detail.filterLikeThis")}
+                      </MenuItem>
+                    )}
                     <MenuItem icon={t.spam ? <ShieldCheck /> : <ShieldAlert />} onSelect={spam}>
                       {t.spam ? tr("detail.notSpam") : tr("detail.markSpam")}
                     </MenuItem>

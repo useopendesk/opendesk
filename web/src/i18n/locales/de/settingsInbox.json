@@ -307,6 +307,13 @@
     }
   },
   "edit": {
+    "like": {
+      "name": "Nachrichten von {{sender}}",
+      "domain": "Alle Absender von {{domain}}",
+      "sender": "Nur {{address}}",
+      "subject": "Auch den Betreff abgleichen",
+      "noSubject": "Betreff nicht abgleichen"
+    },
     "fallbackTitle": "Automatisierung",
     "back": "Automatisierungen",
     "newTitle": "Neue Automatisierung",

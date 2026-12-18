@@ -323,6 +323,13 @@
     }
   },
   "edit": {
+    "like": {
+      "name": "Messages from {{sender}}",
+      "domain": "Match everyone at {{domain}}",
+      "sender": "Match only {{address}}",
+      "subject": "Also match the subject",
+      "noSubject": "Don't match the subject"
+    },
     "fallbackTitle": "Automation",
     "back": "Automations",
     "newTitle": "New automation",

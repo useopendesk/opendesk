@@ -80,6 +80,7 @@
     "reopen": "重新打开",
     "more": "更多",
     "merge": "合并到其他工单",
+    "filterLikeThis": "过滤类似邮件",
     "markSpam": "标记为垃圾邮件",
     "notSpam": "不是垃圾邮件",
     "spam": "垃圾邮件",
