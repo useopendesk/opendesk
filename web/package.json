@@ -59,7 +59,7 @@
     "katex": "0.19.1",
     "lowlight": "3.3.0",
     "lucide-react": "^1.89.0",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "motion": "^15.0.2",
     "phoenix": "^1.8.17",
     "posthog-js": "^1.458.3",
