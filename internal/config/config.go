@@ -159,6 +159,9 @@ type Config struct {
 	// sends through the platform mailer sends nothing until it connects one. opendesk
 	// Cloud turns it off.
 	MailboxSystemSend bool
+	// MailboxResendAPI sends mailboxes set up with smtp.resend.com through Resend's HTTP
+	// API, which keeps In-Reply-To and References (MAILBOX_RESEND_API, default off).
+	MailboxResendAPI bool
 	// Collab (contracts/collab.md): members' own mail accounts. COLLAB (default on) makes it
 	// exist on this instance; with billing it is on the Pro and Premium plans. The OAuth
 	// clients default to the mailbox clients; COLLAB_IMAP (default on) offers IMAP accounts.
@@ -697,6 +700,7 @@ func Load() (*Config, error) {
 	c.MailhostISPDB = envBool("MAILHOST_ISPDB", c.BillingEnabled())
 	c.MailboxIMAP = envBool("MAILBOX_IMAP", true)
 	c.MailboxSystemSend = envBool("MAILBOX_SYSTEM_SEND", true)
+	c.MailboxResendAPI = envBool("MAILBOX_RESEND_API", false)
 	c.Collab = envBool("COLLAB", true)
 	c.CollabIMAP = envBool("COLLAB_IMAP", true)
 	c.CollabGoogleClientID, c.CollabGoogleClientSecret = env("COLLAB_GOOGLE_CLIENT_ID", ""), env("COLLAB_GOOGLE_CLIENT_SECRET", "")
