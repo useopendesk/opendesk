@@ -1603,7 +1603,7 @@ Text settings (`launcher_label`, `title`, `subtitle`, `suggestions`) are trimmed
 runs of whitespace collapsed, and refuse `<`, `>` and control characters (`422 validation_failed`).
 `texts` is replaced whole by a PATCH that gives it (`{}` removes every language). Its keys are the
 supported locales (`en`, `es`, `fr`, `de`, `pt`, `it`, `nl`, `pl`, `cs`, `ja`, `zh-CN`, `ko`, `tr`, `az`,
-`ar`, in any case, stored as written here); any other key, the same locale twice, or a field past its
+`ar`, `he`, in any case, stored as written here); any other key, the same locale twice, or a field past its
 limit is `422 validation_failed`. Fields are cleaned like their defaults; a language left with nothing of
 its own is dropped. Removing a topic drops its labels in every language. The config carries every
 language, not only the visitor's: the widget may switch language on the page (`opendesk("locale")`)

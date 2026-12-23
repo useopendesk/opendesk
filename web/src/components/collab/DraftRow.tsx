@@ -19,10 +19,10 @@ export function DraftRow({ m, composing, onOpen }: { m: MailMessage; composing: 
         {m.drafted_by_ai ? t("thread.aiDraftBy", { name: m.drafted_by_ai }) : t("composer.draft")}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[12.5px] text-fg-2" data-ph-mask>
+        <span className="block truncate text-[12.5px] text-fg-2" dir="auto" data-ph-mask>
           {to ? t("thread.draftTo", { who: to }) : t("thread.draftNoRecipients")}
         </span>
-        <span className="block truncate text-xs text-fg-4" data-ph-mask>
+        <span className="block truncate text-xs text-fg-4" dir="auto" data-ph-mask>
           {m.snippet || m.subject}
         </span>
       </span>

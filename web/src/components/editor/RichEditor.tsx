@@ -92,6 +92,7 @@ export const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function
         class: cn("tiptap prose-od min-h-[64px] px-3 py-2.5", contentClassName),
         "aria-label": ariaLabel ?? placeholder ?? "Editor",
         "data-ph-mask": "true",
+        dir: "auto",
       },
       // A plain click places the cursor in a link to edit it; Ctrl/Cmd+click opens it, to
       // check where it goes before sending.

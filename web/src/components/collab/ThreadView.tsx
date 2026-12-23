@@ -790,7 +790,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[760px] flex-col px-6 pb-14 pt-9 md:px-10">
           <div className="mb-4 flex flex-col gap-3">
-            <h1 className="text-[23px] font-semibold leading-[30px] tracking-[-0.025em]" data-ph-mask>
+            <h1 className="text-left text-[23px] font-semibold leading-[30px] tracking-[-0.025em]" dir="auto" data-ph-mask>
               {subject}
             </h1>
             <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-fg-3">

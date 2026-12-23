@@ -106,8 +106,8 @@ function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onD
         <Sparkles className="size-3" />
         {tr("thread.aiDraftBy", { name: d.drafted_by })}
       </span>
-      <span className="min-w-0 flex-1 truncate text-xs text-fg-3" data-ph-mask>
-        {to && <span className="text-fg-2">{tr("thread.draftTo", { who: to })} · </span>}
+      <span className="min-w-0 flex-1 truncate text-xs text-fg-3" dir="auto" data-ph-mask>
+        {to && <bdi className="text-fg-2">{tr("thread.draftTo", { who: to })} · </bdi>}
         {d.snippet}
       </span>
       {button("send", tr("composer.send"), tr("list.aiDraftSendHint"), <Send />, true)}
@@ -370,7 +370,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
           )}
           <div className="min-w-0 flex-1 py-3">
             <div className="flex items-center gap-1.5">
-              <span className={cn("min-w-0 truncate text-[13px]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} data-ph-mask>
+              <span className={cn("min-w-0 truncate text-[13px]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} dir="auto" data-ph-mask>
                 {who}
               </span>
               {t.message_count > 1 && <span className="mono shrink-0 text-[10.5px] text-fg-4">{t.message_count}</span>}
@@ -378,11 +378,11 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
               {t.starred && star}
               {end}
             </div>
-            <div className={cn("mt-0.5 truncate text-[13px]", t.unread ? "font-medium text-fg" : "text-fg-2")} data-ph-mask>
+            <div className={cn("mt-0.5 truncate text-[13px]", t.unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
               {subject}
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-              <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg-4" data-ph-mask>
+              <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg-4" dir="auto" data-ph-mask>
                 {tidySnippet(t.snippet)}
               </span>
               {pills}
@@ -409,7 +409,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
           )}
           <div className="min-w-0 flex-1">
             <div className="flex h-6 items-center gap-2">
-              <span className={cn("min-w-0 truncate text-[14px] tracking-[-0.01em]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} data-ph-mask>
+              <span className={cn("min-w-0 truncate text-[14px] tracking-[-0.01em]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} dir="auto" data-ph-mask>
                 {who}
               </span>
               {t.message_count > 1 && <span className="mono shrink-0 text-[10.5px] text-fg-4">{t.message_count}</span>}
@@ -420,10 +420,10 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
               {end}
             </div>
             <div className="flex min-w-0 items-baseline gap-2 pr-10 text-[13.5px] leading-[22px]">
-              <span className={cn("max-w-[60%] shrink-0 truncate", t.unread ? "font-medium text-fg" : "text-fg-2")} data-ph-mask>
+              <span className={cn("max-w-[60%] shrink-0 truncate", t.unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
                 {subject}
               </span>
-              <span className="min-w-0 flex-1 truncate text-fg-4" data-ph-mask>
+              <span className="min-w-0 flex-1 truncate text-fg-4" dir="auto" data-ph-mask>
                 {tidySnippet(t.snippet)}
               </span>
             </div>

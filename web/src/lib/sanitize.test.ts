@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { cleanSignatureHtml, emphasizeInlineStyles, isDesignedEmail, linkBareAddresses, sanitizeEmailHtml, sanitizeHtml, sanitizeProse } from "./sanitize";
 
 describe("sanitize", () => {
+  it("keeps the direction a sender chose, so mail in Hebrew or Arabic reads right to left", () => {
+    expect(sanitizeHtml(`<div dir="rtl"><p>שלום</p></div>`)).toBe(`<div dir="rtl"><p>שלום</p></div>`);
+  });
+
   it("keeps only the app's own classes in the app's DOM", () => {
     const out = sanitizeHtml(`<p class="fixed inset-0">Hi <span class="mention" data-id="u1">@Maya</span></p><style>p{}</style>`);
     expect(out).not.toContain("fixed");

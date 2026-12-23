@@ -246,7 +246,7 @@ function CommentItem({ c, threadId, canAct, fresh, onReply }: { c: MailComment; 
         ) : (
           <>
             <ParentQuote c={c} />
-            <div className="prose-od mt-0.5 text-[12.5px] text-fg" data-ph-mask dangerouslySetInnerHTML={{ __html: body }} />
+            <div dir="auto" className="prose-od mt-0.5 text-[12.5px] text-fg" data-ph-mask dangerouslySetInnerHTML={{ __html: body }} />
           </>
         )}
       </div>
