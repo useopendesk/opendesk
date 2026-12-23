@@ -40,13 +40,15 @@ const scopeGroups: { resource: string; label: string; scopes: { id: string; labe
   { resource: "changelog", label: "Changelog", scopes: [{ id: "changelog:read", label: "Read" }, { id: "changelog:write", label: "Write" }] },
   { resource: "wiki", label: "Wiki", scopes: [{ id: "wiki:read", label: "Read" }, { id: "wiki:write", label: "Write" }] },
   { resource: "settings", label: "Settings", scopes: [{ id: "settings:read", label: "Read" }, { id: "settings:write", label: "Write" }] },
+  // Adds, invites, changes the role of and removes agents and viewers, never owners or admins.
+  { resource: "members", label: "Members", scopes: [{ id: "members:write", label: "Manage" }] },
   { resource: "realtime", label: "Realtime", scopes: [{ id: "realtime", label: "Subscribe" }] },
   // Acts as the key's creator in Collab: reads the mail they see and saves reply drafts, never sends.
   { resource: "collab", label: "Collab (as you)", scopes: [{ id: "collab:draft", label: "Draft replies" }, { id: "collab:organize", label: "Organize mail" }] },
 ];
-// Mail scopes are chosen explicitly.
+// Mail scopes and managing members are chosen explicitly: no preset includes them.
 const organizeScope = "collab:organize";
-const optInScopes = ["collab:draft", organizeScope];
+const optInScopes = ["members:write", "collab:draft", organizeScope];
 const allScopes = scopeGroups.flatMap((g) => g.scopes.map((s) => s.id)).filter((s) => !optInScopes.includes(s));
 const readScopes = allScopes.filter((s) => s.endsWith(":read"));
 // A key speaks as a bot only where it writes: replies and notes on tickets.

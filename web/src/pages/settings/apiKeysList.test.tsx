@@ -99,6 +99,13 @@ describe("groupScopes", () => {
       { resource: "collab", level: "draft" },
     ]);
   });
+
+  it("shows managing members beside the settings it is separate from", () => {
+    expect(groupScopes(["members:write", "settings:read"])).toEqual([
+      { resource: "settings", level: "read" },
+      { resource: "members", level: "write" },
+    ]);
+  });
 });
 
 describe("The API keys list", () => {

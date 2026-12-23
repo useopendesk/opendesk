@@ -52,7 +52,7 @@ func (s *svc) registerInvitations(api huma.API) {
 	register(s, api, huma.Operation{OperationID: "list-invitations", Method: http.MethodGet, Path: "/v1/invitations",
 		Summary: "List pending invitations", Tags: tags},
 		func(ctx context.Context, in *struct{ httpx.ListParams }) (*struct{ Body httpx.Page[CoreInvitation] }, error) {
-			p, err := auth.RequireWorkspace(ctx, auth.RoleAdmin, auth.ScopeSettingsRead)
+			p, err := requireAnyScope(ctx, auth.RoleAdmin, auth.ScopeSettingsRead, auth.ScopeMembersWrite)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
@@ -88,16 +88,12 @@ func (s *svc) registerInvitations(api huma.API) {
 				Role  string `json:"role" enum:"admin,agent,viewer"`
 			}
 		}) (*struct{ Body CoreInvitation }, error) {
-			p, err := auth.RequireWorkspace(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite)
+			p, err := requireAnyScope(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite, auth.ScopeMembersWrite)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
 			role := auth.Role(in.Body.Role)
-			actorRole := p.Role
-			if p.Kind == auth.KindAPIKey {
-				actorRole = auth.RoleAdmin
-			}
-			if !canGrant(actorRole, role) {
+			if !canGrant(managerRole(p), role) {
 				return nil, httpx.E(403, "forbidden", "Only the owner can invite admins.")
 			}
 			email := normEmail(in.Body.Email)
@@ -115,7 +111,7 @@ func (s *svc) registerInvitations(api huma.API) {
 					return err
 				}
 				if member {
-					return httpx.E(409, "already_member", "This person is already a member.")
+					return errAlreadyMember()
 				}
 				// Inviting the same address again replaces the invitation; the shared mail
 				// accounts it carried move to the new one (contracts/collab.md "Who sees what").
@@ -186,7 +182,7 @@ func (s *svc) registerInvitations(api huma.API) {
 		func(ctx context.Context, in *struct {
 			ID string `path:"id"`
 		}) (*struct{}, error) {
-			p, err := auth.RequireWorkspace(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite)
+			p, err := requireAnyScope(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite, auth.ScopeMembersWrite)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
@@ -259,7 +255,7 @@ func (s *svc) registerInvitations(api huma.API) {
 		func(ctx context.Context, in *struct {
 			ID string `path:"id"`
 		}) (*struct{ Body CoreInvitation }, error) {
-			p, err := auth.RequireWorkspace(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite)
+			p, err := requireAnyScope(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite, auth.ScopeMembersWrite)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}

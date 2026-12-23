@@ -5,7 +5,7 @@ import type { ApiKey } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 
 /** The resources a key's scopes reach, in the order the scope checklist lists them. */
-export const RESOURCES = ["tickets", "contacts", "kb", "changelog", "wiki", "settings", "realtime", "collab"] as const;
+export const RESOURCES = ["tickets", "contacts", "kb", "changelog", "wiki", "settings", "members", "realtime", "collab"] as const;
 export type Resource = (typeof RESOURCES)[number];
 /** What a key may do on a resource: read and write are independent; realtime subscribes to live events; collab drafts replies as the key's creator. */
 export type Level = "write" | "readWrite" | "read" | "subscribe" | "draft" | "organize" | "draftOrganize";

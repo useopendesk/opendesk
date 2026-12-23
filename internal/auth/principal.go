@@ -39,7 +39,10 @@ const (
 	ScopeWikiWrite      = "wiki:write"
 	ScopeSettingsRead   = "settings:read"
 	ScopeSettingsWrite  = "settings:write"
-	ScopeRealtime       = "realtime"
+	// ScopeMembersWrite lets an API key manage agents and viewers: add or invite them, change their
+	// role and remove them. Never owners or admins, and never through settings:write.
+	ScopeMembersWrite = "members:write"
+	ScopeRealtime     = "realtime"
 	// ScopeCollabDraft lets an API key read the Collab conversations of the member who
 	// created it and save reply drafts there, never send them or change any mail's state
 	// (contracts/collab.md "AI drafts"). The key acts as that member while they are an
@@ -50,7 +53,7 @@ const (
 )
 
 var AllScopes = []string{ScopeTicketsRead, ScopeTicketsWrite, ScopeContactsRead, ScopeContactsWrite,
-	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize}
+	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeMembersWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize}
 
 type Kind string
 

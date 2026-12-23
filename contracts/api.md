@@ -48,7 +48,7 @@ it exists, and this file is the contract the parts are built against.
 - Roles: `owner` > `admin` > `agent` > `viewer`. Viewers read only. Settings routes
   (mailboxes, members, api keys, webhooks, automations, sla, business hours, assignment, triage, widget settings, labels, label groups, custom fields, workspace images) need `admin`.
 - API key scopes: `tickets:read`, `tickets:write`, `contacts:read`, `contacts:write`,
-  `kb:read`, `kb:write`, `changelog:read`, `changelog:write`, `wiki:read`, `wiki:write`, `settings:read`, `settings:write`, `realtime`, `collab:draft`. A key
+  `kb:read`, `kb:write`, `changelog:read`, `changelog:write`, `wiki:read`, `wiki:write`, `settings:read`, `settings:write`, `members:write`, `realtime`, `collab:draft`, `collab:organize`. A key
   with `collab:draft` acts in Collab as the member who created it, while they are a member
   (contracts/collab.md "AI drafts").
 
@@ -487,7 +487,8 @@ A suspended workspace is listed with its name and nothing else.
 | POST | `/v1/workspace/transfer` | owner + MFA, `{user_id}` |
 | PATCH | `/v1/workspace/security` | owner + MFA, `{require_two_factor?: boolean}` → `Workspace` ("Workspace security") |
 | POST | `/v1/workspace/widget-secret/rotate` | admin → `{secret}` (shown once): the default brand's first widget. Any widget: `POST /v1/widgets/{id}/secret/rotate` (contracts/teams.md) |
-| GET | `/v1/members` · PATCH/DELETE `/v1/members/{user_id}` | `{role}` |
+| GET | `/v1/members` · PATCH/DELETE `/v1/members/{user_id}` | `{role}`; API keys need `members:write` to change or remove |
+| POST | `/v1/members` | `{email, name?, role}` → `201 Member`, without an invitation ("Adding members directly" below); API keys need `members:write` |
 | PATCH | `/v1/members/{user_id}/profile` | `{title?, phone?, pronouns?, signature_html?}` → `Member`. `user_id` may be `me`; members edit their own; the owner edits anyone's, an admin those of agents and viewers (`403` otherwise). One line each (80, 40, 40 characters, no markup); `signature_html` is the personal signature (design allowlist, template variables except itself, contracts/templates.md). Publishes `member.updated` |
 | PATCH | `/v1/members/{user_id}/availability` | `{availability?: Availability, max_open_tickets?: number \| null /* 1..1000, null clears */}` → `Member`. `user_id` may be `me`. Members set their own `availability`; the owner sets anyone's, an admin those of agents and viewers (`403` otherwise), with `max_open_tickets` (viewers cannot be assigned, so theirs is refused). Publishes `member.updated` |
 | PATCH | `/v1/members/{user_id}/permissions` | admin; `{message_delete: "default"\|"off"\|"own"\|"all"}` → `Member`. Sets which messages this agent may delete, over `settings.message_delete`: `own` their own internal notes, `all` any agent's notes and replies (the way an admin lets an agent delete customer-facing replies), `off` none; `default` follows the workspace again. Only agents take it (`422` otherwise: owners and admins delete any message, viewers none). Audit-logged as `member.permissions_changed`; publishes `member.updated` |
@@ -578,6 +579,15 @@ Core notes:
   closed, and marks the address confirmed only when the link was never copied: after `link`, the new account confirms
   its address by email like any other.
 - Role and list endpoints for API keys: workspace/members/teams read `settings:read`; writes `settings:write`.
+- `members:write` lets an API key manage people, for a system that provisions them: `GET` and `POST /v1/members`, `PATCH` and `DELETE
+  /v1/members/{user_id}`, and list, create, resend and revoke invitations. The key has an admin's reach: agents and viewers
+  only, never an owner or admin (`403`). `settings:write` does not change or remove members. Copying an invitation's link
+  stays with `settings:write`. No preset in the app includes the scope, and AI clients connected with OAuth cannot ask for it.
+- Adding members directly: `POST /v1/members` (admin, or `members:write`) makes someone a member at once and sends no email.
+  An address without an account gets one with no password and an unconfirmed address: only its owner gets in, through a provider
+  that verified the address or a password link, and either confirms it. An existing account joins and keeps its name, once its address is confirmed (`409 email_unverified` before). A pending
+  invitation is settled (its shared mail accounts apply). `409 already_member`; `403 direct_add_disabled` where the instance has
+  `MEMBER_DIRECT_ADD` off, the default with billing configured, since accounts there are shared by unrelated customers.
 - **An API key that speaks as a bot** (`ApiKey.bot_id`): an AI of the team's own that answers customers through the
   API shows and sends as one of the workspace's bots (contracts/bots.md), never as a person. Every reply and note the
   key writes on a ticket (`POST /v1/tickets/{id}/messages`, the first message of `POST /v1/tickets`) has
