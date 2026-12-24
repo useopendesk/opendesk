@@ -5,11 +5,11 @@
 // keeps it, and replaces what the server holds. Who it goes to (To, Cc, Bcc) and the address it
 // goes from are saved with it; the server gives back only an address that can still send.
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { api, type ReplyDraftBody } from "@/lib/api/endpoints";
 import type { ReplyDraft } from "@/lib/api/types";
-import { q } from "@/lib/queries";
+import { q, qk } from "@/lib/queries";
 import type { PersonalFrom } from "./personalFrom";
 
 const SAVE_DELAY_MS = 800;
@@ -97,15 +97,20 @@ export function useReplyDraftSync({
   }, [enabled, isPending, data, ticketId, ticketMailboxId]);
 
   const pending = useRef<Snap | null>(null);
+  const qc = useQueryClient();
   const push = useCallback((p: Snap) => {
     if (scheduled.current) return;
     const k = keyOf(p.html, p.attachmentIds, p.extras);
     if (synced.get(p.ticketId) === k) return;
     synced.set(p.ticketId, k);
     const req = k ? api.tickets.replyDraft.save(p.ticketId, { body_html: p.html, attachment_ids: p.attachmentIds, ...p.extras }) : api.tickets.replyDraft.discard(p.ticketId);
-    // A failed save is retried by the next change; the composer still holds the text.
-    Promise.resolve(req).catch(() => synced.delete(p.ticketId));
-  }, []);
+    // A failed save is retried by the next change; the composer still holds the text. A saved one
+    // is what the ticket list shows as my draft under the ticket (the composer read it once, on open).
+    Promise.resolve(req).then(
+      (r) => synced.get(p.ticketId) === k && qc.setQueryData<ReplyDraft | null>(qk.replyDraft(p.ticketId), r && "draft" in r ? r.draft : null),
+      () => synced.delete(p.ticketId),
+    );
+  }, [qc]);
 
   // A moment after I stop typing.
   const extras = recipientsBody(recipients, ticketMailboxId);

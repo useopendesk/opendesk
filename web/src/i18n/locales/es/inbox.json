@@ -91,6 +91,10 @@
     "deleteBody": "El ticket y su conversación se eliminarán para todos en el espacio de trabajo.",
     "hideDetails": "Ocultar detalles",
     "showDetails": "Mostrar detalles",
+    "wholeConversation": "Mostrar toda la conversación",
+    "others_one": "{{count}} mensaje más en este ticket",
+    "others_many": "{{count}} mensajes más en este ticket",
+    "others_other": "{{count}} mensajes más en este ticket",
     "notFound": "Este ticket no existe",
     "notFoundHint": "Puede que se haya eliminado o fusionado.",
     "loadError": "No se pudo cargar este ticket",
@@ -1338,5 +1342,17 @@
       "asked": "pide permiso, queda para un compañero",
       "refused": "no se hizo"
     }
+  },
+  "conversation": {
+    "you": "Tú",
+    "label": "Mensajes del ticket {{number}}",
+    "show": "Mostrar los mensajes del ticket {{number}}",
+    "hide": "Ocultar los mensajes del ticket {{number}}",
+    "inbound": "Recibido",
+    "outbound": "Enviado",
+    "note": "Nota",
+    "draft": "Borrador",
+    "files": "Con adjuntos",
+    "noText": "Sin texto"
   }
 }

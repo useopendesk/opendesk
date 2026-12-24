@@ -308,6 +308,12 @@
       "beside": "Lista junto al correo",
       "hidden": "Correo a todo el ancho"
     },
+    "readingView": {
+      "label": "Mensaje elegido en una lista",
+      "hint": "Cuando los mensajes de una conversación o de un ticket aparecen bajo su fila en la lista, elegir uno abre solo ese mensaje, como en Outlook, o toda la conversación en ese punto. El botón junto a Atrás lo cambia en cualquier momento, y tu elección te sigue en cada navegador.",
+      "message": "Solo ese mensaje",
+      "conversation": "Toda la conversación"
+    },
     "properties": {
       "label": "Propiedades del ticket",
       "hint": "Estado, prioridad, responsable, equipo y etiquetas en la columna de detalles, o en una barra sobre la conversación, editados ahí mismo. En la barra, la columna de detalles empieza por el cliente y por lo que tus apps saben de esa persona.",

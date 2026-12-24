@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import { playAlert, setAlertSound, setSoundPref, useAlertSound, useSoundPrefs, type AlertSound, type SoundPref } from "@/lib/alertSound";
 import { api } from "@/lib/api/endpoints";
-import type { MailListPlace, MemberProfile, User } from "@/lib/api/types";
+import type { MailListPlace, MemberProfile, ReadingView, User } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { setAssigneeDisplay, setShowLastNote, useAssigneeDisplay, useShowLastNote, type AssigneeDisplay } from "@/lib/listDisplay";
 import { useMyAvatar } from "@/lib/pictures";
@@ -189,6 +189,7 @@ export default function Profile() {
         <ConversationLayout />
         <ConversationWidthSetting />
         <MailListSetting />
+        <ReadingViewSetting />
         <TicketPropertiesSetting />
         <NextTicketSetting />
         <AlwaysShowImagesSetting />
@@ -364,6 +365,28 @@ function MailListSetting() {
         options={[
           { value: "beside", label: t("profile.mailList.beside") },
           { value: "hidden", label: t("profile.mailList.hidden") },
+        ]}
+      />
+    </Row>
+  );
+}
+
+/** What a message picked among a conversation's lines in the Mail or ticket list opens: itself alone, or the whole conversation. */
+function ReadingViewSetting() {
+  const { t } = useTranslation("settings");
+  const prefs = useSidebarPrefs();
+  const save = useSaveSidebarPrefs();
+  return (
+    <Row label={t("profile.readingView.label")} description={t("profile.readingView.hint")} htmlFor="reading-view">
+      <Select<ReadingView>
+        id="reading-view"
+        aria-label={t("profile.readingView.label")}
+        value={prefs.reading_view}
+        onChange={(v) => save.mutate({ ...prefs, reading_view: v })}
+        className="w-60"
+        options={[
+          { value: "message", label: t("profile.readingView.message") },
+          { value: "conversation", label: t("profile.readingView.conversation") },
         ]}
       />
     </Row>

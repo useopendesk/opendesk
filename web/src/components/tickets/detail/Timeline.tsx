@@ -37,8 +37,15 @@ const usePointedAt = create<{ id: string | null; at: number }>(() => ({ id: null
 
 /** Shows a message in the timeline (a side conversation in the sidebar points at its latest). */
 export function showInTimeline(messageId: string) {
-  usePointedAt.setState({ id: messageId, at: Date.now() });
+  const at = Date.now();
+  usePointedAt.setState({ id: messageId, at });
+  // An ask no timeline could answer (its ticket never opened, or its message never came) lapses,
+  // so the message does not ring when its ticket opens later.
+  setTimeout(() => usePointedAt.getState().at === at && usePointedAt.setState({ id: null }), 8000);
 }
+
+/** The message something asked the timeline to show, while that ask stands. */
+export const usePointedTimelineId = () => usePointedAt((s) => s.id);
 
 /** A user in activity data: a UserRef, or a user id (resolved through the members list). */
 function ref(v: unknown, members: Member[] | undefined): UserRef | null {
@@ -495,6 +502,7 @@ export function Timeline({
   threads,
   threadActions,
   visitorReadAt,
+  only,
 }: {
   ticketId: string;
   messages: Message[] | undefined;
@@ -517,6 +525,11 @@ export function Timeline({
   threadActions?: ThreadActions;
   /** A chat's: when its visitor last read it in the widget (null: not yet); undefined for other channels. */
   visitorReadAt?: string | null;
+  /**
+   * A message shown alone (the member's reading view): the rest of the ticket is in the list beside
+   * it. The timeline still knows every message, so threads, sends and live replies read the whole.
+   */
+  only?: string | null;
 }) {
   const { t } = useTranslation("indicators");
   // Messages to the customer's side and the team's (Settings → Profile → Appearance); activity stays full width.
@@ -546,23 +559,31 @@ export function Timeline({
       ...(messages ?? []).map((m) => ({ kind: "message" as const, at: m.created_at, m })),
       ...(activities ?? []).map((a) => ({ kind: "activity" as const, at: a.created_at, a })),
     ];
+    if (only) return out.filter((it) => it.kind === "message" && it.m.id === only);
     return out.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
-  }, [messages, activities]);
+  }, [messages, activities, only]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef<Stick | null>(null);
   const reduced = useReducedMotion();
   const pointed = usePointedAt();
+  const count = items.length;
+  // A message picked in the list may belong to a ticket that is only opening: its timeline
+  // looks for it once its messages are in, and lets an ask that found nothing lapse.
+  const shown = useRef(0);
   useEffect(() => {
-    if (!pointed.id) return;
+    if (!pointed.id || shown.current === pointed.at || Date.now() - pointed.at > 8000) return;
+    const el = scroller.current?.querySelector(`[id="m-${pointed.id}"]`);
+    if (!el) return;
+    shown.current = pointed.at;
     // A message further up was asked for: the timeline no longer holds the latest one.
     stick.current?.release();
-    scroller.current?.querySelector(`[id="m-${pointed.id}"]`)?.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
-    const id = setTimeout(() => usePointedAt.setState({ id: null }), 1400);
-    return () => clearTimeout(id);
-  }, [pointed, reduced]);
-  const count = items.length;
+    el.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    // The ring fades on its own; a newer ask keeps its own.
+    const at = pointed.at;
+    setTimeout(() => usePointedAt.getState().at === at && usePointedAt.setState({ id: null }), 1400);
+  }, [pointed, reduced, count, loading]);
   // Items present when the conversation first showed stay still; later ones rise in.
   const seen = useRef<Set<string> | null>(null);
   const sentBodies = useRef(new Set<string>());
@@ -669,7 +690,7 @@ export function Timeline({
             );
           })
         )}
-        {!loading && <LiveAgentReply ticketId={ticketId} messages={messages} className={sideClass("team", conversation)} />}
+        {!loading && !only && <LiveAgentReply ticketId={ticketId} messages={messages} className={sideClass("team", conversation)} />}
         <TypingIndicator ticketId={ticketId} contactName={contactName} />
       </div>
     </div>

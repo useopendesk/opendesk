@@ -301,6 +301,12 @@
       "beside": "Liste neben der E-Mail",
       "hidden": "E-Mail in voller Breite"
     },
+    "readingView": {
+      "label": "Nachricht aus der Liste",
+      "hint": "Stehen die Nachrichten einer Unterhaltung oder eines Tickets unter ihrer Zeile in der Liste, öffnet ein Klick auf eine davon nur diese Nachricht, wie in Outlook, oder die ganze Unterhaltung an dieser Stelle. Die Schaltfläche neben Zurück wechselt jederzeit, und Ihre Wahl gilt in jedem Browser.",
+      "message": "Nur diese Nachricht",
+      "conversation": "Die ganze Unterhaltung"
+    },
     "properties": {
       "label": "Ticket-Eigenschaften",
       "hint": "Status, Priorität, Zuständige Person, Team und Labels in der Detailspalte oder in einer Leiste über der Unterhaltung, direkt bearbeitbar. Mit der Leiste beginnt die Detailspalte mit dem Kunden und dem, was deine Apps über ihn wissen.",

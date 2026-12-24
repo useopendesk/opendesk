@@ -75,6 +75,8 @@ export const SHORTCUTS = def([
   { id: "tickets.up", keys: "arrowup", scope: "tickets", needs: "tickets", apart: "ticket" },
   { id: "tickets.open", keys: "o", scope: "tickets", needs: "tickets" },
   { id: "tickets.enter", keys: "enter", scope: "tickets", needs: "tickets", apart: "ticket" },
+  { id: "tickets.expand", keys: "arrowright", scope: "tickets", needs: "tickets", apart: "ticket" },
+  { id: "tickets.collapse", keys: "arrowleft", scope: "tickets", needs: "tickets", apart: "ticket" },
   { id: "tickets.select", keys: "x", scope: "tickets", needs: "tickets" },
   { id: "tickets.selectAll", keys: "mod+a", scope: "tickets", needs: "tickets" },
   { id: "tickets.solve", keys: "e", scope: "tickets", needs: "tickets", apart: "ticket" },

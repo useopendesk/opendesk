@@ -91,6 +91,9 @@
     "deleteBody": "The ticket and its conversation will be deleted for everyone in the workspace.",
     "hideDetails": "Hide details",
     "showDetails": "Show details",
+    "wholeConversation": "Show the whole conversation",
+    "others_one": "{{count}} more message on this ticket",
+    "others_other": "{{count}} more messages on this ticket",
     "notFound": "This ticket doesn't exist",
     "notFoundHint": "It may have been deleted or merged.",
     "loadError": "Couldn't load this ticket",
@@ -1342,5 +1345,17 @@
       "asked": "asks first, left for a teammate",
       "refused": "not done"
     }
+  },
+  "conversation": {
+    "you": "You",
+    "label": "Messages in ticket {{number}}",
+    "show": "Show the messages in ticket {{number}}",
+    "hide": "Hide the messages in ticket {{number}}",
+    "inbound": "Received",
+    "outbound": "Sent",
+    "note": "Note",
+    "draft": "Draft",
+    "files": "Has attachments",
+    "noText": "No text"
   }
 }

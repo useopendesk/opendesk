@@ -59,6 +59,8 @@
       "up": "Předchozí tiket",
       "open": "Otevřít tiket",
       "enter": "Otevřít tiket",
+      "expand": "Zobrazit zprávy tiketu",
+      "collapse": "Skrýt zprávy tiketu",
       "select": "Vybrat tiket",
       "selectAll": "Vybrat všechny tikety",
       "solve": "Vyřešit aktuální tiket",

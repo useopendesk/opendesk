@@ -301,6 +301,12 @@
       "beside": "Liste à côté de l’e-mail",
       "hidden": "E-mail en pleine largeur"
     },
+    "readingView": {
+      "label": "Message choisi dans une liste",
+      "hint": "Quand les messages d’une conversation ou d’un ticket s’affichent sous sa ligne dans la liste, en choisir un ouvre ce message seul, comme dans Outlook, ou toute la conversation à cet endroit. Le bouton à côté de Retour le change à tout moment, et votre choix vous suit dans chaque navigateur.",
+      "message": "Ce message seul",
+      "conversation": "Toute la conversation"
+    },
     "properties": {
       "label": "Propriétés du ticket",
       "hint": "Statut, priorité, responsable, équipe et étiquettes dans la colonne des détails, ou dans une barre au-dessus de la conversation, modifiables sur place. Avec la barre, la colonne des détails commence par le client et ce que vos applications savent de lui.",

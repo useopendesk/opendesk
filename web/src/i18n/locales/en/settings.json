@@ -301,6 +301,12 @@
       "beside": "List beside the email",
       "hidden": "Email full width"
     },
+    "readingView": {
+      "label": "Message picked in a list",
+      "hint": "When the messages of a conversation or ticket show under its row in the list, picking one opens that message alone, as in Outlook, or the whole conversation at it. The button next to Back switches it any time, and your choice follows you to every browser.",
+      "message": "That message alone",
+      "conversation": "The whole conversation"
+    },
     "properties": {
       "label": "Ticket properties",
       "hint": "Status, priority, assignee, team and labels in the details column, or in a bar above the conversation, edited in place. In the bar, the details column starts with the customer and what your apps know about them.",

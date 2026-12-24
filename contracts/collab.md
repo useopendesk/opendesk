@@ -1269,6 +1269,7 @@ interface SidebarPrefs {
   show_waiting_chats: boolean  // default false: the red row on top of Inbox while visitors wait in live chat with nobody on it ("Waiting chats")
   ticket_details: { folded: string[] } | null  // the folded sections of a ticket's details column ("Ticket details"); null until first saved
   mail_list: "beside" | "hidden"  // default "beside": Mail's list while a conversation is open on a wide screen ("People")
+  reading_view: "message" | "conversation"  // default "message": a message picked among a conversation's or ticket's lines in the list opens alone, or in its whole conversation
 }
 
 interface SidebarSection {

@@ -60,12 +60,18 @@ const (
 	MailListHidden = "hidden"
 )
 
+// How an open conversation shows a message picked in its list (SidebarPrefs.ReadingView).
+const (
+	ReadingMessage      = "message"
+	ReadingConversation = "conversation"
+)
+
 // defaultSidebar is the sidebar of a member who never arranged it.
 func defaultSidebar() SidebarPrefs {
 	return SidebarPrefs{Order: slices.Clone(SidebarSectionIDs), Hidden: []string{},
 		Pinned: []SidebarPin{}, ExpandedAccounts: []string{}, MarkReadOnOpen: true, UnifiedInbox: true,
 		Badges: map[string]string{}, MailTabs: defaultMailTabs(), AutoPins: []string{}, Sections: []SidebarSection{},
-		RowOrder: map[string][]string{}, Names: map[string]string{}, Icons: map[string]string{}, ShowWaitingChats: new(bool), MailList: new(MailListBeside)}
+		RowOrder: map[string][]string{}, Names: map[string]string{}, Icons: map[string]string{}, ShowWaitingChats: new(bool), MailList: new(MailListBeside), ReadingView: new(ReadingMessage)}
 }
 
 // wikiRow is the wiki home's row in the More section (row key as in SidebarPrefs.Hidden).
@@ -130,6 +136,9 @@ func (p SidebarPrefs) normalized() SidebarPrefs {
 	}
 	if p.MailList == nil || (*p.MailList != MailListBeside && *p.MailList != MailListHidden) {
 		p.MailList = new(MailListBeside)
+	}
+	if p.ReadingView == nil || (*p.ReadingView != ReadingMessage && *p.ReadingView != ReadingConversation) {
+		p.ReadingView = new(ReadingMessage)
 	}
 	for i := range p.Sections {
 		if p.Sections[i].Items == nil {
@@ -248,8 +257,8 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 			}
 			// A client that does not know the numbers, the tabs, the pins added by themselves,
 			// the member's own sections, their row order, names, icons, the waiting chats row,
-			// the mail list's place or the ticket details column leaves them as saved.
-			if in.Body.Badges == nil || in.Body.MailTabs == nil || in.Body.AutoPins == nil || in.Body.Sections == nil || in.Body.RowOrder == nil || in.Body.Names == nil || in.Body.Icons == nil || in.Body.ShowWaitingChats == nil || in.Body.MailList == nil || in.Body.TicketDetails == nil {
+			// the mail list's place, the reading view or the ticket details column leaves them as saved.
+			if in.Body.Badges == nil || in.Body.MailTabs == nil || in.Body.AutoPins == nil || in.Body.Sections == nil || in.Body.RowOrder == nil || in.Body.Names == nil || in.Body.Icons == nil || in.Body.ShowWaitingChats == nil || in.Body.MailList == nil || in.Body.ReadingView == nil || in.Body.TicketDetails == nil {
 				saved, err := s.loadSidebar(ctx, p.WorkspaceID, p.UserID)
 				if err != nil {
 					return nil, httpx.Wrap(err)
@@ -283,6 +292,9 @@ func (s *service) registerSidebarRoutes(api huma.API) {
 				}
 				if in.Body.MailList == nil {
 					in.Body.MailList = saved.MailList
+				}
+				if in.Body.ReadingView == nil {
+					in.Body.ReadingView = saved.ReadingView
 				}
 			}
 			prefs := in.Body.normalized()

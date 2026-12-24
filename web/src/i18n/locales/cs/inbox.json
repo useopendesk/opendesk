@@ -91,6 +91,11 @@
     "deleteBody": "Tiket i jeho konverzace budou smazány pro všechny ve workspace.",
     "hideDetails": "Skrýt podrobnosti",
     "showDetails": "Zobrazit podrobnosti",
+    "wholeConversation": "Zobrazit celou konverzaci",
+    "others_one": "{{count}} další zpráva v tomto tiketu",
+    "others_few": "{{count}} další zprávy v tomto tiketu",
+    "others_many": "{{count}} další zprávy v tomto tiketu",
+    "others_other": "{{count}} dalších zpráv v tomto tiketu",
     "notFound": "Tento tiket neexistuje",
     "notFoundHint": "Mohl být smazán nebo sloučen.",
     "loadError": "Tento tiket se nepodařilo načíst",
@@ -1367,5 +1372,17 @@
       "asked": "vyžaduje schválení, čeká na kolegu",
       "refused": "neprovedeno"
     }
+  },
+  "conversation": {
+    "you": "Vy",
+    "label": "Zprávy v tiketu {{number}}",
+    "show": "Zobrazit zprávy v tiketu {{number}}",
+    "hide": "Skrýt zprávy v tiketu {{number}}",
+    "inbound": "Přijato",
+    "outbound": "Odesláno",
+    "note": "Poznámka",
+    "draft": "Koncept",
+    "files": "S přílohami",
+    "noText": "Bez textu"
   }
 }

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { tone } from "@/lib/tones";
 import { Badge } from "@/components/ui/badge";
 import { q, qk, upsertInList } from "@/lib/queries";
+import { useSaveSidebarPrefs, useSidebarPrefs } from "@/lib/collab/hooks";
 import { api } from "@/lib/api/endpoints";
 import { isApiError } from "@/lib/api/client";
 import { realtime } from "@/lib/realtime/manager";
@@ -32,7 +33,7 @@ import { copyText } from "@/components/ui/copy-button";
 import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "../bits";
 import { useOllieNote } from "../ollie";
 import { aiDecisions } from "@/lib/decisions";
-import type { Message, Thread, Ticket, TicketStatus } from "@/lib/api/types";
+import type { Message, ReadingView, Thread, Ticket, TicketStatus } from "@/lib/api/types";
 import { Morph } from "@/components/motion";
 import { CheckBurst } from "../CheckBurst";
 import { intent } from "../motion";
@@ -41,7 +42,7 @@ import { usePageCrumb } from "@/app/useBreadcrumbs";
 import { useMarkTicketNotificationsRead } from "@/app/notificationRead";
 import { useTicketViewers } from "../presence";
 import { useDeleteTicket, useUpdateTicket } from "../useTicketActions";
-import { Timeline } from "./Timeline";
+import { showInTimeline, Timeline, usePointedTimelineId } from "./Timeline";
 import { Composer, type ComposerHandle } from "./Composer";
 import { TicketProperties, TicketPropertiesBar, type PropPicker } from "./TicketProperties";
 import { useTicketPropertiesPlace } from "@/lib/ticketPropertiesPlace";
@@ -101,6 +102,16 @@ function SubjectEditor({ value, onSave, disabled }: { value: string; onSave: (v:
   );
 }
 
+/**
+ * The message picked among a ticket's lines in the list (a draft line picks none), and the one shown
+ * alone: with the "message" reading view, the rest of the ticket stays in the list beside it and the
+ * line above the message brings all of it back. A ticket of one message has nothing to switch.
+ */
+export function readingOf(messages: Message[] | undefined, picked: string | null | undefined, view: ReadingView) {
+  const m = picked && messages && messages.length > 1 ? messages.find((x) => x.id === picked) : undefined;
+  return { picked: m, solo: view === "message" ? m : undefined };
+}
+
 export default function TicketDetail({
   ticketId,
   onClose,
@@ -108,6 +119,7 @@ export default function TicketDetail({
   onNext,
   position,
   onSent,
+  picked,
 }: {
   ticketId: string;
   onClose: () => void;
@@ -116,6 +128,11 @@ export default function TicketDetail({
   position?: { index: number; total: number };
   /** A send that sets a status (Composer onSent); true when the page moves on from the ticket. */
   onSent?: (t: Ticket, status: TicketStatus, heldMs: number) => boolean;
+  /**
+   * The message picked among the ticket's lines in the list, while the list shows them. The member's
+   * reading view (SidebarPrefs.reading_view) shows it alone, Outlook's way, or the whole conversation.
+   */
+  picked?: string | null;
 }) {
   // The URL may carry the uuid or the ticket number; messages need the uuid.
   const ticket = useQuery(q.ticket(ticketId));
@@ -123,6 +140,27 @@ export default function TicketDetail({
   const messages = useQuery({ ...q.messages(realId), enabled: !!realId });
   const activities = useQuery({ ...q.activities(realId), enabled: !!realId });
   const threads = useQuery({ ...q.threads(realId), enabled: !!realId });
+  const prefs = useSidebarPrefs();
+  const savePrefs = useSaveSidebarPrefs();
+  const toggleReading = () => {
+    // Showing all of it only for a jump: back to the picked message alone, as the member chose.
+    if (reading.solo && !solo) return setWholeFor(null);
+    const to = prefs.reading_view === "message" ? "conversation" : "message";
+    savePrefs.mutate({ ...prefs, reading_view: to });
+    // The whole conversation opens where the picked message is, not at its end.
+    if (to === "conversation" && picked) showInTimeline(picked);
+  };
+  const reading = readingOf(messages.data, picked, prefs.reading_view);
+  const pickedMessage = reading.picked;
+  // A jump to another message of the ticket (a side conversation's, from the details column) shows
+  // the whole conversation for this pick, without changing the member's choice.
+  const pointedId = usePointedTimelineId();
+  const [wholeFor, setWholeFor] = useState<string | null>(null);
+  useEffect(() => setWholeFor(null), [picked]);
+  useEffect(() => {
+    if (reading.solo && pointedId && pointedId !== reading.solo.id && messages.data?.some((m) => m.id === pointedId)) setWholeFor(reading.solo.id);
+  }, [pointedId, reading.solo, messages.data]);
+  const solo = reading.solo && wholeFor !== reading.solo.id ? reading.solo : undefined;
   const role = useRole();
   const canEdit = atLeast(role, "agent");
   const qc = useQueryClient();
@@ -188,10 +226,13 @@ export default function TicketDetail({
   useDocumentTitle(t ? `#${t.number} ${t.subject}` : null);
   usePageCrumb(t ? `#${t.number}` : null);
 
-  // Opened with r from the list: start the reply right away.
+  // Opened with r from the list, or my draft picked under the ticket there: the reply, right away.
   useEffect(() => {
-    if (t && canEdit && intent.take(t.id, t.number)) composer.current?.focus("reply");
-  }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!t || !canEdit) return;
+    const take = () => intent.take(t.id, t.number) && composer.current?.focus("reply");
+    take();
+    return intent.subscribe(take);
+  }, [t?.id, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Seeing the ticket reads its notifications, so they are never emailed.
   useMarkTicketNotificationsRead(realId);
@@ -369,6 +410,11 @@ export default function TicketDetail({
             </span>
           )}
         </div>
+        {pickedMessage && (
+          <Tooltip content={tr("detail.wholeConversation")}>
+            <Button variant="ghost" size="sm" square aria-label={tr("detail.wholeConversation")} aria-pressed={!solo} onClick={toggleReading} icon={<MessagesSquare className="size-4" />} className={cn(!solo && "text-fg")} />
+          </Tooltip>
+        )}
         <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {t ? (
@@ -501,6 +547,16 @@ export default function TicketDetail({
       {t?.channel === "chat" && <ChatPresence ticket={t} />}
       <div ref={rowRef} className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
+          {solo && messages.data && (
+            <button
+              type="button"
+              onClick={toggleReading}
+              className="relative mx-4 mt-2 flex h-7 shrink-0 items-center justify-center text-[11.5px] text-fg-3 outline-none hover:text-fg focus-visible:text-fg"
+            >
+              <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-line" />
+              <span className="relative rounded-full border border-line bg-surface px-2.5 py-0.5">{tr("detail.others", { count: messages.data.length - 1 })}</span>
+            </button>
+          )}
           <Timeline
             ticketId={realId}
             messages={messages.data}
@@ -516,6 +572,7 @@ export default function TicketDetail({
             threads={threads.data}
             threadActions={threadActions}
             visitorReadAt={t?.channel === "chat" ? (t.visitor_read_at ?? null) : undefined}
+            only={solo?.id}
           />
           {t && <AIWorkingLine ticket={t} className={canEdit ? undefined : "pb-3"} />}
           {t && canEdit && <Composer ref={composer} ticket={t} onSent={onSent && ((status, heldMs) => !refused(status) && onSent(t, status, heldMs))} />}
