@@ -402,7 +402,7 @@ func (s *svc) registerInvitations(api huma.API) {
 					}
 				}
 				if tag.RowsAffected() == 1 {
-					if err := applyInvitationSetup(ctx, tx, p, wid, id, auth.Role(role), setup); err != nil {
+					if err := applyInvitationSetup(ctx, tx, p, wid, id, p.UserID, auth.Role(role), setup); err != nil {
 						return err
 					}
 					mem, err := loadMember(ctx, tx, wid, p.UserID)

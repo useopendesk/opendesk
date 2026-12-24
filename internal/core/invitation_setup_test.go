@@ -136,3 +136,40 @@ func TestInvitationSetupGuards(t *testing.T) {
 		t.Fatal("expired setup revived")
 	}
 }
+
+func TestAddingAnInvitedMemberAppliesTheirSetup(t *testing.T) {
+	f := newTeamFixture(t)
+	team := uuid.New()
+	f.exec(`INSERT INTO teams(id,workspace_id,name) VALUES($1,$2,'Support')`, team, f.wid)
+	f.exec(`INSERT INTO team_members(team_id,user_id,role) VALUES($1,$2,'member')`, team, f.agentID)
+	f.exec(`UPDATE members SET max_open_tickets = 12 WHERE workspace_id = $1 AND user_id = $2`, f.wid, f.agentID)
+	key, _ := f.keyClient("members:write")
+	for _, tc := range []struct {
+		role, seat string
+		capped     bool
+	}{{"agent", "member", true}, {"viewer", "observer", false}} {
+		email := uniqueEmail(t, tc.role)
+		inv := f.owner.do("POST", "/v1/invitations", map[string]any{"email": email, "role": "agent", "setup": map[string]any{
+			"from_user_id": f.agentID, "teams": []map[string]any{{"id": team, "role": "member"}}, "max_open_tickets": 12}})
+		if inv.Status != 201 {
+			t.Fatalf("invite: %d %s", inv.Status, inv.Raw)
+		}
+		if r := key.do("POST", "/v1/members", map[string]any{"email": email, "role": tc.role}); r.Status != 201 {
+			t.Fatalf("add: %d %s", r.Status, r.Raw)
+		}
+		uid := f.e.userID(email)
+		var n int
+		f.scalar(`SELECT count(*) FROM team_members WHERE team_id=$1 AND user_id=$2 AND role=$3`, &n, team, uid, tc.seat)
+		if n != 1 {
+			t.Fatalf("added as %s: want a %s seat", tc.role, tc.seat)
+		}
+		f.scalar(`SELECT count(*) FROM members WHERE workspace_id=$1 AND user_id=$2 AND (max_open_tickets IS NOT DISTINCT FROM 12) = $3`, &n, f.wid, uid, tc.capped)
+		if n != 1 {
+			t.Fatalf("added as %s: wrong ticket limit", tc.role)
+		}
+		f.scalar(`SELECT count(*) FROM invitations WHERE id=$1 AND accepted_at IS NOT NULL AND member_setup IS NULL`, &n, inv.str("id"))
+		if n != 1 {
+			t.Fatal("settled invitation retained the setup")
+		}
+	}
+}

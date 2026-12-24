@@ -161,7 +161,7 @@ The answer is `201` with the member, who can be assigned tickets right away. No 
 
 - If the address has no opendesk account, one is created without a password. The person signs in with your [OIDC provider](/self-hosting/oauth-apps/#github-and-oidc-sign-in), or sets a password from **Forgot password** on the sign-in page. The provider must report the same email address as verified.
 - If the address already has an account on the instance, that account joins and keeps its own name. If the account never confirmed its address, the answer is `409` with code `email_unverified`: send an invitation instead.
-- If the person had a pending invitation, it is settled.
+- If the person had a pending invitation, it is settled: they get the mail accounts shared with it and the teammate setup it carried.
 - If they are already a member, the answer is `409` with code `already_member`.
 
 This is for self-hosted instances, where it is on by default (`MEMBER_DIRECT_ADD`). On opendesk Cloud the answer is `403` with code `direct_add_disabled`: send an invitation instead.

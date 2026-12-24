@@ -111,7 +111,9 @@ func saveInvitationSetup(ctx context.Context, tx pgx.Tx, p *auth.Principal, role
 	return snapshot, err
 }
 
-func applyInvitationSetup(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid, invitation uuid.UUID, role auth.Role, setup *savedSetup) error {
+// applyInvitationSetup gives uid the setup its invitation carried. p is who made them a
+// member: the person themselves, or whoever added them directly.
+func applyInvitationSetup(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid, invitation, uid uuid.UUID, role auth.Role, setup *savedSetup) error {
 	if setup == nil {
 		return nil
 	}
@@ -128,7 +130,7 @@ func applyInvitationSetup(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid
 	for _, team := range teams {
 		tag, err := tx.Exec(ctx, `INSERT INTO team_members (team_id, user_id, role)
 			SELECT $1, $2, $3 WHERE (SELECT count(*) FROM team_members WHERE team_id = $1) < $4
-			ON CONFLICT DO NOTHING`, team.ID, p.UserID, team.Role, maxTeamMembers)
+			ON CONFLICT DO NOTHING`, team.ID, uid, team.Role, maxTeamMembers)
 		if err != nil {
 			return err
 		}
@@ -147,17 +149,17 @@ func applyInvitationSetup(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid
 			return err
 		}
 		if err := audit.Log(ctx, tx, p, wid, "team.joined", "team", &team.ID,
-			map[string]any{"role": team.Role, "invitation_id": invitation, "private": false}); err != nil {
+			map[string]any{"role": team.Role, "user_id": uid, "invitation_id": invitation, "private": false}); err != nil {
 			return err
 		}
 	}
 	if setup.MaxOpenTickets != nil && role != auth.RoleViewer {
-		if _, err := tx.Exec(ctx, `UPDATE members SET max_open_tickets = $3 WHERE workspace_id = $1 AND user_id = $2`, wid, p.UserID, setup.MaxOpenTickets); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE members SET max_open_tickets = $3 WHERE workspace_id = $1 AND user_id = $2`, wid, uid, setup.MaxOpenTickets); err != nil {
 			return err
 		}
 	}
 	if setup.Layout != nil {
-		return collab.ApplyInvitedSidebar(ctx, tx, wid, p.UserID, joined, *setup.Layout)
+		return collab.ApplyInvitedSidebar(ctx, tx, wid, uid, joined, *setup.Layout)
 	}
 	return nil
 }

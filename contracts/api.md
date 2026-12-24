@@ -607,7 +607,7 @@ Core notes:
 - Adding members directly: `POST /v1/members` (admin, or `members:write`) makes someone a member at once and sends no email.
   An address without an account gets one with no password and an unconfirmed address: only its owner gets in, through a provider
   that verified the address or a password link, and either confirms it. An existing account joins and keeps its name, once its address is confirmed (`409 email_unverified` before). A pending
-  invitation is settled (its shared mail accounts apply). `409 already_member`; `403 direct_add_disabled` where the instance has
+  invitation is settled (its shared mail accounts and its `setup` apply, the setup narrowed to the role they are added with). `409 already_member`; `403 direct_add_disabled` where the instance has
   `MEMBER_DIRECT_ADD` off, the default with billing configured, since accounts there are shared by unrelated customers.
 - **An API key that speaks as a bot** (`ApiKey.bot_id`): an AI of the team's own that answers customers through the
   API shows and sends as one of the workspace's bots (contracts/bots.md), never as a person. Every reply and note the
