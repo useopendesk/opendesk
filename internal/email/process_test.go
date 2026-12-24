@@ -462,3 +462,83 @@ func TestImportedHistoryThreadsAndDedupes(t *testing.T) {
 		t.Fatalf("imported ticket after the reply: %s, %d messages", got.Status, got.MessageCount)
 	}
 }
+
+// A mailbox's own group passes on a strict sender's mail under the group's name: the
+// writer is the customer, the copy is not noise, and the same message arriving straight
+// at the mailbox too stays one message.
+func TestOwnGroupRewrittenSender(t *testing.T) {
+	w := newWorld(t)
+	m := w.mailbox(InboundForwarding, OutboundSystem, func(m *mailboxRow, _ *credentials) {
+		m.Aliases = []string{"info@acme.test"}
+	})
+	writer := customer()
+	id := "<grp" + crypto.RandomString(6) + "@customer.test>"
+	group := "Authentication-Results: mx.in.test; spf=pass; dmarc=pass header.from=acme.test\r\nFrom: \"'Dee Writer' via info\" <info@acme.test>\r\nReply-To: Dee Writer <" + writer + ">\r\nTo: " + m.Email +
+		"\r\nPrecedence: list\r\nMailing-list: list info@acme.test\r\nList-ID: <info.acme.test>\r\nX-Original-Sender: " + writer +
+		"\r\nSubject: Community night\r\nMessage-ID: " + id + "\r\n\r\nHello there\r\n"
+	if st, reason := w.inbound(w.receive(m, group)); st != "processed" {
+		t.Fatalf("group copy: %s %s", st, reason)
+	}
+	var from, name string
+	if err := w.d.DB.Pool.QueryRow(w.ctx, `SELECT c.email, c.name FROM tickets t JOIN contacts c ON c.id = t.contact_id WHERE t.workspace_id = $1`, w.wid).Scan(&from, &name); err != nil {
+		t.Fatal(err)
+	}
+	if from != writer || name != "Dee Writer" {
+		t.Fatalf("customer is %q %q, want the writer", from, name)
+	}
+	direct := "From: Dee Writer <" + writer + ">\r\nTo: info@acme.test\r\nSubject: Community night\r\nMessage-ID: " + id + "\r\n\r\nHello there\r\n"
+	if st, reason := w.inbound(w.receive(m, direct)); st != "ignored" || reason != "duplicate" {
+		t.Fatalf("direct copy after the group's: %s %s", st, reason)
+	}
+	if n := w.count(`SELECT count(*) FROM messages WHERE workspace_id = $1`, w.wid); n != 1 {
+		t.Fatalf("messages: %d, want 1", n)
+	}
+	// Only the mailbox's own group names a writer: a foreign list is still noise, and
+	// X-Original-Sender on mail that is not from the group changes nothing.
+	foreign := "From: news@shop.test\r\nTo: " + m.Email + "\r\nPrecedence: list\r\nList-ID: <deals.shop.test>\r\nX-Original-Sender: " + customer() +
+		"\r\nSubject: Sale\r\nMessage-ID: <f" + crypto.RandomString(5) + "@a.test>\r\n\r\nbody\r\n"
+	if st, reason := w.inbound(w.receive(m, foreign)); st != "ignored" || reason != "precedence" {
+		t.Fatalf("foreign list: %s %s", st, reason)
+	}
+	other := customer()
+	plain := "From: " + other + "\r\nTo: " + m.Email + "\r\nX-Original-Sender: " + customer() + "\r\nSubject: Hi\r\nMessage-ID: <p" + crypto.RandomString(5) + "@a.test>\r\n\r\nbody\r\n"
+	w.receive(m, plain)
+	if n := w.count(`SELECT count(*) FROM messages WHERE workspace_id = $1 AND from_email = $2`, w.wid, other); n != 1 {
+		t.Fatalf("plain mail sender changed")
+	}
+}
+
+// The copy sent straight to the mailbox arrives first, then the group's: one message.
+func TestOwnGroupCopyAfterDirect(t *testing.T) {
+	w := newWorld(t)
+	m := w.mailbox(InboundForwarding, OutboundSystem, func(m *mailboxRow, _ *credentials) {
+		m.Aliases = []string{"info@acme.test"}
+	})
+	writer := customer()
+	id := "<grp" + crypto.RandomString(6) + "@customer.test>"
+	w.receive(m, "From: Dee Writer <"+writer+">\r\nTo: info@acme.test\r\nSubject: Hi\r\nMessage-ID: "+id+"\r\n\r\nHello\r\n")
+	group := "Authentication-Results: mx.in.test; spf=pass; dmarc=pass header.from=acme.test\r\nFrom: \"'Dee Writer' via info\" <info@acme.test>\r\nReply-To: Dee Writer <" + writer + ">\r\nTo: info@acme.test" +
+		"\r\nPrecedence: list\r\nList-ID: <info.acme.test>\r\nX-Original-Sender: " + writer + "\r\nSubject: Hi\r\nMessage-ID: " + id + "\r\n\r\nHello\r\n"
+	if st, reason := w.inbound(w.receive(m, group)); st != "ignored" || reason != "duplicate" {
+		t.Fatalf("group copy after the direct one: %s %s", st, reason)
+	}
+}
+
+// Group headers on mail that did not pass sender authentication name nobody: anyone can
+// write X-Original-Sender, so the group's own address stays the sender.
+func TestOwnGroupSenderNeedsAuth(t *testing.T) {
+	w := newWorld(t)
+	m := w.mailbox(InboundForwarding, OutboundSystem, func(m *mailboxRow, _ *credentials) {
+		m.Aliases = []string{"info@acme.test"}
+	})
+	victim := customer()
+	for _, auth := range []string{"", "Authentication-Results: mx.in.test; dmarc=fail header.from=acme.test\r\n",
+		"Authentication-Results: relay.test; dmarc=pass header.from=acme.test\r\n"} {
+		raw := auth + "From: \"'Vic' via info\" <info@acme.test>\r\nTo: " + m.Email + "\r\nPrecedence: list\r\nList-ID: <info.acme.test>\r\nX-Original-Sender: " + victim +
+			"\r\nSubject: Change my card\r\nMessage-ID: <s" + crypto.RandomString(6) + "@evil.test>\r\n\r\nbody\r\n"
+		w.receive(m, raw)
+	}
+	if n := w.count(`SELECT count(*) FROM messages WHERE workspace_id = $1 AND from_email = $2`, w.wid, victim); n != 0 {
+		t.Fatalf("unauthenticated group headers named the victim on %d messages", n)
+	}
+}
