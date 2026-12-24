@@ -288,6 +288,10 @@
       "label": "Conversation layout",
       "hint": "The customer's messages on the left, your team's replies and notes on the right, like a chat. Full width on a narrow screen."
     },
+    "highContrast": {
+      "label": "Higher contrast",
+      "hint": "Customer messages get a darker, thicker border and a soft shadow, so they stand out from your team's replies and notes. On this browser."
+    },
     "textSize": {
       "label": "Text size",
       "hint": "Makes everything in opendesk larger and easier to read, on this browser. Your browser's zoom works too.",

@@ -295,6 +295,10 @@
       "label": "Diseño de la conversación",
       "hint": "Los mensajes del cliente a la izquierda, y las respuestas y notas de tu equipo a la derecha, como un chat. A ancho completo en una pantalla estrecha."
     },
+    "highContrast": {
+      "label": "Más contraste",
+      "hint": "Los mensajes de los clientes llevan un borde más oscuro y grueso y una sombra suave, para que destaquen entre las respuestas y notas de tu equipo. En este navegador."
+    },
     "textSize": {
       "label": "Tamaño del texto",
       "hint": "Hace que todo en opendesk sea más grande y fácil de leer, en este navegador. El zoom del navegador también funciona.",
