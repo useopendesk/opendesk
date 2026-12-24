@@ -40,13 +40,31 @@ type ToolResult struct {
 }
 
 // ChatTurn is one turn of a tool-using conversation. A user turn carries Text and/or
-// Results (answers to the previous assistant turn's Calls); an assistant turn carries
-// Text and/or Calls.
+// Results (answers to the previous assistant turn's Calls), and may carry Images for a
+// model that sees pictures; an assistant turn carries Text and/or Calls.
 type ChatTurn struct {
 	Role    string       `json:"role"`
 	Text    string       `json:"text,omitempty"`
 	Calls   []ToolCall   `json:"calls,omitempty"`
 	Results []ToolResult `json:"results,omitempty"`
+	Images  []ChatImage  `json:"-"`
+}
+
+// ChatImage is a picture in a user turn (contracts/agent.md "Pictures"): a JPEG or PNG that
+// internal/images encoded (images.PrepareReading), never a file as it arrived. Label is the
+// text sent just before it, naming it for the model.
+type ChatImage struct {
+	Label     string
+	MediaType string
+	Data      []byte
+	Width     int
+	Height    int
+}
+
+// imageTokens estimates the input tokens of a picture: about one per 750 pixels, the way
+// Claude counts them (other providers count a similar amount).
+func imageTokens(im ChatImage) int {
+	return max((im.Width*im.Height+749)/750, 85)
 }
 
 // ChatRequest is one model call with tools.

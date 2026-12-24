@@ -586,6 +586,13 @@ type WikiTrashPurgeArgs struct{}
 
 func (WikiTrashPurgeArgs) Kind() string { return "wiki.trash_purge" }
 
+// WidgetPendingMergesArgs merges the chat visitors who verified another contact's address
+// into that contact once their widget sessions have gone quiet (contracts/api.md "Merging on
+// verification"). Owner: helpdesk.
+type WidgetPendingMergesArgs struct{}
+
+func (WidgetPendingMergesArgs) Kind() string { return "widget.pending_merges" }
+
 // WikiRemindersArgs sends the wiki reminders that are due (contracts/wiki.md "Reminders").
 // Owner: helpdesk.
 type WikiRemindersArgs struct{}

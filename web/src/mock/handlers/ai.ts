@@ -68,7 +68,21 @@ function config(ws: WsData): AIConfig {
     assistant_name: ASSISTANT_NAME,
     decisions: decisionsOnOwnKey(ws) ? { provider: "typesafe", model: "jev-latest", connected: true } : decisionEngine(),
     decisions_own_key: decisionsOnOwnKey(ws),
+    pictures: picturesSupport(ws),
   };
+}
+
+/**
+ * What widget_images can use (contracts/agent.md "Pictures"): the agent's model sees pictures
+ * unless it is a text-only one or a workspace's own OpenAI-compatible endpoint, and the
+ * instance reads their text unless `?mock_ocr=off` (an instance without tesseract).
+ */
+export function picturesSupport(ws: WsData): { vision: boolean; ocr: boolean } {
+  const key = aiKeyOf(ws);
+  const widget = effectiveModels(ws).widget;
+  const vision = key?.kind === "anthropic" || (key?.kind !== "openai" && !/^(deepseek|z-ai)\//.test(widget));
+  const ocr = typeof location === "undefined" || new URLSearchParams(location.search).get("mock_ocr") !== "off";
+  return { vision, ocr };
 }
 
 // ─── Semantic-ish search ────────────────────────────────────────────────────
@@ -281,6 +295,10 @@ function settingsPatch(ctx: Ctx): Partial<AISettings> {
   if ("widget_collect_email" in b) {
     if (typeof b.widget_collect_email !== "boolean") throw invalid("widget_collect_email must be true or false");
     out.widget_collect_email = b.widget_collect_email;
+  }
+  if ("widget_images" in b) {
+    if (b.widget_images !== "vision" && b.widget_images !== "ocr" && b.widget_images !== "off") throw invalid("widget_images must be vision, ocr or off");
+    out.widget_images = b.widget_images;
   }
   return out;
 }

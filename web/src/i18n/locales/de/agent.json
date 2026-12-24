@@ -80,7 +80,19 @@
     "capHint": "Hat der Agent in einem Kalendermonat so viel vom KI-Guthaben ausgegeben, verstummt er und dein Team übernimmt. Inhaber und Admins erhalten eine Benachrichtigung.",
     "noCap": "Kein Limit",
     "collectEmail": "Vor der Übergabe nach E-Mail fragen",
-    "collectEmailHint": "Hat der Besucher keine E-Mail angegeben, fragt der Agent danach, damit dein Team nachfassen kann."
+    "collectEmailHint": "Hat der Besucher keine E-Mail angegeben, fragt der Agent danach, damit dein Team nachfassen kann.",
+    "pictures": "Bilder",
+    "picturesHint": "Besucher antworten oft mit einem Screenshot oder Foto: eine Fehlermeldung, ein Beleg, die Seite, auf der sie nicht weiterkommen.",
+    "picturesMode": "Wie der Agent Bilder liest",
+    "pictures_vision": "Sieht sie",
+    "pictures_ocr": "Liest den Text",
+    "pictures_off": "Aus",
+    "picturesLine_vision": "Das Modell sieht die letzten 3 Bilder im Gespräch. Sie zählen als Eingabe wie der Rest einer Antwort.",
+    "picturesLine_ocr": "Dieser Server liest den Text in den letzten 6 Bildern, und das Modell bekommt nur diesen Text. Bilder verlassen deinen Server nie und kosten nichts extra.",
+    "picturesLine_off": "Der Agent kennt nur die Dateinamen und bittet den Besucher zu beschreiben, was er geschickt hat.",
+    "picturesInstead_vision_ocr": "Das Agent-Modell sieht keine Bilder, deshalb liest der Agent stattdessen den Text darin.",
+    "picturesInstead_vision_off": "Das Agent-Modell sieht keine Bilder und dieser Server kann den Text darin nicht lesen, deshalb kennt der Agent nur die Dateinamen.",
+    "picturesInstead_ocr_off": "Dieser Server kann den Text in Bildern nicht lesen (tesseract ist nicht installiert), deshalb kennt der Agent nur die Dateinamen."
   },
   "retry": "Erneut versuchen",
   "overview": {

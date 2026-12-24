@@ -3,7 +3,7 @@
 // page's unsaved draft, which the playground tries before it is saved.
 
 import { create } from "zustand";
-import type { AISettings, PlaygroundSettings } from "@/lib/api/types";
+import type { AIConfig, AISettings, PicturesMode, PlaygroundSettings } from "@/lib/api/types";
 
 /** A bot's instructions (contracts/bots.md). */
 export const INSTRUCTIONS_MAX = 4000;
@@ -21,6 +21,7 @@ export type AgentSettings = Required<
     | "widget_blocked_topics"
     | "widget_monthly_cap_usd"
     | "widget_collect_email"
+    | "widget_images"
   >
 >;
 
@@ -32,7 +33,23 @@ export function agentSettings(f: AISettings | null | undefined): AgentSettings {
     widget_blocked_topics: f?.widget_blocked_topics ?? [],
     widget_monthly_cap_usd: f?.widget_monthly_cap_usd ?? 0,
     widget_collect_email: f?.widget_collect_email ?? true,
+    widget_images: f?.widget_images ?? "vision",
   };
+}
+
+export const PICTURES_MODES: PicturesMode[] = ["vision", "ocr", "off"];
+
+/**
+ * How the agent reads pictures once the instance and its model have their say: a model that
+ * does not see pictures falls back to reading their text, and an instance that cannot read
+ * text to the file names alone. An older server that does not say keeps the choice.
+ */
+export function picturesInEffect(mode: PicturesMode, support: AIConfig["pictures"]): PicturesMode {
+  if (!support) return mode;
+  let m = mode;
+  if (m === "vision" && !support.vision) m = "ocr";
+  if (m === "ocr" && !support.ocr) m = "off";
+  return m;
 }
 
 /** Plain text a topic may hold: no markup or control characters. */

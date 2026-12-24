@@ -89,7 +89,9 @@ type agentConv struct {
 	visitor AgentVisitor
 	texts   []string // visitor messages, oldest first
 	burst   int      // visitor messages since the last reply
-	replies int      // agent replies so far
+	// burstIDs are those messages' ids.
+	burstIDs []uuid.UUID
+	replies  int // agent replies so far
 }
 
 // loadAgentConv loads a chat conversation and reports nil when the agent must not reply:
@@ -132,9 +134,10 @@ func (s *Service) loadAgentConv(ctx context.Context, wid, tid uuid.UUID) (*agent
 		case m.Direction == "inbound":
 			ac.texts = append(ac.texts, messageText(m))
 			ac.burst++
+			ac.burstIDs = append(ac.burstIDs, m.ID)
 		case m.AI:
 			ac.replies++
-			ac.burst = 0
+			ac.burst, ac.burstIDs = 0, nil
 		}
 	}
 	if t.Contact != nil {
@@ -216,6 +219,7 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) (
 		}
 		in.needsHuman = human
 	}
+	s.addPictures(ctx, &in, ac.burstIDs)
 	return s.replyAndPost(ctx, in, a.MessageID)
 }
 
@@ -283,6 +287,7 @@ func (s *Service) WidgetAction(ctx context.Context, a jobs.AIWidgetActionArgs) (
 	}
 	in := ac.input(a.WorkspaceID, a.TicketID, "")
 	in.extra = result
+	s.addPictures(ctx, &in, nil)
 	return s.replyAndPost(ctx, in, *messageID)
 }
 

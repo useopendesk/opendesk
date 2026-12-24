@@ -3,6 +3,7 @@ package ai
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -37,6 +38,13 @@ func (a *Anthropic) chatParams(req ChatRequest) (anthropic.MessageNewParams, []o
 		}
 		for _, r := range t.Results {
 			blocks = append(blocks, anthropic.NewToolResultBlock(r.CallID, r.Content, r.IsError))
+		}
+		// Pictures come before the text that asks about them, each after its label.
+		for _, im := range t.Images {
+			if im.Label != "" {
+				blocks = append(blocks, anthropic.NewTextBlock(im.Label))
+			}
+			blocks = append(blocks, anthropic.NewImageBlockBase64(im.MediaType, base64.StdEncoding.EncodeToString(im.Data)))
 		}
 		if strings.TrimSpace(t.Text) != "" {
 			tb := anthropic.TextBlockParam{Text: t.Text}
@@ -171,7 +179,10 @@ func (o *OpenAI) chatBody(req ChatRequest) map[string]any {
 			}
 			msgs = append(msgs, oaChatMessage{Role: "tool", ToolCallID: r.CallID, Content: strPtr(content)})
 		}
-		if strings.TrimSpace(t.Text) != "" {
+		switch {
+		case len(t.Images) > 0:
+			msgs = append(msgs, oaChatMessage{Role: "user", Content: imageParts(t)})
+		case strings.TrimSpace(t.Text) != "":
 			msgs = append(msgs, oaChatMessage{Role: "user", Content: strPtr(t.Text)})
 		}
 	}
@@ -187,6 +198,23 @@ func (o *OpenAI) chatBody(req ChatRequest) map[string]any {
 		body["tools"] = tools
 	}
 	return o.withExtra(body)
+}
+
+// imageParts is a user turn with pictures as content parts: each picture after its label,
+// as a data URL, then the turn's text.
+func imageParts(t ChatTurn) []map[string]any {
+	parts := make([]map[string]any, 0, 2*len(t.Images)+1)
+	for _, im := range t.Images {
+		if im.Label != "" {
+			parts = append(parts, map[string]any{"type": "text", "text": im.Label})
+		}
+		parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{
+			"url": "data:" + im.MediaType + ";base64," + base64.StdEncoding.EncodeToString(im.Data)}})
+	}
+	if strings.TrimSpace(t.Text) != "" {
+		parts = append(parts, map[string]any{"type": "text", "text": t.Text})
+	}
+	return parts
 }
 
 type oaChatChunk struct {

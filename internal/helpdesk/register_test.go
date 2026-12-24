@@ -109,7 +109,7 @@ func TestRegisterAll(t *testing.T) {
 	// Customer session cleanup, help-domain checks, import sweeps, the wiki's trash purge,
 	// its reminders and the time automations run everywhere; the Cloudflare reconcile runs
 	// only with Cloudflare for SaaS.
-	if n := len(helpdesk.Periodic(e.D)); n != 11 {
+	if n := len(helpdesk.Periodic(e.D)); n != 12 {
 		t.Fatalf("periodic jobs %d", n)
 	}
 }

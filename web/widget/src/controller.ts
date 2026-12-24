@@ -481,7 +481,8 @@ export class Controller {
    * contact.verified: the visitor opened their link, here or on another device. `merged`: the
    * address was another contact's, so their contact merged into that one and their session
    * ended with it (the browser that typed the address never reads that contact's conversations).
-   * The widget starts over as a new visitor and says where the chat went.
+   * The merge waits while the visitor is chatting, so this comes only after a quiet day. The
+   * widget starts over as a new visitor and says where the chat went.
    */
   private async onVerified(contactId: unknown, status: unknown, merged: boolean) {
     const s = this.s.session;
@@ -714,6 +715,61 @@ export class Controller {
     const text = (m.body_text || plainText(m.body_html.replace(/<[^>]+>/g, " "))).slice(0, 200);
     this.announce(t("newMessage", { name: who, text }));
     this.emit("message", { conversation_id: tid, body: m.body_text, from: who });
+  }
+
+  /**
+   * Whether the visitor can sign out from the widget: they have a contact (they wrote, or left
+   * their details) and the host page did not sign them in with `user_id`. A page that did signs
+   * them out itself, with `opendesk("shutdown")`.
+   */
+  canSignOut(): boolean {
+    const { session, preview } = this.s;
+    return !preview && !!session?.contact && !this.identity.user_id;
+  }
+
+  /**
+   * The visitor signs out from the home screen (a shared computer, say): their session ends on
+   * the server, so the token stops working wherever a copy of it survives, this browser forgets
+   * it, and the widget starts over as a new visitor. Their conversations stay with the team, and
+   * replies still reach them by email when they left an address.
+   */
+  async signOut() {
+    if (!this.canSignOut()) return;
+    this.stop();
+    try {
+      await this.api.endSession();
+    } catch {
+      /* the token is forgotten here either way */
+    }
+    this.remember(null);
+    this.api.visitorToken = null;
+    this.identity = { ...this.identity, email: undefined, name: undefined };
+    this.verifyWhenContact = false;
+    this.set({
+      view: "home",
+      session: null,
+      active: null,
+      topic: null,
+      queued: null,
+      conversations: [],
+      messages: {},
+      typing: {},
+      unread: 0,
+      teaser: null,
+      handoff: {},
+      awaiting: {},
+      live: { replies: {}, closed: [] },
+      swapped: {},
+      ratings: {},
+      actions: {},
+      verify: { busy: false, note: null, verifiedNow: false, closed: false, merged: null },
+    });
+    this.announce(t("signedOut"));
+    try {
+      await this.startSession();
+    } catch (e) {
+      this.set({ error: e instanceof Error ? e.message : t("unavailable") });
+    }
   }
 
   shutdown() {

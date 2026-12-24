@@ -12,21 +12,33 @@ import { NoAccess, Row, Section, SettingsPage } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Segmented } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { Stepper } from "@/components/settings2/Stepper";
 import { IconTile } from "@/components/settings2/bits";
 import { SaveBar } from "@/components/settings/SaveBar";
 import { UnsavedGuard } from "@/components/settings2/UnsavedGuard";
+import { Note } from "@/components/settings2/teams";
 import { OllieMark } from "@/components/assistant/OllieMark";
 import { ModelPicker } from "@/components/ai/ModelPicker";
 import { ChipEditor } from "@/components/agent/ChipEditor";
 import { EmailMailboxes } from "@/components/agent/EmailMailboxes";
 import { UsdField } from "@/components/agent/bits";
-import { agentSettings, playgroundSettings, CAP_MAX, TOPICS_MAX, topicProblem, useAgentDraft, type AgentSettings } from "@/components/agent/settings";
+import {
+  agentSettings,
+  playgroundSettings,
+  picturesInEffect,
+  CAP_MAX,
+  PICTURES_MODES,
+  TOPICS_MAX,
+  topicProblem,
+  useAgentDraft,
+  type AgentSettings,
+} from "@/components/agent/settings";
 import { BotFace } from "@/components/bots/BotFace";
 import { useUsageLine } from "@/components/bots/bits";
 import { api } from "@/lib/api/endpoints";
-import type { AIConfig, AISettings } from "@/lib/api/types";
+import type { AIConfig, AISettings, PicturesMode } from "@/lib/api/types";
 import { q, qk } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
 import { AI_TONE, tone } from "@/lib/tones";
@@ -178,6 +190,13 @@ export default function AgentBehaviour() {
             </Row>
           </Section>
 
+          <PicturesSection
+            value={draft.widget_images}
+            onChange={(widget_images) => set({ widget_images })}
+            // What the model offers is known for the saved model only.
+            support={draft.widget_model === base.widget_model ? config.pictures : undefined}
+          />
+
           <Section title={t("behaviour.guardrails")} description={t("behaviour.guardrailsHint")}>
             <Row label={t("behaviour.topics")} description={t("behaviour.topicsHint")} stack>
               <ChipEditor
@@ -216,6 +235,36 @@ export default function AgentBehaviour() {
 
       <SaveBar dirty={dirty} saving={save.isPending} onSave={() => save.mutate()} onDiscard={discard} />
     </SettingsPage>
+  );
+}
+
+/**
+ * How the agent reads pictures visitors send (contracts/agent.md "Pictures"), with a line on
+ * each choice and, when the model or the instance cannot do it, what the agent does instead.
+ */
+function PicturesSection({ value, onChange, support }: { value: PicturesMode; onChange: (v: PicturesMode) => void; support: AIConfig["pictures"] }) {
+  const { t } = useTranslation("agent");
+  const effect = picturesInEffect(value, support);
+  const instead = effect === value ? null : value === "ocr" ? "ocr_off" : effect === "ocr" ? "vision_ocr" : "vision_off";
+  return (
+    <Section title={t("behaviour.pictures")} description={t("behaviour.picturesHint")}>
+      <Row label={t("behaviour.picturesMode")} stack>
+        <div className="flex flex-col items-start gap-2">
+          <Segmented<PicturesMode>
+            value={value}
+            onChange={onChange}
+            options={PICTURES_MODES.map((v) => ({ value: v, label: t(`behaviour.pictures_${v}`) }))}
+            aria-label={t("behaviour.picturesMode")}
+          />
+          <p className="text-[12px] leading-[18px] text-fg-3">{t(`behaviour.picturesLine_${value}`)}</p>
+          {instead && (
+            <Note tone="amber" className="animate-rise-in motion-reduce:animate-none">
+              {t(`behaviour.picturesInstead_${instead}`)}
+            </Note>
+          )}
+        </div>
+      </Row>
+    </Section>
   );
 }
 
