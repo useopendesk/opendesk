@@ -1,6 +1,7 @@
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Tabs as T } from "radix-ui";
-import { createContext, useContext, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const spring = { type: "spring", stiffness: 520, damping: 42, mass: 0.7 } as const;
@@ -73,10 +74,46 @@ export function Segmented<V extends string>({
 }) {
   const id = useId();
   const reduce = useReducedMotion();
+  // When the choices run wider than the room (New ticket on a phone), the track scrolls sideways.
+  // The hidden side fades and shows a chevron, so it's plain there's more to scroll to.
+  const track = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro?.disconnect();
+    };
+  }, [options.length]);
+  useLayoutEffect(() => {
+    track.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [value]);
+  const fade = more.left || more.right
+    ? `linear-gradient(to right, ${more.left ? "transparent, #000 36px" : "#000"}, ${more.right ? "#000 calc(100% - 36px), transparent" : "#000"})`
+    : undefined;
+  const nudge = (dir: 1 | -1) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.7, behavior: reduce ? "auto" : "smooth" });
+  const chevron = "absolute top-1/2 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-fg-3 shadow-xs [&_svg]:size-3.5";
   return (
-    // Dark mode tints the track with white so it shows on any surface: dialogs and popovers sit on
-    // --raised, which is the same grey as --hover.
-    <div role="radiogroup" aria-label={ariaLabel} className={cn("inline-flex items-center rounded-md bg-hover p-0.5 dark:bg-white/[0.07] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)]", className)}>
+    <div className={cn("relative inline-flex max-w-full", className)}>
+    {/* Dark mode tints the track with white so it shows on any surface: dialogs and popovers sit on
+        --raised, which is the same grey as --hover. */}
+    <div
+      ref={track}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      style={fade ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
+      className={cn("inline-flex max-w-full items-center overflow-x-auto rounded-md bg-hover p-0.5 [scrollbar-width:none] dark:bg-white/[0.07] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.05)] [&::-webkit-scrollbar]:hidden")}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -85,7 +122,7 @@ export function Segmented<V extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "relative inline-flex items-center gap-1.5 rounded-md font-medium text-fg-3 transition-colors duration-100 hover:text-fg [&_svg]:size-3.5",
+            "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md font-medium text-fg-3 transition-colors duration-100 hover:text-fg [&_svg]:size-3.5",
             size === "xs" ? "h-6 px-2 text-xs" : "h-[26px] px-2.5 text-[12.5px]",
             value === o.value && "text-fg",
           )}
@@ -103,6 +140,17 @@ export function Segmented<V extends string>({
           </span>
         </button>
       ))}
+    </div>
+    {more.left && (
+      <button type="button" tabIndex={-1} aria-hidden onClick={() => nudge(-1)} className={cn(chevron, "left-0.5")}>
+        <ChevronLeft />
+      </button>
+    )}
+    {more.right && (
+      <button type="button" tabIndex={-1} aria-hidden onClick={() => nudge(1)} className={cn(chevron, "right-0.5")}>
+        <ChevronRight />
+      </button>
+    )}
     </div>
   );
 }

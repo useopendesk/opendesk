@@ -94,7 +94,7 @@ export default function NewTicketDialog() {
     >
       <div className="flex flex-col gap-4">
         <NewTicketKind s={s} />
-        <div className="grid grid-cols-[1fr_240px] gap-3">
+        <div className="grid gap-3 sm:grid-cols-[1fr_240px]">
           <NewTicketTo s={s} />
           <NewTicketFrom s={s} />
         </div>
@@ -117,7 +117,7 @@ export default function NewTicketDialog() {
           />
           <UploadChips uploads={s.uploads} onRemove={s.removeUpload} />
         </FileDrop>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Picker
             items={priorityOrder.map((p) => ({ value: p, label: priorityLabel(p), icon: <PriorityIcon priority={p} /> }))}
             value={draft.priority}
