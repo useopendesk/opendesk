@@ -333,6 +333,13 @@
     }
   },
   "edit": {
+    "like": {
+      "name": "Zprávy od {{sender}}",
+      "domain": "Všichni odesílatelé z {{domain}}",
+      "sender": "Jen {{address}}",
+      "subject": "Shodovat se i s předmětem",
+      "noSubject": "Neshodovat se s předmětem"
+    },
     "fallbackTitle": "Automatizace",
     "back": "Automatizace",
     "newTitle": "Nová automatizace",

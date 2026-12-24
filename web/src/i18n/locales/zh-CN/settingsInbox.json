@@ -318,6 +318,13 @@
     }
   },
   "edit": {
+    "like": {
+      "name": "来自 {{sender}} 的邮件",
+      "domain": "匹配 {{domain}} 的所有人",
+      "sender": "仅匹配 {{address}}",
+      "subject": "同时匹配主题",
+      "noSubject": "不匹配主题"
+    },
     "fallbackTitle": "自动化",
     "back": "自动化",
     "newTitle": "新建自动化",

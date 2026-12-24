@@ -328,6 +328,13 @@
     }
   },
   "edit": {
+    "like": {
+      "name": "Messages de {{sender}}",
+      "domain": "Tous les expéditeurs de {{domain}}",
+      "sender": "Uniquement {{address}}",
+      "subject": "Correspondre aussi à l’objet",
+      "noSubject": "Ne pas correspondre à l’objet"
+    },
     "fallbackTitle": "Automatisation",
     "back": "Automatisations",
     "newTitle": "Nouvelle automatisation",
