@@ -709,6 +709,9 @@ func (s *Service) cancel(ctx context.Context, p *auth.Principal, id uuid.UUID) (
 		}
 		return audit.Log(ctx, tx, p, x.WorkspaceID, "import.canceled", "import", &x.ID, auditData(*x))
 	})
+	if err == nil {
+		s.dropCopy(id)
+	}
 	if err == nil && file != nil {
 		_ = s.d.Storage.Delete(context.WithoutCancel(ctx), *file)
 	}

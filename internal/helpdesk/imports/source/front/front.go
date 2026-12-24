@@ -67,9 +67,24 @@ func New(c source.Credentials, o source.Options) (source.Source, error) {
 	p := &pacer{}
 	s.api.HTTP = paced(s.api.HTTP, p)
 	s.api.Files = paced(s.api.Files, p)
+	if o.CacheDir != "" {
+		s.api.HTTP = s.copied(s.api.HTTP, o.CacheDir)
+		s.api.Files = s.copied(s.api.Files, o.CacheDir)
+	}
 	s.api.Auth = s.auth
 	s.opts = source.Options{Dev: o.Dev, HTTP: s.api.HTTP, Files: s.api.Files}
 	return s, nil
+}
+
+// copied puts the local copy in dir in front of hc's (paced) transport.
+func (s *front) copied(hc *http.Client, dir string) *http.Client {
+	cp := *hc
+	host := ""
+	if u, err := url.Parse(s.api.Base); err == nil {
+		host = u.Host
+	}
+	cp.Transport = &localCopy{dir: dir, next: hc.Transport, apiHost: host}
+	return &cp
 }
 
 // frontHost says h is one of Front's API hosts: api2.frontapp.com or a company's
