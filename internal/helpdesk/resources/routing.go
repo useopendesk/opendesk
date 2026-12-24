@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -34,6 +35,8 @@ type Assignment struct {
 	Rules                 []AssignmentRule `json:"rules"`
 	AutoAwayMinutes       int              `json:"auto_away_minutes" doc:"0 = off"`
 	NewTicketNotify       string           `json:"new_ticket_notify" enum:"auto,everyone,leads,off" doc:"Who is notified of a new ticket nobody is assigned to (settings.new_ticket_notify)"`
+	NewTicketNotifyDelay  int              `json:"new_ticket_notify_delay" doc:"Seconds a new ticket waits before it is announced, so mail sorting acts first (settings.new_ticket_notify_delay). Default 0"`
+	NewTicketQuietLabels  []string         `json:"new_ticket_quiet_labels" doc:"A new ticket with one of these labels is not announced (settings.new_ticket_quiet_labels)"`
 	FollowUpKeepsAssignee bool             `json:"followup_keeps_assignee" doc:"A follow-up of a closed ticket goes to the closed ticket's assignee (settings.followup_keeps_assignee). Default false"`
 	ChatMode              string           `json:"chat_mode" enum:"none,round_robin,load_balanced" doc:"Live chats' own rule (settings.chat_assign): none leaves chats to the team, address and workspace rules. Default none"`
 	ChatSkillID           *string          `json:"chat_skill_id" doc:"The skill a member must hold to be given a chat (settings.chat_assign_skill_id); null for anyone in the pool"`
@@ -44,6 +47,8 @@ type assignmentPatch struct {
 	Rules                 *[]AssignmentRule `json:"rules,omitempty" maxItems:"200" doc:"Replaces every rule"`
 	AutoAwayMinutes       *int              `json:"auto_away_minutes,omitempty" minimum:"0" maximum:"1440" doc:"0 or 10..1440"`
 	NewTicketNotify       *string           `json:"new_ticket_notify,omitempty" enum:"auto,everyone,leads,off"`
+	NewTicketNotifyDelay  *int              `json:"new_ticket_notify_delay,omitempty" minimum:"0" maximum:"900"`
+	NewTicketQuietLabels  *[]string         `json:"new_ticket_quiet_labels,omitempty" maxItems:"20" doc:"Replaces the list"`
 	FollowUpKeepsAssignee *bool             `json:"followup_keeps_assignee,omitempty"`
 	ChatMode              *string           `json:"chat_mode,omitempty" enum:"none,round_robin,load_balanced"`
 	ChatSkillID           *string           `json:"chat_skill_id,omitempty" doc:"A skill of the workspace; empty for anyone in the pool"`
@@ -80,6 +85,7 @@ func loadAssignment(ctx context.Context, q db.Querier, wid uuid.UUID) (Assignmen
 		return Assignment{}, err
 	}
 	a := Assignment{Mode: st.AutoAssign, AutoAwayMinutes: st.AutoAwayMinutes, NewTicketNotify: st.NewTicketNotify(),
+		NewTicketNotifyDelay: int(st.NewTicketDelay() / time.Second), NewTicketQuietLabels: quietLabels(st.NewTicketQuietLabels),
 		FollowUpKeepsAssignee: st.FollowUpKeepsAssignee, Rules: []AssignmentRule{}}
 	if !slices.Contains(assignModes, a.Mode) {
 		a.Mode = "none"
@@ -170,6 +176,19 @@ func registerRouting(d *deps.Deps, api huma.API) {
 				}
 				patch["new_ticket_notify"] = *b.NewTicketNotify
 			}
+			if b.NewTicketNotifyDelay != nil {
+				if v := *b.NewTicketNotifyDelay; v < 0 || v > hd.MaxNewTicketNotifyDelay {
+					return nil, httpx.Validation("new_ticket_notify_delay must be between 0 and 900 seconds.")
+				}
+				patch["new_ticket_notify_delay"] = *b.NewTicketNotifyDelay
+			}
+			if b.NewTicketQuietLabels != nil {
+				labels := quietLabels(*b.NewTicketQuietLabels)
+				if len(labels) > hd.MaxNewTicketQuietLabels {
+					return nil, httpx.Validation("new_ticket_quiet_labels holds at most 20 labels.")
+				}
+				patch["new_ticket_quiet_labels"] = labels
+			}
 			if b.FollowUpKeepsAssignee != nil {
 				patch["followup_keeps_assignee"] = *b.FollowUpKeepsAssignee
 			}
@@ -195,7 +214,8 @@ func registerRouting(d *deps.Deps, api huma.API) {
 				}
 				return audit.Log(ctx, tx, p, p.WorkspaceID, "assignment.updated", "workspace", &p.WorkspaceID,
 					map[string]any{"mode": a.Mode, "rules": len(a.Rules), "auto_away_minutes": a.AutoAwayMinutes,
-						"new_ticket_notify": a.NewTicketNotify, "followup_keeps_assignee": a.FollowUpKeepsAssignee,
+						"new_ticket_notify": a.NewTicketNotify, "new_ticket_notify_delay": a.NewTicketNotifyDelay,
+						"new_ticket_quiet_labels": a.NewTicketQuietLabels, "followup_keeps_assignee": a.FollowUpKeepsAssignee,
 						"chat_mode": a.ChatMode, "chat_skill_id": a.ChatSkillID})
 			})
 			if err != nil {
@@ -354,4 +374,16 @@ func replaceRules(ctx context.Context, tx pgx.Tx, wid uuid.UUID, rules []Assignm
 		}
 	}
 	return nil
+}
+
+// quietLabels is a label list trimmed, without blanks or repeats (any case), never nil.
+func quietLabels(in []string) []string {
+	out := []string{}
+	for _, l := range in {
+		l = strings.TrimSpace(l)
+		if l != "" && !slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, l) }) {
+			out = append(out, l)
+		}
+	}
+	return out
 }

@@ -163,6 +163,11 @@ type Settings struct {
 	AutoAwayMinutes int `json:"auto_away_minutes"`
 	// NewTicketNotifyRaw is settings.new_ticket_notify; read it with NewTicketNotify().
 	NewTicketNotifyRaw string `json:"new_ticket_notify"`
+	// NewTicketNotifyDelay holds the new ticket notification this many seconds, so rules,
+	// people and integrations that sort mail as it lands act first; 0 = at once.
+	NewTicketNotifyDelay int `json:"new_ticket_notify_delay"`
+	// NewTicketQuietLabels: a new ticket carrying one of these labels (any case) is not announced.
+	NewTicketQuietLabels []string `json:"new_ticket_quiet_labels"`
 	// FollowUpKeepsAssignee gives a follow-up of a closed ticket (an email answering it opens a
 	// new ticket) to the closed ticket's assignee. Default false.
 	FollowUpKeepsAssignee bool `json:"followup_keeps_assignee"`
@@ -188,6 +193,17 @@ const (
 	NewTicketNotifyLeads    = "leads"
 	NewTicketNotifyOff      = "off"
 )
+
+// MaxNewTicketNotifyDelay bounds settings.new_ticket_notify_delay, in seconds.
+const MaxNewTicketNotifyDelay = 900
+
+// MaxNewTicketQuietLabels bounds settings.new_ticket_quiet_labels.
+const MaxNewTicketQuietLabels = 20
+
+// NewTicketDelay is settings.new_ticket_notify_delay as a duration, within bounds.
+func (s Settings) NewTicketDelay() time.Duration {
+	return time.Duration(min(max(s.NewTicketNotifyDelay, 0), MaxNewTicketNotifyDelay)) * time.Second
+}
 
 // NewTicketNotifyModes are the values of settings.new_ticket_notify.
 var NewTicketNotifyModes = []string{NewTicketNotifyAuto, NewTicketNotifyEveryone, NewTicketNotifyLeads, NewTicketNotifyOff}

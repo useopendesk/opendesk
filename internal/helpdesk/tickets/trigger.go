@@ -127,7 +127,7 @@ func triggerTx(ctx context.Context, d *deps.Deps, a jobs.TicketTriggerArgs, key 
 		}
 		// After auto-assignment: only a ticket still nobody's is announced.
 		if a.Trigger == jobs.TriggerTicketCreated {
-			if err := notifyNewTicket(ctx, tx, d, a.WorkspaceID, a.TicketID, a.ActorUserID); err != nil {
+			if err := announceNewTicket(ctx, tx, d, a); err != nil {
 				return err
 			}
 		}
@@ -1120,6 +1120,42 @@ const (
 	newTicketMax       = 50
 )
 
+// announceNewTicket tells people about a new ticket now, or queues it for when
+// settings.new_ticket_notify_delay has passed.
+func announceNewTicket(ctx context.Context, tx pgx.Tx, d *deps.Deps, a jobs.TicketTriggerArgs) error {
+	s, err := hd.LoadSettings(ctx, tx, a.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	delay := s.NewTicketDelay()
+	if delay <= 0 {
+		return notifyNewTicket(ctx, tx, d, a.WorkspaceID, a.TicketID, a.ActorUserID)
+	}
+	_, err = d.Jobs.InsertTx(ctx, tx, jobs.NewTicketNotifyArgs{WorkspaceID: a.WorkspaceID, TicketID: a.TicketID,
+		MessageID: a.MessageID, ActorUserID: a.ActorUserID}, &river.InsertOpts{ScheduledAt: time.Now().Add(delay), MaxAttempts: 5})
+	return err
+}
+
+// NewTicketNotifyWorker runs helpdesk.new_ticket_notify jobs.
+type NewTicketNotifyWorker struct {
+	river.WorkerDefaults[jobs.NewTicketNotifyArgs]
+	D *deps.Deps
+}
+
+func (w *NewTicketNotifyWorker) Work(ctx context.Context, job *river.Job[jobs.NewTicketNotifyArgs]) error {
+	return RunNewTicketNotify(ctx, w.D, job.Args)
+}
+
+// RunNewTicketNotify announces a held new ticket to whoever should hear of it now.
+func RunNewTicketNotify(ctx context.Context, d *deps.Deps, a jobs.NewTicketNotifyArgs) error {
+	if suspended, err := domain.WorkspaceSuspended(ctx, d.DB.Pool, a.WorkspaceID); err != nil || suspended {
+		return err
+	}
+	return d.DB.Tx(ctx, func(tx pgx.Tx) error {
+		return notifyNewTicket(ctx, tx, d, a.WorkspaceID, a.TicketID, a.ActorUserID)
+	})
+}
+
 // notifyNewTicket tells people about a new ticket nobody is assigned to.
 func notifyNewTicket(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID, actor *uuid.UUID) error {
 	recipients, channel, contact, err := unassignedAudience(ctx, tx, d, wid, tid, actor)
@@ -1142,8 +1178,8 @@ func notifyNewTicket(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid
 }
 
 // unassignedAudience is who hears about a ticket nobody is assigned to, by
-// settings.new_ticket_notify, never actor. Spam, a solved or closed ticket, and one the
-// answer bot is answering have none: the bot's handoff notifies (ai_handoff).
+// settings.new_ticket_notify, never actor. Spam, a solved or closed ticket, one with a label
+// of settings.new_ticket_quiet_labels, and one the answer bot is answering have none: the bot's handoff notifies (ai_handoff).
 func unassignedAudience(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID, actor *uuid.UUID) (recipients []uuid.UUID, channel string, contact *uuid.UUID, err error) {
 	s, err := hd.LoadSettings(ctx, tx, wid)
 	if err != nil {
@@ -1171,6 +1207,17 @@ func unassignedAudience(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid u
 	}
 	if v, _ := custom["ai_handoff"].(bool); v {
 		return nil, "", nil, nil
+	}
+	if len(s.NewTicketQuietLabels) > 0 {
+		var quiet bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ticket_tags tt JOIN tags g ON g.id = tt.tag_id
+			WHERE tt.ticket_id = $1 AND g.workspace_id = $2
+			AND lower(g.name) IN (SELECT lower(n) FROM unnest($3::text[]) n))`, tid, wid, s.NewTicketQuietLabels).Scan(&quiet); err != nil {
+			return nil, "", nil, err
+		}
+		if quiet {
+			return nil, "", nil, nil
+		}
 	}
 	if bot, err := botAnswers(ctx, tx, d, s, wid, team, mailbox, contact, channel); err != nil || bot {
 		return nil, "", nil, err

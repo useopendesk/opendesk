@@ -1,8 +1,10 @@
 package tickets_test
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -10,6 +12,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/auth"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hdtest"
+	"github.com/useopendesk/opendesk/internal/helpdesk/tickets"
 	"github.com/useopendesk/opendesk/internal/jobs"
 )
 
@@ -338,5 +341,69 @@ func TestCustomerReplyOnAnUnassignedTicketNotifies(t *testing.T) {
 	customerReply(t, e, ws, tid)
 	if got := repliedRecipients(t, e, ws, tid); len(got) != 0 {
 		t.Fatalf("notified with notifications off: %v", got)
+	}
+}
+
+// runHeldNewTickets runs the queued new ticket announcements of the workspace.
+func runHeldNewTickets(t *testing.T, e *hdtest.Env, wid uuid.UUID) int {
+	t.Helper()
+	batch := e.Jobs(jobs.NewTicketNotifyArgs{}.Kind(), wid)
+	for _, raw := range batch {
+		var a jobs.NewTicketNotifyArgs
+		if err := json.Unmarshal(raw, &a); err != nil {
+			t.Fatal(err)
+		}
+		if err := tickets.RunNewTicketNotify(e.Ctx, e.D, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return len(batch)
+}
+
+func TestNewTicketHoldAndQuietLabels(t *testing.T) {
+	e, ws := newEnv(t)
+	e.Exec(`DELETE FROM members WHERE workspace_id = $1 AND user_id IN ($2, $3)`, ws.ID, ws.Admin.ID, ws.Agent.ID)
+	key := e.APIKey(ws, "tickets:write", "tickets:read")
+	e.SetSettings(ws, map[string]any{"new_ticket_notify_delay": 120, "new_ticket_quiet_labels": []string{"Likely spam"}})
+
+	plain := apiTicket(t, e, ws, key, nil)
+	spam := apiTicket(t, e, ws, key, nil)
+	quiet := apiTicket(t, e, ws, key, nil)
+	solved := apiTicket(t, e, ws, key, nil)
+	for _, tk := range []domain.Ticket{plain, spam, quiet, solved} {
+		if got := newTicketRecipients(t, e, ws, tk.ID); len(got) != 0 {
+			t.Fatalf("announced before the hold ended: %v", got)
+		}
+	}
+	var due time.Time
+	e.Scalar(`SELECT min(scheduled_at) FROM river_job WHERE kind = $1 AND args->>'workspace_id' = $2`, &due,
+		jobs.NewTicketNotifyArgs{}.Kind(), ws.ID.String())
+	if wait := time.Until(due); wait < 100*time.Second || wait > 121*time.Second {
+		t.Fatalf("held for %s, want about 120s", wait)
+	}
+
+	// While it waits, the ticket is sorted: marked spam, labelled, or solved.
+	e.Exec(`UPDATE tickets SET spam = true WHERE id = $1`, spam.ID)
+	e.Exec(`INSERT INTO tags (workspace_id, name) VALUES ($1, 'likely SPAM')`, ws.ID)
+	e.Exec(`INSERT INTO ticket_tags (ticket_id, tag_id) SELECT $1, id FROM tags WHERE workspace_id = $2 AND name = 'likely SPAM'`, quiet.ID, ws.ID)
+	e.Exec(`UPDATE tickets SET status = 'solved' WHERE id = $1`, solved.ID)
+
+	if n := runHeldNewTickets(t, e, ws.ID); n != 4 {
+		t.Fatalf("%d held announcements, want 4", n)
+	}
+	if got := newTicketRecipients(t, e, ws, plain.ID); !sameUsers(got, ws.Owner.ID) {
+		t.Fatalf("plain ticket recipients %v, want the owner", got)
+	}
+	for _, tk := range []domain.Ticket{spam, quiet, solved} {
+		if got := newTicketRecipients(t, e, ws, tk.ID); len(got) != 0 {
+			t.Fatalf("a sorted ticket was announced to %v", got)
+		}
+	}
+
+	// Without a hold, a new ticket is announced as it is created.
+	e.SetSettings(ws, map[string]any{"new_ticket_notify_delay": 0})
+	tk := apiTicket(t, e, ws, key, nil)
+	if got := newTicketRecipients(t, e, ws, tk.ID); !sameUsers(got, ws.Owner.ID) {
+		t.Fatalf("no hold: recipients %v", got)
 	}
 }

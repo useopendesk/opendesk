@@ -142,6 +142,17 @@ type TicketTriggerArgs struct {
 
 func (TicketTriggerArgs) Kind() string { return "helpdesk.ticket_trigger" }
 
+// NewTicketNotifyArgs announces a new ticket nobody is assigned to once
+// settings.new_ticket_notify_delay has passed; who hears is decided then.
+type NewTicketNotifyArgs struct {
+	WorkspaceID uuid.UUID  `json:"workspace_id"`
+	TicketID    uuid.UUID  `json:"ticket_id"`
+	MessageID   *uuid.UUID `json:"message_id,omitempty"`
+	ActorUserID *uuid.UUID `json:"actor_user_id,omitempty"`
+}
+
+func (NewTicketNotifyArgs) Kind() string { return "helpdesk.new_ticket_notify" }
+
 // WebhookDispatchArgs fans one event out to matching webhooks. Owner: core.
 type WebhookDispatchArgs struct {
 	WorkspaceID uuid.UUID `json:"workspace_id"`

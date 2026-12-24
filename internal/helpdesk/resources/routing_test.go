@@ -35,6 +35,8 @@ func TestAssignmentSettings(t *testing.T) {
 		{"auto_away_minutes": 5},
 		{"mode": "random"},
 		{"new_ticket_notify": "nobody"},
+		{"new_ticket_notify_delay": 901},
+		{"new_ticket_notify_delay": -1},
 	} {
 		e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), b).Want(t, 422)
 	}
@@ -132,5 +134,25 @@ func TestBusinessHoursAPI(t *testing.T) {
 		"resolution_minutes": 600, "business_hours": true}).Want(t, 201).JSON(t, &p)
 	if !p.BusinessHours {
 		t.Fatal("business_hours not saved")
+	}
+}
+
+func TestNewTicketHoldSettings(t *testing.T) {
+	e := hdtest.New(t, resources.Register)
+	ws := e.NewWorkspace()
+	var a resources.Assignment
+	e.Do("GET", "/v1/assignment", ws.Agent.As(ws), nil).Want(t, 200).JSON(t, &a)
+	if a.NewTicketNotifyDelay != 0 || a.NewTicketQuietLabels == nil || len(a.NewTicketQuietLabels) != 0 {
+		t.Fatalf("defaults %+v", a)
+	}
+	body := map[string]any{"new_ticket_notify_delay": 120, "new_ticket_quiet_labels": []string{" Likely spam ", "likely SPAM", "", "newsletter"}}
+	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), body).Want(t, 200).JSON(t, &a)
+	if a.NewTicketNotifyDelay != 120 || len(a.NewTicketQuietLabels) != 2 || a.NewTicketQuietLabels[0] != "Likely spam" || a.NewTicketQuietLabels[1] != "newsletter" {
+		t.Fatalf("saved %+v", a)
+	}
+	// A patch without them keeps them.
+	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"new_ticket_notify": "leads"}).Want(t, 200).JSON(t, &a)
+	if a.NewTicketNotifyDelay != 120 || len(a.NewTicketQuietLabels) != 2 {
+		t.Fatalf("kept %+v", a)
 	}
 }
