@@ -115,7 +115,7 @@ export type RowModel = {
   /** The rail's dot: unread mail, or a count above zero. */
   railDot?: "unread" | "count";
   locked?: boolean;
-  /** Beside the label, before the numbers (an account's Away and addresses pills). */
+  /** Beside the label, before the numbers (an account's Away badge and address indicator). */
   tag?: ReactNode;
 };
 
