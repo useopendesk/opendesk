@@ -27,8 +27,8 @@
   },
   "devDependencies": {
     "@fontsource-variable/geist": "^5.3.1",
-    "@types/node": "^26.6.11",
-    "electron": "^45.7.0",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "typescript": "~7.0.2",
