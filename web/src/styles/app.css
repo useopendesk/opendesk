@@ -694,8 +694,9 @@
   .prose-od hr { border: 0; border-top: 1px solid var(--line); margin: 1.4em 0; }
   .prose-od .mention { font-weight: 500; background: var(--hover); border-radius: 4px; padding: 0 3px; }
   /* What people write (dir="auto" on the body): each block reads in the direction of its own
-     text, unless its writer chose one. Code always reads left to right. */
-  .prose-od[dir="auto"] :is(p, div, li, h1, h2, h3, h4, h5, h6):not([dir], .prose-od [dir] *) { unicode-bidi: plaintext; }
+     text, unless its writer chose one; a list reads one way, so its markers stay beside its
+     text. Code always reads left to right. */
+  .prose-od[dir="auto"] :is(p, div, h1, h2, h3, h4, h5, h6):not([dir], .prose-od [dir] *, .prose-od li *) { unicode-bidi: plaintext; }
   .prose-od[dir="auto"] :is(pre, code) { direction: ltr; }
   .prose-od[dir="auto"] code { unicode-bidi: isolate; }
 
