@@ -78,7 +78,7 @@ function MailRow({
   depth?: number;
   title?: string;
   end?: ReactNode;
-  /** Beside the label, before the count (the Away pill, the addresses pill). */
+  /** Beside the label, before the count (the Away pill, the address indicator). */
   tag?: ReactNode;
   prefs: SidebarPrefs;
   menu?: Menu;

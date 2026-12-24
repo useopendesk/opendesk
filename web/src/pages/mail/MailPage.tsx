@@ -44,7 +44,7 @@ import { cachedFolders } from "@/lib/collab/cache";
 import { useMemberPictures } from "@/lib/collab/pictures";
 import { dayLabel } from "@/lib/format";
 import { compose } from "@/lib/collab/compose";
-import { addressNumbers } from "@/lib/collab/badges";
+import { accountUnread, addressNumbers, folderUnread } from "@/lib/collab/badges";
 import { accountCategories, categoryTabs, movableToCategory, PRIMARY, ruleSender } from "@/lib/collab/categories";
 import { assignChanges, useAllFolders, useAssignThreads, useCanAct, useMailAccounts, useSaveSidebarPrefs, useSelectEvery, useSidebarPrefs, useThreadAction } from "@/lib/collab/hooks";
 import { type ComposeMode } from "@/lib/collab/recipients";
@@ -63,7 +63,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
 import { SearchInput } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
 import { AIDraftFeedbackDialog } from "@/components/collab/AIDraftFeedback";
@@ -77,7 +77,7 @@ import { AssignPicker, LabelsPicker, MovePicker, type MoveTarget } from "@/compo
 import { ListShareDialog, SnoozeItems } from "@/components/collab/ThreadMenu";
 import { SelectAllBar } from "@/components/collab/SelectAllBar";
 import { SnoozeUnavailable } from "@/components/collab/SnoozeUnavailable";
-import { ThreadRow, type AIDraftAction } from "@/components/collab/ThreadRow";
+import { ThreadRow, ThreadRowSkeletons, type AIDraftAction } from "@/components/collab/ThreadRow";
 import { SnoozeMenu } from "@/components/tickets/detail/SnoozeMenu";
 import { useConfirm } from "@/components/ui/confirm";
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub } from "@/components/ui/context-menu";
@@ -188,11 +188,11 @@ export default function MailPage() {
   useDocumentTitle(openId ? null : title);
   usePageCrumb(openId ? null : title);
   const count = folder
-    ? (counts?.folders[folder.id] ?? folder.unread)
+    ? folderUnread(folder, counts)
     : account && box === "inbox" && search.to
       ? addressNumbers(account.id, search.to, counts).unread
       : account && box === "inbox"
-        ? (counts?.accounts[account.id] ?? account.unread)
+        ? accountUnread(account, counts)
         : account && box === "spam"
           ? counts && (counts.spam?.[account.id] ?? 0)
           : !account && isMailBox(box) && box in (counts?.boxes ?? {})
@@ -984,6 +984,8 @@ export default function MailPage() {
   const searching = searchOpen || !!q2 || !!search.q;
   /** The list's one centred column: the page's name, its tabs and the rows share its edges. */
   const column = "mx-auto w-full max-w-[1080px]";
+  const rowColumn = cn("relative shrink-0 pb-2", !compact && cn(column, "px-3 pt-1"));
+  const dayHeading = cn("flex h-9 items-end pb-1.5 text-[11.5px] font-medium text-fg-3", compact ? "px-5" : "px-3");
   const heading = folder ? folder.name : boxLabel;
   // A folder's, the inbox's and Spam's number is its unread mail; the other boxes count something else (drafts, open work).
   const unread = folder || box === "inbox" || box === "spam" ? count : undefined;
@@ -1171,9 +1173,8 @@ export default function MailPage() {
         {shareId && <ListShareDialog threadId={shareId} onClose={() => setShareId(null)} />}
 
         {discardedAI && <AIDraftFeedbackDialog draft={discardedAI.draft} threadId={discardedAI.threadId} open={feedbackOpen} onOpenChange={setFeedbackOpen} defaultReason="should_not_answer" />}
-        {/* With one account in view the row stays, empty or loading, so its Sync is always to hand. */}
-        {/* Above any list with conversations in it, before anything is selected (GH#720): reading or clearing a box takes two clicks. */}
-        {!noAccounts && threads.length > 0 && (
+        {/* The selection bar reserves its place while the first page loads. */}
+        {!noAccounts && (list.isPending || threads.length > 0) && (
           <div className={cn("shrink-0", !compact && cn(column, "px-3"))}>
             <SelectAllBar
               loaded={threads.length}
@@ -1275,13 +1276,16 @@ export default function MailPage() {
               tips={[{ label: t("list.noAccounts.tipPrivate") }, { label: t("list.noAccounts.tipMirror") }]}
             />
           ) : list.isPending ? (
-            <SkeletonRows rows={compact ? 7 : 12} />
+            <div className={rowColumn}>
+              <div className={dayHeading}><Skeleton className="mb-1 h-2.5 w-10" /></div>
+              <ThreadRowSkeletons compact={compact} rows={compact ? 7 : 12} />
+            </div>
           ) : list.isError ? (
             <EmptyState lit={3} title={t("list.error.title")} description={t("list.error.description")} action={<Button onClick={() => void list.refetch()}>{t("list.error.retry")}</Button>} />
           ) : !threads.length ? (
             empty
           ) : (
-            <div className={cn("relative shrink-0 pb-2", !compact && cn(column, "px-3 pt-1"))}>
+            <div className={rowColumn}>
               <AnimatePresence initial={false} key={listKey}>
                 {threads.flatMap((x, i) => {
                   const acc = accountsById.get(x.account_id);
@@ -1289,7 +1293,7 @@ export default function MailPage() {
                   const day = dayLabel(x.last_message_at);
                   const head =
                     i === 0 || day !== dayLabel(threads[i - 1].last_message_at) ? (
-                      <div key={`day-${x.id}`} className={cn("flex h-9 items-end pb-1.5 text-[11.5px] font-medium text-fg-3", compact ? "px-5" : "px-3", i > 0 && "mt-3")}>
+                      <div key={`day-${x.id}`} className={cn(dayHeading, i > 0 && "mt-3")}>
                         {day}
                       </div>
                     ) : null;
@@ -1329,8 +1333,8 @@ export default function MailPage() {
             </div>
           )}
           {threads.length > 0 && (
-            <div ref={sentinel} className="shrink-0">
-              {list.isFetchingNextPage ? <SkeletonRows rows={2} /> : <div className="h-14" />}
+            <div ref={sentinel} className={cn("shrink-0", !compact && cn(column, "px-3"))}>
+              {list.isFetchingNextPage ? <ThreadRowSkeletons compact={compact} rows={2} /> : <div className="h-14" />}
             </div>
           )}
         </div>
