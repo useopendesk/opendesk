@@ -251,6 +251,10 @@ Errors, logging, data
 (`qa/README.md`). Run it before opening a pull request and after every follow-up commit: fix what
 fails, commit, run it again.
 
+An iPhone build GitHub found no Mac for is cancelled before it starts and fails CI status.
+`.github/workflows/ios-rerun.yml` runs it again by itself, up to five attempts in all, but a pull
+request the merge queue dropped this way has to be queued again.
+
 Never merge with `--admin` or change rulesets: those are the maintainer's (the hook in
 `.claude/settings.json` refuses both).
 
