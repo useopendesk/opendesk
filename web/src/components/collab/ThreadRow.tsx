@@ -10,6 +10,7 @@ import { AlarmClock, Archive, CircleCheck, CircleDot, Mail, MailOpen, MessageSqu
 import { forwardRef, memo, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MailCategory, MailFolder, MailThread, MailThreadAction } from "@/lib/api/types";
+import { mailTypingKey, useRealtime } from "@/lib/realtime/store";
 import { cn } from "@/lib/cn";
 import { fullDate, relShort } from "@/lib/format";
 import { categoryTone } from "@/lib/collab/categories";
@@ -159,6 +160,16 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
   const motionProps = rowMotion(reduced);
   const who = participantsLine(t.participants, ownEmails, tr("list.me")) || tr("list.me");
   const subject = t.subject || tr("list.noSubject");
+  const writer = useRealtime((s) => s.typing[mailTypingKey(t.id)]?.[0]?.name);
+  const draftHeld = useHeldSends((s) => !!t.draft && !!s[t.draft.draft_id]);
+  const activity = writer
+    ? tr("thread.writing", { name: writer })
+    : t.draft && !draftHeld
+      ? t.draft.drafted_by ? tr("thread.draftBy", { name: t.draft.drafted_by }) : tr("thread.draft")
+      : null;
+  const draftMark = activity && (
+    <span className={cn("max-w-[45%] truncate text-[11.5px] font-medium", writer ? "text-fg-2" : "text-tone-red")} data-ph-mask>{activity}</span>
+  );
   const showCheck = selecting || selected;
   // On the inner row: the motion wrapper's own drag props are its gestures, not the browser's.
   const drag = onDragOut ? { draggable: true, onDragStart: (e: DragEvent<HTMLDivElement>) => onDragOut(t, e) } : undefined;
@@ -373,6 +384,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
               <span className={cn("min-w-0 truncate text-[13px]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} dir="auto" data-ph-mask>
                 {who}
               </span>
+              {draftMark}
               {t.message_count > 1 && <span className="mono shrink-0 text-[10.5px] text-fg-4">{t.message_count}</span>}
               <span className="flex-1" />
               {t.starred && star}
@@ -412,6 +424,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
               <span className={cn("min-w-0 truncate text-[14px] tracking-[-0.01em]", t.unread ? "font-semibold text-fg" : "font-medium text-fg-2")} dir="auto" data-ph-mask>
                 {who}
               </span>
+              {draftMark}
               {t.message_count > 1 && <span className="mono shrink-0 text-[10.5px] text-fg-4">{t.message_count}</span>}
               {pills}
               <span className="flex-1" />

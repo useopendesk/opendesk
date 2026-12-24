@@ -153,6 +153,7 @@ it("sends the edited quote and keeps its reply target when more mail arrives", a
   vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const typing = vi.spyOn(api.collab.threads, "typing").mockResolvedValue();
   const threadId = "reply-quote-thread";
   const original = {
     ...detail.messages[0], id: "original-message", thread_id: threadId,
@@ -188,6 +189,7 @@ it("sends the edited quote and keeps its reply target when more mail arrives", a
   await act(async () => cancel?.click());
   if (!editable) throw new Error("Missing mail editor");
   await act(async () => {
+    editable.focus();
     const edited = editable.editor.getHTML().replace("Second line.", "Trimmed quote.");
     editable.editor.commands.setContent("<p>My reply.</p>" + edited);
     detail = {
@@ -196,8 +198,22 @@ it("sends the edited quote and keeps its reply target when more mail arrives", a
     };
     qc.setQueryData(qk.mailThread(detail.thread.id), detail);
   });
+  expect(typing).toHaveBeenCalledWith(threadId, true);
+  await act(async () => {
+    detail = { ...detail, thread: { ...detail.thread, last_sent_id: "teammate-reply" } };
+    qc.setQueryData(qk.mailThread(threadId), detail);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  expect(sendButton?.disabled).toBe(true);
+  await act(async () => sendButton?.click());
+  expect(send).not.toHaveBeenCalled();
+  const reviewed = [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "I've reviewed the reply");
+  await act(async () => reviewed?.click());
   await act(async () => sendButton?.click());
   expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][1]).toEqual({ reply_after: "teammate-reply" });
+  expect(typing).toHaveBeenLastCalledWith(threadId, false);
+  typing.mockRestore();
   const sent = send.mock.calls[0][0];
   expect(sent.message_id).toBe(original.id);
   expect(sent.body_html).toContain("My reply.");
@@ -218,7 +234,7 @@ it("asks for feedback on the AI draft open in the composer from the bar under it
     messages: [
       received,
       {
-        ...received, id: "ai-draft-message", draft: true, outgoing: true, in_reply_to_id: received.id,
+        ...received, id: "ai-draft-message", draft: true, draft_version: "v1", outgoing: true, in_reply_to_id: received.id,
         from: { name: "", email: account.email }, to: [{ name: "Sender", email: "sender@example.com" }], cc: [],
         drafted_by_ai: "aidevops", ai_draft: { id: "ai-1", client: "aidevops", outcome: null, has_feedback: false },
       },
@@ -258,7 +274,7 @@ it("keeps an unread conversation unread while its AI draft is reviewed and disca
     messages: [
       { ...received, unread: true },
       {
-        ...received, id: "ai-draft-message", draft: true, outgoing: true, unread: false, in_reply_to_id: received.id,
+        ...received, id: "ai-draft-message", draft: true, draft_version: "v1", outgoing: true, unread: false, in_reply_to_id: received.id,
         from: { name: "", email: account.email }, to: [{ name: "Sender", email: "sender@example.com" }], cc: [],
         drafted_by_ai: "aidevops", ai_draft: { id: "ai-1", client: "aidevops", outcome: null, has_feedback: false },
       },
@@ -281,7 +297,7 @@ it("keeps an unread conversation unread while its AI draft is reviewed and disca
   await act(async () => host?.querySelector<HTMLButtonElement>("button[aria-label='Discard']")?.click());
   const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button, [role=dialog] button")].find((b) => b.textContent === "Discard");
   await act(async () => confirm?.click());
-  expect(remove).toHaveBeenCalledWith("ai-draft-message");
+  expect(remove).toHaveBeenCalledWith("ai-draft-message", "v1");
   // Discarded: still unread, and the feedback form is open with "Should not have answered" chosen.
   expect(onAction).not.toHaveBeenCalled();
   const dialog = [...document.querySelectorAll("[role=dialog]")].find((d) => d.textContent?.includes("Feedback on this AI draft"));

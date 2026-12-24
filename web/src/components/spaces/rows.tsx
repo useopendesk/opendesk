@@ -331,13 +331,13 @@ export function buildRow(item: { kind: string; id: string }, d: WorkspaceData, c
       const nums =
         box === "inbox"
           ? allInboxNumbers(shownAccounts, d.folders, d.mailCounts)
-          : box === "shared" || box === "assigned" || box === "mentions"
+          : box === "shared" || box === "assigned" || box === "mentions" || box === "drafts"
             ? listBoxNumbers(box, d.mailCounts)
             : isTabBox(box)
               ? boxTabNumbers(box, accounts, d.folders, d.mailCounts, true)
               : {};
-      // Inbox, Unread, Shared, Assigned and Mentions show their count before anyone chooses; the other boxes nothing.
-      const fallback = box === "inbox" || box === "shared" || box === "assigned" || box === "mentions" || box === "unread" ? undefined : "none";
+      // Inbox, Unread, Shared, Assigned, Mentions and Drafts show their count before anyone chooses; the other boxes nothing.
+      const fallback = box === "inbox" || box === "shared" || box === "assigned" || box === "mentions" || box === "drafts" || box === "unread" ? undefined : "none";
       return {
         key,
         label: box === "inbox" ? ctx.labels.allInboxes : ctx.labels.box(box),
