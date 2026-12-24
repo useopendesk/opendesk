@@ -95,6 +95,8 @@ function ensureHook() {
       }
     }
     const display = pass?.display !== false;
+    // A list in the app reads one way, as its first item does, so its markers stay on one side.
+    if (display && !pass.keepClasses && (node.tagName === "UL" || node.tagName === "OL") && !node.closest("[dir]")) node.setAttribute("dir", "auto");
     if (node.tagName === "A") {
       const href = node.getAttribute("href") ?? "";
       if (/^\s*(javascript|data|vbscript):/i.test(href)) node.removeAttribute("href");
