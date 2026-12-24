@@ -326,7 +326,6 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-pop-in: pop-in 160ms var(--ease-out-expo);
-  --animate-dialog-in: dialog-in 260ms cubic-bezier(0.32, 1.28, 0.6, 1) both;
   --animate-card-float: card-float 700ms var(--ease-out-expo) both;
   --animate-rise-in: rise-in 420ms var(--ease-out-expo) both;
   --animate-fade-in: fade-in 160ms ease-out;
@@ -484,10 +483,6 @@
 
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(-3px) scale(0.97); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes dialog-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.965); }
   to { opacity: 1; transform: none; }
 }
 @keyframes card-float {

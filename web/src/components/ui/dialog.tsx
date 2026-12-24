@@ -41,7 +41,7 @@ export function Dialog({
           onEscapeKeyDown={onEscapeKeyDown}
           onInteractOutside={onInteractOutside}
           className={cn(
-            "fixed left-1/2 top-[12vh] z-50 flex max-h-[76vh] w-[calc(100vw-32px)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-float outline-none data-[state=open]:animate-dialog-in data-[state=closed]:animate-dialog-out",
+            "fixed left-1/2 top-[12vh] z-50 flex max-h-[76vh] w-[calc(100vw-32px)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-float outline-none data-[state=closed]:animate-dialog-out",
             w,
             className,
           )}
