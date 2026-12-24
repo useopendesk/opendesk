@@ -1763,8 +1763,8 @@ Both are stored as written and filled for the member writing (`internal/collab/p
 Reading: `MailThread.to_address` names the alias a conversation was written to or sent from (a small
 chip in the list and the conversation), and `GET /v1/collab/threads?to=` shows one address's mail
 (the mail page offers it for an account with more than one address, with each address's unread count from
-`GET /v1/collab/counts`). In the sidebar such an account shows how many addresses it has besides its own
-beside its name (a blue `+N`).
+`GET /v1/collab/counts`). In the sidebar an `@` beside the account name shows the number and list of extra
+addresses on hover. The number beside the icon follows the chosen sidebar badge.
 
 ## Answering tickets
 

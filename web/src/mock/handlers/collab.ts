@@ -1303,9 +1303,12 @@ function counts(ws: WsData) {
   // The inbox's numbers leave snoozed conversations out, as its list does; folders keep them.
   const inbox = mine.filter((t) => inRole(s, t, "inbox") && !snoozedAway(s, t));
   const accounts: Record<string, number> = {};
-  for (const a of seeAcc) accounts[a] = inbox.filter((t) => t.account_id === a && t.unread).length;
+  // As in the API, accounts and folders with no unread conversations are absent.
+  for (const t of inbox) if (t.unread) accounts[t.account_id] = (accounts[t.account_id] ?? 0) + 1;
   const folders: Record<string, number> = {};
-  for (const f of s.folders) if (seeAcc.has(f.account_id)) folders[f.id] = mine.filter((t) => t.unread && t.folder_ids.includes(f.id)).length;
+  for (const t of mine) {
+    if (t.unread) for (const id of t.folder_ids) folders[id] = (folders[id] ?? 0) + 1;
+  }
   // Each address of an account with aliases, matched like the list's to=; one without unread mail is left out.
   const addresses: Record<string, Record<string, number>> = {};
   for (const a of s.accounts) {

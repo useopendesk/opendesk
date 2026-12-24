@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Inbox, Mail } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { accountUnread } from "@/lib/collab/badges";
 import { accountsForTeam } from "@/lib/collab/boxes";
 import { useCollab } from "@/lib/collab/hooks";
 import { cn } from "@/lib/cn";
@@ -16,7 +17,7 @@ export function useTeamMail({ teamId, mine }: TeamScope) {
   const counts = useQuery({ ...q.mailCounts(), enabled });
   return useMemo(() => accountsForTeam(enabled ? accounts.data ?? [] : [], teamId, mine).map((account) => ({
     ...account,
-    unread: counts.data ? counts.data.accounts[account.id] ?? 0 : account.unread,
+    unread: accountUnread(account, counts.data),
   })), [enabled, accounts.data, counts.data, teamId, mine]);
 }
 

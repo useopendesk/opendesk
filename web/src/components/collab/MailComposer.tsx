@@ -1,4 +1,4 @@
-// Writing mail from an account: reply, reply all and forward inline under a
+// Writing mail from an account: reply, reply all and forward in the footer of a
 // conversation, and new mail in the floating composer. Recipients are chips, the
 // account's signature is put in, files go up through POST /v1/attachments, and
 // mod+enter sends (POST /v1/collab/messages, through the provider within the request).
@@ -11,7 +11,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlarmClock, Loader2, Paperclip, Send, Trash2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 import { api, type CollabDraftBody, type CollabSendBody } from "@/lib/api/endpoints";
@@ -144,7 +144,10 @@ function savedForm(
 export type ComposerAccount = Pick<MailAccount, "id" | "email" | "name" | "color" | "signature_html" | "display_name"> &
   Partial<Pick<MailAccount, "visibility" | "handling_enabled">> & { identities?: MailIdentity[]; default_from?: string };
 
+export type MailComposerHandle = { focus: () => void };
+
 export type MailComposerProps = {
+  ref?: Ref<MailComposerHandle>;
   variant: "inline" | "floating";
   /** The conversation replied in (inline); its id keys the kept draft. */
   threadId?: string;
@@ -166,7 +169,7 @@ export type MailComposerProps = {
   onDraftId?: (id: string | null) => void;
 };
 
-export function MailComposer({ variant, threadId, lastSentId, accounts, accountId, onAccountChange, message, initial, suggestions, autoFocus, onSent, onDiscard, onDraftId }: MailComposerProps) {
+export function MailComposer({ ref, variant, threadId, lastSentId, accounts, accountId, onAccountChange, message, initial, suggestions, autoFocus, onSent, onDiscard, onDraftId }: MailComposerProps) {
   const { t } = useTranslation("collab");
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -405,6 +408,9 @@ export function MailComposer({ variant, threadId, lastSentId, accounts, accountI
     },
     [saveNow],
   );
+
+  // ProseMirror restores the draft selection when returning from an internal comment.
+  useImperativeHandle(ref, () => ({ focus: () => editor.current?.editor?.view.focus() }), []);
 
   // Writing starts above the signature (and the forwarded message).
   useEffect(() => {
@@ -798,8 +804,8 @@ export function MailComposer({ variant, threadId, lastSentId, accounts, accountI
         onSubmit={() => void submit()}
         editable={!saving && !send.isPending && !conflict}
         extensions={extensions}
-        className={variant === "floating" ? "min-h-[200px] flex-1" : undefined}
-        contentClassName={cn("text-[13px]", variant === "floating" ? "min-h-[180px]" : "min-h-[96px] max-h-[360px]")}
+        className={variant === "floating" ? "min-h-[200px] flex-1" : "min-h-[112px] max-h-[396px]"}
+        contentClassName={cn("text-[13px]", variant === "floating" ? "min-h-[180px]" : "min-h-[96px]")}
         toolbar="compact"
         toolbarFolded="responsive"
         // Send first and on the left, as Gmail and Outlook put it: where the eye lands when
