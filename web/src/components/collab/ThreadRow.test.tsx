@@ -129,3 +129,26 @@ it("leaves link addresses and rules drawn with punctuation out of the preview", 
   expect(text).toContain("New device login Sentry weekly report");
   expect(text).not.toContain("https://");
 });
+
+it("folds the conversation's messages in and out from the chevron without opening it", async () => {
+  const onOpen = vi.fn();
+  const onExpand = vi.fn();
+  const view = (expanded?: boolean) => (
+    <TooltipProvider>
+      <ThreadRow thread={thread} active={false} focused={false} selected={false} selecting={false} compact labels={[]} ownEmails={new Set()} onOpen={onOpen} onToggle={vi.fn()} expanded={expanded} onExpand={onExpand} />
+    </TooltipProvider>
+  );
+  await act(async () => root.render(view(undefined)));
+  expect(host.querySelector("button[aria-expanded]")).toBeNull();
+
+  await act(async () => root.render(view(false)));
+  const chevron = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+  expect(chevron.getAttribute("aria-expanded")).toBe("false");
+  expect(chevron.getAttribute("aria-label")).toBe(`Show the messages in ${thread.subject || "(no subject)"}`);
+  await act(async () => chevron.click());
+  expect(onExpand).toHaveBeenCalledWith(thread);
+  expect(onOpen).not.toHaveBeenCalled();
+
+  await act(async () => root.render(view(true)));
+  expect(host.querySelector("button[aria-expanded]")!.getAttribute("aria-label")).toBe(`Hide the messages in ${thread.subject || "(no subject)"}`);
+});

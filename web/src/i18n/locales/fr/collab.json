@@ -296,6 +296,10 @@
     "back": "Retour à la liste",
     "hideList": "Masquer la liste",
     "showList": "Afficher la liste",
+    "wholeConversation": "Afficher toute la conversation",
+    "others_one": "{{count}} autre message dans cette conversation",
+    "others_many": "{{count}} autres messages dans cette conversation",
+    "others_other": "{{count}} autres messages dans cette conversation",
     "snoozedUntil": "En pause jusqu’au {{when}}",
     "sharedWith": "Partagée avec {{who}}",
     "assignedTo": "Attribuée à {{who}}",
@@ -1078,5 +1082,15 @@
   },
   "section": {
     "hide": "Masquer la section"
+  },
+  "conversation": {
+    "label": "Messages dans {{subject}}",
+    "show": "Afficher les messages dans {{subject}}",
+    "hide": "Masquer les messages dans {{subject}}",
+    "received": "Reçu",
+    "sent": "Envoyé",
+    "draft": "Brouillon",
+    "noText": "Aucun texte",
+    "error": "Impossible de charger les messages."
   }
 }

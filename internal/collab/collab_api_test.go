@@ -1247,6 +1247,22 @@ func TestAPISidebar(t *testing.T) {
 	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, MailList: &below}, nil); st != 422 {
 		t.Fatalf("mail list unknown place: %d", st)
 	}
+	// A message picked in the list shows alone until the member asks for the whole conversation,
+	// and a client that leaves the choice out keeps it.
+	if prefs.ReadingView == nil || *prefs.ReadingView != ReadingMessage {
+		t.Fatalf("reading view by default: %v", prefs.ReadingView)
+	}
+	whole := ReadingConversation
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, ReadingView: &whole}, &prefs); st != 200 || *prefs.ReadingView != ReadingConversation {
+		t.Fatalf("reading view conversation: %d %v", st, prefs.ReadingView)
+	}
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}}, &prefs); st != 200 || *prefs.ReadingView != ReadingConversation {
+		t.Fatalf("reading view left out: %d %v", st, prefs.ReadingView)
+	}
+	odd := "pane"
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", SidebarPrefs{Order: []string{"inbox"}, ReadingView: &odd}, nil); st != 422 {
+		t.Fatalf("reading view unknown: %d", st)
+	}
 	big := SidebarPrefs{Hidden: make([]string, 0, 450)}
 	for i := range 450 {
 		big.Hidden = append(big.Hidden, "folder:"+uuid.NewString()+strconv.Itoa(i))

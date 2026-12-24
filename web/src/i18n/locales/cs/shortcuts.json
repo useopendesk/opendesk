@@ -92,6 +92,8 @@
       "up": "Předchozí konverzace",
       "open": "Otevřít konverzaci",
       "enter": "Otevřít konverzaci",
+      "expand": "Zobrazit zprávy konverzace",
+      "collapse": "Skrýt zprávy konverzace",
       "select": "Vybrat konverzaci",
       "selectAll": "Vybrat všechny konverzace",
       "archive": "Archivovat",

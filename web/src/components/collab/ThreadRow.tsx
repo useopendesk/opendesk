@@ -6,7 +6,7 @@
 // A waiting AI draft shows under it with Send, Edit and Discard where the list offers them.
 
 import { motion, useReducedMotion } from "motion/react";
-import { AlarmClock, Archive, CircleCheck, CircleDot, Mail, MailOpen, MessageSquare, Paperclip, PencilLine, Send, Sparkles, Star, Trash2, Users } from "lucide-react";
+import { AlarmClock, Archive, ChevronRight, CircleCheck, CircleDot, Mail, MailOpen, MessageSquare, Paperclip, PencilLine, Send, Sparkles, Star, Trash2, Users } from "lucide-react";
 import { forwardRef, memo, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MailCategory, MailFolder, MailThread, MailThreadAction } from "@/lib/api/types";
@@ -59,6 +59,10 @@ export type ThreadRowProps = {
   onDraft?: (t: MailThread, a: AIDraftAction) => void;
   /** The AI draft is being sent or discarded. */
   draftBusy?: boolean;
+  /** Its messages are shown under it (./ThreadLines); undefined when it has only one. */
+  expanded?: boolean;
+  /** Shows or hides its messages under it: the chevron at the row's left edge (wider screens). */
+  onExpand?: (t: MailThread) => void;
 };
 
 /** What a context-menu trigger (components/ui/context-menu.tsx) puts on the row. */
@@ -68,6 +72,9 @@ type TriggerProps = Pick<HTMLAttributes<HTMLDivElement>, "onContextMenu" | "onPo
 };
 
 export type AIDraftAction = "send" | "edit" | "discard";
+
+/** The row's element id, for the list's aria-activedescendant. */
+export const rowDomId = (threadId: string) => `mail-row-${threadId}`;
 
 /** A waiting AI draft under its conversation: who wrote it, to whom, its first lines, and Send, Edit, Discard (GH#430). */
 function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onDraft: (t: MailThread, a: AIDraftAction) => void }) {
@@ -149,7 +156,7 @@ function Quick({ label, shortcut, onClick, children }: { label: string; shortcut
 }
 
 const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function ThreadRow(
-  { thread: t, active, focused, selected, selecting, compact, accountColor, accountName, pictures, labels, category, ownEmails, onOpen, onToggle, onHover, onAction, discardsDrafts, handling, onSnooze, onDragOut, onDraft, draftBusy, style, ...trigger },
+  { thread: t, active, focused, selected, selecting, compact, accountColor, accountName, pictures, labels, category, ownEmails, onOpen, onToggle, onHover, onAction, discardsDrafts, handling, onSnooze, onDragOut, onDraft, draftBusy, expanded, onExpand, style, ...trigger },
   ref,
 ) {
   const { t: tr } = useTranslation("collab");
@@ -201,6 +208,26 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
         {check}
       </span>
     </span>
+  );
+  // Outlook's way into a conversation: a chevron at the row's edge folds its messages out under it.
+  const subjectName = t.subject || tr("list.noSubject");
+  const chevron = onExpand && expanded !== undefined && (
+    <button
+      type="button"
+      aria-label={tr(expanded ? "conversation.hide" : "conversation.show", { subject: subjectName })}
+      aria-expanded={expanded}
+      onClick={(e) => {
+        // The row opens the conversation on a click; the chevron only folds.
+        e.stopPropagation();
+        onExpand(t);
+      }}
+      className={cn(
+        "absolute left-0 z-[1] hidden w-5 justify-center text-fg-4 outline-none transition-colors duration-100 hover:text-fg focus-visible:text-fg md:flex",
+        compact ? "top-3 h-8 items-center" : "inset-y-0 items-center",
+      )}
+    >
+      <ChevronRight aria-hidden className={cn("size-3.5 transition-transform duration-150 motion-reduce:transition-none", expanded && "rotate-90")} />
+    </button>
   );
   const unreadDot = <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", t.unread ? "bg-tone-blue-solid" : "bg-transparent")} />;
   // Everything before the sender's name selects rather than opens (GH#692): the row's edge, the unread
@@ -342,6 +369,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
       ref={ref}
       role="option"
       aria-selected={active}
+      id={rowDomId(t.id)}
       data-thread-id={t.id}
       data-focused={focused || undefined}
       tabIndex={-1}
@@ -360,9 +388,10 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
             active ? "bg-active" : selected ? "bg-hover" : focused ? "bg-sunken" : "hover:bg-sunken",
           )}
         >
+          {chevron}
           {/* Its target reaches back over the row's margin to the list's edge. */}
           {lead(
-            "items-start gap-2.5 py-3 pl-2 pr-2.5 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:content-['']",
+            "items-start gap-2.5 py-3 pl-2 pr-2.5 md:pl-5 before:absolute before:inset-y-0 before:-left-2 before:w-2 before:content-['']",
             <>
               <span className="flex h-8 items-center">{unreadDot}</span>
               {face("lg")}
@@ -400,8 +429,9 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
             active ? "bg-active" : selected ? "bg-hover" : focused ? "bg-sunken" : "hover:bg-sunken",
           )}
         >
+          {chevron}
           {lead(
-            "items-center gap-3.5 pl-2 pr-3.5",
+            "items-center gap-3.5 pl-2 pr-3.5 md:pl-5",
             <>
               {unreadDot}
               {face("xl")}

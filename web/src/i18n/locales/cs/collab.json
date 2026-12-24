@@ -324,6 +324,11 @@
     "back": "Zpět na seznam",
     "hideList": "Skrýt seznam",
     "showList": "Zobrazit seznam",
+    "wholeConversation": "Zobrazit celou konverzaci",
+    "others_one": "{{count}} další zpráva v této konverzaci",
+    "others_few": "{{count}} další zprávy v této konverzaci",
+    "others_many": "{{count}} další zprávy v této konverzaci",
+    "others_other": "{{count}} dalších zpráv v této konverzaci",
     "snoozedUntil": "Odloženo do {{when}}",
     "sharedWith": "Sdíleno s: {{who}}",
     "assignedTo": "Přiřazeno: {{who}}",
@@ -1235,5 +1240,15 @@
   },
   "section": {
     "hide": "Skrýt sekci"
+  },
+  "conversation": {
+    "label": "Zprávy v konverzaci {{subject}}",
+    "show": "Zobrazit zprávy v konverzaci {{subject}}",
+    "hide": "Skrýt zprávy v konverzaci {{subject}}",
+    "received": "Přijato",
+    "sent": "Odesláno",
+    "draft": "Koncept",
+    "noText": "Bez textu",
+    "error": "Zprávy se nepodařilo načíst."
   }
 }

@@ -95,6 +95,13 @@ describe("sidebar prefs", () => {
     expect(normalizePrefs(JSON.parse(JSON.stringify({ ...defaultSidebarPrefs(), mail_list: "hidden" }))).mail_list).toBe("hidden");
   });
 
+  it("shows a message picked in the list alone until the member asks for the whole conversation", () => {
+    expect(defaultSidebarPrefs().reading_view).toBe("message");
+    expect(normalizePrefs({ order: ["inbox"] }).reading_view).toBe("message");
+    expect(normalizePrefs({ reading_view: "pane" as never }).reading_view).toBe("message");
+    expect(normalizePrefs(JSON.parse(JSON.stringify({ ...defaultSidebarPrefs(), reading_view: "conversation" }))).reading_view).toBe("conversation");
+  });
+
   it("moves sections and keeps unknown ids", () => {
     const p = { ...defaultSidebarPrefs(), order: ["favorites", "mail", "inbox", "teams", "views", "pages", "workspace", "future"] };
     const moved = moveSection(p, "inbox", -1);

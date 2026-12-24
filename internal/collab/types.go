@@ -488,6 +488,10 @@ type SidebarPrefs struct {
 	// TicketDetails is how the member arranges the details column of an open ticket
 	// ("Ticket details"); nil until they first fold a section there.
 	TicketDetails *TicketDetailsPrefs `json:"ticket_details" required:"false" doc:"Null until first saved. Left out: the saved value stays"`
+	// ReadingView is what an open conversation or ticket shows of a message picked among its
+	// lines in the list: that message alone, or the whole conversation scrolled to it. A row's
+	// own click, or a list out of sight, always shows the whole conversation.
+	ReadingView *string `json:"reading_view" required:"false" enum:"message,conversation" doc:"Default message. Left out: the saved value stays"`
 }
 
 // TicketDetailsPrefs is the member's details column of a ticket.

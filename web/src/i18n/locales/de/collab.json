@@ -276,6 +276,9 @@
     "back": "Zurück zur Liste",
     "hideList": "Liste ausblenden",
     "showList": "Liste einblenden",
+    "wholeConversation": "Ganze Unterhaltung zeigen",
+    "others_one": "{{count}} weitere Nachricht in dieser Unterhaltung",
+    "others_other": "{{count}} weitere Nachrichten in dieser Unterhaltung",
     "sharedWith": "Geteilt mit {{who}}",
     "assignedTo": "Zugewiesen an {{who}}",
     "following": "In deinen Erwähnungen",
@@ -1144,5 +1147,15 @@
   },
   "section": {
     "hide": "Bereich ausblenden"
+  },
+  "conversation": {
+    "label": "Nachrichten in {{subject}}",
+    "show": "Nachrichten in {{subject}} anzeigen",
+    "hide": "Nachrichten in {{subject}} ausblenden",
+    "received": "Erhalten",
+    "sent": "Gesendet",
+    "draft": "Entwurf",
+    "noText": "Kein Text",
+    "error": "Die Nachrichten konnten nicht geladen werden."
   }
 }

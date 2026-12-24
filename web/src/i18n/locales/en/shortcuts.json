@@ -92,6 +92,8 @@
       "up": "Previous conversation",
       "open": "Open conversation",
       "enter": "Open conversation",
+      "expand": "Show the conversation's messages",
+      "collapse": "Hide the conversation's messages",
       "select": "Select conversation",
       "selectAll": "Select every conversation",
       "archive": "Archive",
