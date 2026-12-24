@@ -8,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/imports/source"
 	"github.com/useopendesk/opendesk/internal/jobs"
 )
@@ -164,5 +167,189 @@ func TestNoThreadingWithoutThreader(t *testing.T) {
 	done := e.drive(t, x.ID)
 	if done.Status != StatusCompleted || done.Counts.Threaded != 0 || done.Counts.ThreadTotal != 0 {
 		t.Fatalf("done %s %+v", done.Status, done.Counts)
+	}
+}
+
+// A sync's new ticket whose email the workspace already received on its own joins that
+// ticket: one ticket, the email once, the source's later messages added to it.
+func TestSyncJoinsReceivedEmail(t *testing.T) {
+	e := newEnv(t)
+	th := withThreader(e)
+	x := e.start(t, e.zendeskBody())
+	if first := e.drive(t, x.ID); first.Status != StatusCompleted {
+		t.Fatalf("first run %s %s", first.Status, first.LastError)
+	}
+	var live domain.Ticket
+	if err := e.D.DB.Tx(e.Ctx, func(tx pgx.Tx) error {
+		var err error
+		live, err = domain.CreateTicket(e.Ctx, tx, domain.NewTicket{WorkspaceID: e.ws.ID, Subject: "Room booking", Channel: "email"})
+		if err != nil {
+			return err
+		}
+		id := "<booking@customer.test>"
+		_, err = domain.AddMessage(e.Ctx, tx, e.D.Jobs, domain.NewMessage{WorkspaceID: e.ws.ID, TicketID: live.ID, Kind: "reply",
+			Direction: "inbound", AuthorType: "contact", BodyHTML: "<p>Can I book the room?</p>", BodyText: "Can I book the room?",
+			FromEmail: "eve@customer.test", EmailMessageID: &id, Trigger: "none"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tickets := e.count(t, `SELECT count(*) FROM tickets WHERE workspace_id = $1`, e.ws.ID)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	eve := source.Person{ID: "u7", Email: "eve@customer.test", Name: "Eve"}
+	e.f.mu.Lock()
+	e.f.tickets = append(e.f.tickets, source.Ticket{ID: "106", Ref: "#106", Subject: "Room booking", Status: "open", Channel: "email",
+		Requester: &eve, CreatedAt: now.Add(-time.Hour), UpdatedAt: now, Loaded: true,
+		Messages: []source.Message{
+			{ID: "106-1", Author: eve, Text: "Can I book the room?", CreatedAt: now.Add(-time.Hour)},
+			{ID: "106-2", Agent: true, AuthorID: "a1", Author: source.Person{Email: e.ws.Agent.Email}, Text: "Yes, it's yours", CreatedAt: now.Add(-time.Minute)},
+		}})
+	th.headers["106-1"] = source.Threading{MessageID: "<booking@customer.test>"}
+	th.headers["106-2"] = source.Threading{MessageID: "<yes@acme.test>", InReplyTo: "<booking@customer.test>"}
+	e.f.mu.Unlock()
+
+	e.Do("POST", "/v1/imports/"+x.ID.String()+"/sync", e.admin, nil).Want(t, 200)
+	if after := e.drive(t, x.ID); after.Status != StatusCompleted {
+		t.Fatalf("sync %s %s", after.Status, after.LastError)
+	}
+	if n := e.count(t, `SELECT count(*) FROM tickets WHERE workspace_id = $1`, e.ws.ID); n != tickets {
+		t.Errorf("tickets %d, want %d: the received email became a second ticket", n, tickets)
+	}
+	if n := e.count(t, `SELECT count(*) FROM messages WHERE ticket_id = $1`, live.ID); n != 2 {
+		t.Errorf("received ticket has %d messages, want the email once and the reply", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM messages WHERE ticket_id = $1 AND email_message_id = '<yes@acme.test>'`, live.ID); n != 1 {
+		t.Errorf("the source's reply on the received ticket %d", n)
+	}
+	var created bool
+	var local uuid.UUID
+	e.Scalar(`SELECT local_id FROM import_records WHERE workspace_id = $1 AND kind = 'ticket' AND external_id = '106'`, &local, e.ws.ID)
+	e.Scalar(`SELECT created FROM import_records WHERE workspace_id = $1 AND kind = 'ticket' AND external_id = '106'`, &created, e.ws.ID)
+	if local != live.ID || created {
+		t.Errorf("record for 106: %s created %v, want the received ticket %s, not created", local, created, live.ID)
+	}
+
+	// A later sync finds 106 by its record: still one ticket.
+	e.f.mu.Lock()
+	e.f.tickets[len(e.f.tickets)-1].UpdatedAt = now.Add(time.Minute)
+	e.f.mu.Unlock()
+	e.Do("POST", "/v1/imports/"+x.ID.String()+"/sync", e.admin, nil).Want(t, 200)
+	e.drive(t, x.ID)
+	if n := e.count(t, `SELECT count(*) FROM tickets WHERE workspace_id = $1`, e.ws.ID); n != tickets {
+		t.Errorf("tickets after a second sync %d, want %d", n, tickets)
+	}
+}
+
+// A received email closed here (an automation, a teammate) stays closed when a sync joins
+// the source's copy, which is still open only because nobody worked it there (#2268).
+func TestSyncKeepsReceivedTicketStatus(t *testing.T) {
+	e := newEnv(t)
+	th := withThreader(e)
+	x := e.start(t, e.zendeskBody())
+	if first := e.drive(t, x.ID); first.Status != StatusCompleted {
+		t.Fatalf("first run %s %s", first.Status, first.LastError)
+	}
+	var live domain.Ticket
+	if err := e.D.DB.Tx(e.Ctx, func(tx pgx.Tx) error {
+		var err error
+		live, err = domain.CreateTicket(e.Ctx, tx, domain.NewTicket{WorkspaceID: e.ws.ID, Subject: "Your monthly spending summary", Channel: "email"})
+		if err != nil {
+			return err
+		}
+		id := "<summary@shop.test>"
+		if _, err = domain.AddMessage(e.Ctx, tx, e.D.Jobs, domain.NewMessage{WorkspaceID: e.ws.ID, TicketID: live.ID, Kind: "reply",
+			Direction: "inbound", AuthorType: "contact", BodyHTML: "<p>Here is what you spent</p>", BodyText: "Here is what you spent",
+			FromEmail: "no-reply@shop.test", EmailMessageID: &id, Trigger: "none"}); err != nil {
+			return err
+		}
+		_, err = tx.Exec(e.Ctx, `UPDATE tickets SET status = 'closed', closed_at = now(), solved_at = now() WHERE id = $1`, live.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Second)
+	shop := source.Person{ID: "u8", Email: "no-reply@shop.test", Name: "Shop"}
+	e.f.mu.Lock()
+	e.f.tickets = append(e.f.tickets, source.Ticket{ID: "107", Ref: "#107", Subject: "Your monthly spending summary", Status: "open", Channel: "email",
+		Requester: &shop, CreatedAt: now.Add(-time.Hour), UpdatedAt: now, Loaded: true,
+		Messages: []source.Message{{ID: "107-1", Author: shop, Text: "Here is what you spent", CreatedAt: now.Add(-time.Hour)}}})
+	th.headers["107-1"] = source.Threading{MessageID: "<summary@shop.test>"}
+	e.f.mu.Unlock()
+
+	status := func() string {
+		var s string
+		e.Scalar(`SELECT status FROM tickets WHERE id = $1`, &s, live.ID)
+		return s
+	}
+	e.Do("POST", "/v1/imports/"+x.ID.String()+"/sync", e.admin, nil).Want(t, 200)
+	if after := e.drive(t, x.ID); after.Status != StatusCompleted {
+		t.Fatalf("sync %s %s", after.Status, after.LastError)
+	}
+	var local uuid.UUID
+	e.Scalar(`SELECT local_id FROM import_records WHERE workspace_id = $1 AND kind = 'ticket' AND external_id = '107'`, &local, e.ws.ID)
+	if local != live.ID {
+		t.Fatalf("record for 107 points at %s, want the received ticket %s", local, live.ID)
+	}
+	if s := status(); s != domain.StatusClosed {
+		t.Errorf("received ticket %s after the sync joined it, want closed", s)
+	}
+
+	// A later sync of the same source ticket still leaves the status alone.
+	e.f.mu.Lock()
+	e.f.tickets[len(e.f.tickets)-1].UpdatedAt = now.Add(time.Minute)
+	e.f.mu.Unlock()
+	e.Do("POST", "/v1/imports/"+x.ID.String()+"/sync", e.admin, nil).Want(t, 200)
+	e.drive(t, x.ID)
+	if s := status(); s != domain.StatusClosed {
+		t.Errorf("received ticket %s after a second sync, want closed", s)
+	}
+}
+
+// A source message with no Message-ID to match on (Front lists emails without headers)
+// that is an email the ticket already received, same sender and text within seconds,
+// is that email: the ticket shows it once. A different message still comes over.
+func TestSyncSkipsReceivedEmailWithoutMessageID(t *testing.T) {
+	e := newEnv(t)
+	x := e.start(t, e.zendeskBody())
+	if first := e.drive(t, x.ID); first.Status != StatusCompleted {
+		t.Fatalf("first run %s %s", first.Status, first.LastError)
+	}
+	t101 := e.ticketByRef(t, "101")
+	e.f.mu.Lock()
+	bob := *e.f.tickets[0].Requester
+	e.f.mu.Unlock()
+
+	// The live email lands a fraction of a second after the source's whole-second time.
+	sent := time.Now().UTC().Truncate(time.Second).Add(-time.Minute)
+	if err := e.D.DB.Tx(e.Ctx, func(tx pgx.Tx) error {
+		id := "<thanks@customer.test>"
+		_, err := domain.AddMessage(e.Ctx, tx, e.D.Jobs, domain.NewMessage{WorkspaceID: e.ws.ID, TicketID: t101, Kind: "reply",
+			Direction: "inbound", AuthorType: "contact", BodyHTML: "<p>See you Tuesday!</p>", BodyText: "See you Tuesday!",
+			FromEmail: bob.Email, EmailMessageID: &id, Trigger: "none", CreatedAt: sent.Add(788 * time.Millisecond)})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := e.count(t, `SELECT count(*) FROM messages WHERE ticket_id = $1`, t101)
+
+	e.f.mu.Lock()
+	tk := &e.f.tickets[0]
+	tk.UpdatedAt = time.Now().UTC()
+	tk.Messages = append(tk.Messages,
+		source.Message{ID: "101-5", Author: bob, Text: "See you Tuesday!", CreatedAt: sent},
+		source.Message{ID: "101-6", Author: bob, Text: "One more thing", CreatedAt: sent.Add(2 * time.Second)})
+	e.f.mu.Unlock()
+	e.Do("POST", "/v1/imports/"+x.ID.String()+"/sync", e.admin, nil).Want(t, 200)
+	if after := e.drive(t, x.ID); after.Status != StatusCompleted {
+		t.Fatalf("sync %s %s", after.Status, after.LastError)
+	}
+
+	if n := e.count(t, `SELECT count(*) FROM messages WHERE ticket_id = $1 AND body_text = 'See you Tuesday!'`, t101); n != 1 {
+		t.Errorf("the received email shows %d times, want once", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM messages WHERE ticket_id = $1`, t101); n != before+1 {
+		t.Errorf("ticket has %d messages, want %d: the received email once plus the new message", n, before+1)
 	}
 }
