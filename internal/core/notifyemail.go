@@ -226,9 +226,15 @@ func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uui
 	if _, err := tx.Exec(ctx, `UPDATE notifications SET emailed_at = $2 WHERE id = ANY($1) AND emailed_at IS NULL`, keepIDs, now); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO notification_email_log (user_id, workspace_id, sent_at, notifications, urgent) VALUES ($1, $2, $3, $4, $5)`,
-		uid, wid, now, len(keepIDs), d.Urgent); err != nil {
-		return err
+	groups := [][]emails.Note{keep}
+	if pace.PerTicket && set.Cadence == notifyprefs.CadenceInstant {
+		groups = byTicket(keep)
+	}
+	for _, g := range groups {
+		if _, err := tx.Exec(ctx, `INSERT INTO notification_email_log (user_id, workspace_id, sent_at, notifications, urgent) VALUES ($1, $2, $3, $4, $5)`,
+			uid, wid, now, len(g), d.Urgent); err != nil {
+			return err
+		}
 	}
 	var lastUrgent *time.Time
 	if d.Urgent {
@@ -242,16 +248,49 @@ func (s *svc) sendNotificationEmail(ctx context.Context, tx pgx.Tx, wid, uid uui
 		wid, uid, d.Step, now, now.Add(pace.Cooldown(d.Step)), lastUrgent); err != nil {
 		return err
 	}
-	b := emails.Batch{WorkspaceID: wid, Workspace: workspace, Cadence: set.Cadence, Location: set.Location(), Clock: clock, Now: now, Urgent: notifyprefs.Urgent, ThreadSubject: notifyprefs.Current().ThreadSubject}
-	if len(keep) > emails.MaxListed {
-		b.More = len(keep) - emails.MaxListed
-		keep = keep[:emails.MaxListed]
-	}
-	b.Notes = keep
-	if b.UnsubscribeToken, err = s.unsubscribeToken(uid, wid); err != nil {
+	tok, err := s.unsubscribeToken(uid, wid)
+	if err != nil {
 		return err
 	}
-	return s.enqueueMail(ctx, tx, email, emails.Notifications(s.site(), b))
+	for _, g := range groups {
+		b := emails.Batch{WorkspaceID: wid, Workspace: workspace, Cadence: set.Cadence, Location: set.Location(), Clock: clock, Now: now,
+			Urgent: notifyprefs.Urgent, UnsubscribeToken: tok, ThreadSubject: notifyprefs.Current().ThreadSubject}
+		if len(g) > emails.MaxListed {
+			b.More = len(g) - emails.MaxListed
+			g = g[:emails.MaxListed]
+		}
+		b.Notes = g
+		if err := s.enqueueMail(ctx, tx, email, emails.Notifications(s.site(), b)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// byTicket splits notes into one group per ticket, in order of each ticket's newest note;
+// notes without a ticket share one group.
+func byTicket(notes []emails.Note) [][]emails.Note {
+	var out [][]emails.Note
+	at := map[uuid.UUID]int{}
+	other := -1
+	for _, n := range notes {
+		if n.TicketID == nil {
+			if other < 0 {
+				other = len(out)
+				out = append(out, nil)
+			}
+			out[other] = append(out[other], n)
+			continue
+		}
+		i, ok := at[*n.TicketID]
+		if !ok {
+			i = len(out)
+			at[*n.TicketID] = i
+			out = append(out, nil)
+		}
+		out[i] = append(out[i], n)
+	}
+	return out
 }
 
 // loadEmailHistory is what pacing needs about the member's notification emails: the

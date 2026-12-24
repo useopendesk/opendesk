@@ -707,7 +707,8 @@ notification email "conversation" with one person in one workspace:
 
 Each value is overridable: `NOTIFY_EMAIL_DELAY`, `NOTIFY_EMAIL_COOLDOWNS` (e.g. `15m,30m,1h`), `NOTIFY_EMAIL_QUIET_RESET`,
 `NOTIFY_EMAIL_URGENT_GAP`, `NOTIFY_EMAIL_URGENT_PER_DAY`, `NOTIFY_EMAIL_PER_HOUR`, `NOTIFY_EMAIL_PER_DAY`,
-`NOTIFY_EMAIL_INSTANCE_PER_MINUTE`, `NOTIFY_EMAIL_ACTIVE_WINDOW` (5m).
+`NOTIFY_EMAIL_INSTANCE_PER_MINUTE`, `NOTIFY_EMAIL_ACTIVE_WINDOW` (5m). `NOTIFY_EMAIL_PER_TICKET=true` (default false) sends
+an instant-cadence member one email per ticket at each send instead of one list; notifications without a ticket share one.
 - At send time each notification is checked again and dropped when it was read, the type's email channel is off, the
   pause is on, the user left the workspace, or its ticket was deleted or is no longer visible to the user (private
   teams). The address must be confirmed. A notification is emailed at most once (`emailed_at`, set in the transaction

@@ -378,6 +378,38 @@ func TestNotificationEmailBatch(t *testing.T) {
 	}
 }
 
+// TestNotificationEmailPerTicket: with per-ticket pacing, notes waiting together go out
+// as one email per ticket, each threaded to its ticket.
+func TestNotificationEmailPerTicket(t *testing.T) {
+	f := newNotifyFixture(t, "notifperticket")
+	was := notifyprefs.Current()
+	per := config.NotifyEmail(was)
+	per.PerTicket = true
+	per.ThreadSubject = true // as on Indy Hall's install: per-ticket emails that Gmail threads by subject
+	notifyprefs.Configure(per)
+	defer notifyprefs.Configure(config.NotifyEmail(was))
+	t1 := f.ticket("SAML with Okta", nil, &f.uid)
+	t2 := f.ticket("Export to CSV", nil, &f.uid)
+	f.notify(hd.NotifyAssigned, &t1, nil)
+	f.notify(hd.NotifyMentioned, &t1, map[string]any{"by": f.maya.String(), "preview": "check the metadata?"})
+	f.notify(hd.NotifyCustomerReplied, &t2, map[string]any{"contact": map[string]any{"name": "Dana Lee"}, "preview": "Still missing"})
+	f.send(later())
+	m := f.mails()
+	if len(m) != 2 {
+		t.Fatalf("mails: %d %+v", len(m), m)
+	}
+	refs := map[string]string{}
+	for _, x := range m {
+		refs[x.Subject] = x.Headers["References"]
+	}
+	if !strings.Contains(refs["#2: Export to CSV"], t2.String()) || !strings.Contains(refs["#1: SAML with Okta"], t1.String()) {
+		t.Fatalf("per-ticket emails: %+v", m)
+	}
+	if f.count(`SELECT count(*) FROM notifications WHERE user_id = $1 AND emailed_at IS NULL`, f.uid) != 0 {
+		t.Fatal("not all marked emailed")
+	}
+}
+
 // TestNotificationEmailRechecks: preferences, visibility, membership, pause and a confirmed
 // address are checked again at send time.
 func TestNotificationEmailRechecks(t *testing.T) {
