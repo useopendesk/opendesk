@@ -80,6 +80,7 @@ import { AccountDot, LabelPill } from "./bits";
 import { CommentBar, Comments, Count, type CommentBarHandle } from "./Comments";
 import { DraftRow } from "./DraftRow";
 import { FollowUpNotice } from "./FollowUps";
+import { mailTypingKey, useRealtime } from "@/lib/realtime/store";
 import { draftFromMessage, MailComposer, startDraft, useMessageQuote, type MailComposerHandle } from "./MailComposer";
 import { MailMessageItem } from "./MailMessageItem";
 import { useHeldSends, useUndoneSends } from "./outbox";
@@ -301,6 +302,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
   const all = useMemo(() => detail?.messages ?? [], [detail]);
   const messages = useMemo(() => all.filter((m) => !m.draft), [all]);
   // A draft on hold to send (Undo send) is not shown as a draft meanwhile.
+  const writer = useRealtime((s) => s.typing[mailTypingKey(threadId)]?.[0]?.name);
   const heldSends = useHeldSends();
   const drafts = useMemo(
     () => all.filter((m) => m.draft && m.id !== composerDraftId && m.id !== editing?.id && !heldSends[m.draft_id ?? m.id] && !heldSends[m.id]),
@@ -871,6 +873,10 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
               under the sent messages it follows, above any drafts, so it never reads as part of a draft. */}
           {detail.follow_up && <FollowUpNotice threadId={th.id} followUp={detail.follow_up} canAct={canAct} />}
 
+          {writer && <p role="status" className="flex items-center gap-2 py-1 text-xs text-fg-3" data-ph-mask>
+            <span className="size-1.5 rounded-full bg-fg-3 motion-safe:animate-pulse" />
+            {t("thread.writing", { name: writer })}
+          </p>}
           {drafts.map((m) => (canAct ? <DraftRow key={m.id} m={m} composing={!!composer || !!editing} onOpen={() => editDraft(m)} /> : <MailMessageItem key={m.id} m={m} open={false} onToggle={() => undefined} />))}
 
           {/* AI keys that looked at it in the queue and handed it back (contracts/collab.md "AI notes"). */}
@@ -929,6 +935,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
                   key={`draft-${editing.id}-${composerKey}`}
                   variant="inline"
                   threadId={th.id}
+                  lastSentId={th.last_sent_id}
                   accounts={composerAccounts}
                   accountId={detail.account.id}
                   message={all.find((m) => m.id === editing.in_reply_to_id) ?? target}
@@ -961,6 +968,7 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
                   key={`${composer}-${composerKey}`}
                   variant="inline"
                   threadId={th.id}
+                  lastSentId={th.last_sent_id}
                   accounts={composerAccounts}
                   accountId={detail.account.id}
                   message={target}
