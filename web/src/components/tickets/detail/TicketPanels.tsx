@@ -63,14 +63,28 @@ import { blockKeys, foldScope, useCardFold } from "@/lib/panelFolds";
 import { q, qk } from "@/lib/queries";
 import { useDetailsFold } from "@/lib/ticketDetails";
 import { ActionsBlock, PanelContext } from "./PanelActions";
+import { panelIcon } from "./panelIcons";
 
-/** The mark of a panel's source: Shopify's own, or the globe for a URL. */
-export function PanelMark({ panel, size = "sm" }: { panel: Pick<TicketPanel, "kind" | "name">; size?: "sm" | "md" }) {
-  return panel.kind === "shopify" ? (
-    <AppMark app="shopify" name={panel.name} tint="green" size={size} />
-  ) : (
-    <AppMark name={panel.name} tint="blue" glyph={<Globe />} size={size} />
-  );
+/** The mark of a panel's source: Shopify's own, or for a URL the icon an admin chose, else the globe. */
+export function PanelMark({ panel, size = "sm" }: { panel: Pick<TicketPanel, "kind" | "name" | "icon">; size?: "sm" | "md" }) {
+  if (panel.kind === "shopify") return <AppMark app="shopify" name={panel.name} tint="green" size={size} />;
+  const icon = panelIcon(panel.icon);
+  if (icon && "emoji" in icon) {
+    return (
+      <AppMark
+        name={panel.name}
+        tint="gray"
+        size={size}
+        glyph={
+          <span data-panel-icon="emoji" className={cn("leading-none", size === "md" ? "text-[17px]" : "text-[12px]")}>
+            {icon.emoji}
+          </span>
+        }
+      />
+    );
+  }
+  const Icon = icon?.def.icon ?? Globe;
+  return <AppMark name={panel.name} tint="blue" glyph={<Icon data-panel-icon={icon?.def.name ?? "globe"} />} size={size} />;
 }
 
 /** Every enabled panel of the workspace, for the open ticket. */
