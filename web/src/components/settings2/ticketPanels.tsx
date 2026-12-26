@@ -297,7 +297,7 @@ function AddPanelDialog({ initialKind = "shopify", onClose, onAdded }: { initial
       description={t("panels.addDescription")}
       footer={
         <>
-          <span className="mr-auto text-xs text-danger-fg">{error}</span>
+          <span className="me-auto text-xs text-danger-fg">{error}</span>
           <Button variant="ghost" onClick={onClose}>
             {t("cancel")}
           </Button>
@@ -441,7 +441,7 @@ function EditPanelDialog({ p, onClose }: { p: TicketPanel; onClose: () => void }
       title={shopify ? t("panels.credentialsTitle", { name: p.name }) : t("panels.urlTitle", { name: p.name })}
       footer={
         <>
-          <span className="mr-auto text-xs text-danger-fg">{error}</span>
+          <span className="me-auto text-xs text-danger-fg">{error}</span>
           <Button variant="ghost" onClick={onClose}>
             {t("cancel")}
           </Button>
@@ -503,7 +503,7 @@ export function RenamePanelDialog({ p, onClose }: { p: TicketPanel; onClose: () 
       title={t("panels.renameTitle", { name: p.name })}
       footer={
         <>
-          <span className="mr-auto text-xs text-danger-fg">{error}</span>
+          <span className="me-auto text-xs text-danger-fg">{error}</span>
           <Button variant="ghost" onClick={onClose}>
             {t("cancel")}
           </Button>
@@ -559,7 +559,7 @@ function ReferencesDialog({ p, onClose }: { p: TicketPanel; onClose: () => void 
       description={t("panels.references.description")}
       footer={
         <>
-          <Button variant="ghost" className="mr-auto" disabled={pattern === DEFAULT_REFERENCE_PATTERN} onClick={() => setPattern(DEFAULT_REFERENCE_PATTERN)}>
+          <Button variant="ghost" className="me-auto" disabled={pattern === DEFAULT_REFERENCE_PATTERN} onClick={() => setPattern(DEFAULT_REFERENCE_PATTERN)}>
             {t("panels.references.defaults")}
           </Button>
           <span className="text-xs text-danger-fg">{error}</span>
@@ -702,7 +702,7 @@ export function ShopifyFieldsDialog({ p, onClose }: { p: TicketPanel; onClose: (
     const disabled = nested && !fields.includes("line_items");
     const hint = f === "tags" || f === "email" ? t(`panels.fields.hint.${f}`) : null;
     return (
-      <label key={f} className={cn("flex items-start gap-2 text-[12.5px] text-fg-2", nested && "pl-6", disabled ? "opacity-50" : "cursor-pointer")}>
+      <label key={f} className={cn("flex items-start gap-2 text-[12.5px] text-fg-2", nested && "ps-6", disabled ? "opacity-50" : "cursor-pointer")}>
         <Checkbox className="mt-0.5" checked={fields.includes(f)} disabled={disabled} onCheckedChange={(v) => toggle(f, v)} />
         <span className="flex min-w-0 flex-col">
           <span>{t(`panels.fields.f.${f}`)}</span>
@@ -722,7 +722,7 @@ export function ShopifyFieldsDialog({ p, onClose }: { p: TicketPanel; onClose: (
         <>
           <Button
             variant="ghost"
-            className="mr-auto"
+            className="me-auto"
             disabled={isDefault}
             onClick={() => {
               setFields([...DEFAULT_SHOPIFY_FIELDS]);
@@ -822,7 +822,7 @@ export function OwnDataPanelCard({ onAdd }: { onAdd: () => void }) {
     <button
       type="button"
       onClick={onAdd}
-      className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed border-line p-3.5 text-left transition-colors hover:border-line-strong hover:bg-surface"
+      className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed border-line p-3.5 text-start transition-colors hover:border-line-strong hover:bg-surface"
     >
       <span className="text-[13px] font-medium text-fg">{t("panels.catalog.ownTitle")}</span>
       <span className="text-[12px] leading-[18px] text-fg-3">{t("panels.catalog.ownBody")}</span>

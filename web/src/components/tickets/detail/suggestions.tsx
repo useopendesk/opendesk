@@ -158,7 +158,7 @@ export function SuggestionPopup({ store = useSuggest }: { store?: typeof useSugg
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick?.(it)}
             onMouseEnter={() => store.setState({ index: i })}
-            className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px]", i === index && "bg-hover")}
+            className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-start text-[12.5px]", i === index && "bg-hover")}
           >
             {it.kind === "mention" ? <Avatar name={it.label} src={it.avatar} size="xs" /> : <MessageSquareText className="size-3.5 text-fg-3" />}
             <span className="min-w-0 flex-1 truncate">{it.label}</span>

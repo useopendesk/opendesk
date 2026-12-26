@@ -913,7 +913,7 @@ export const Composer = forwardRef<
                 type="button"
                 onClick={() => setDraft({ showCc: true })}
                 disabled={!emailReply || !defaultTo}
-                className="min-w-0 flex-1 truncate text-left text-xs text-fg-3 enabled:hover:text-fg"
+                className="min-w-0 flex-1 truncate text-start text-xs text-fg-3 enabled:hover:text-fg"
               >
                 {t("composer.to")} <span className="mono text-fg-2" data-ph-mask>{recipient}</span>
               </button>
@@ -924,7 +924,7 @@ export const Composer = forwardRef<
                 type="button"
                 onClick={() => setDraft({ showCc: !draft.showCc })}
                 aria-expanded={draft.showCc}
-                className={cn("ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-fg-3 transition-colors hover:bg-hover hover:text-fg", draft.showCc && "bg-hover text-fg")}
+                className={cn("ms-auto shrink-0 rounded-sm px-1.5 py-0.5 text-xs text-fg-3 transition-colors hover:bg-hover hover:text-fg", draft.showCc && "bg-hover text-fg")}
               >
                 {t("composer.ccBcc")}
               </button>
@@ -1168,7 +1168,7 @@ function ReplyingAs({
       type="button"
       disabled={!canPick}
       aria-label={t("composer.changeAddress")}
-      className="group flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-left text-[12px] outline-none transition-colors hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)] disabled:pointer-events-none data-[state=open]:bg-hover"
+      className="group flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-start text-[12px] outline-none transition-colors hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)] disabled:pointer-events-none data-[state=open]:bg-hover"
     >
       {personal && <AccountDot color={personal.sender.account.color} className="size-2 shrink-0" />}
       {from ? (

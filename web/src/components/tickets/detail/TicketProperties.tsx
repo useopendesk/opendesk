@@ -44,14 +44,14 @@ export const PropButton = forwardRef<HTMLButtonElement, { children: ReactNode; d
         type="button"
         disabled={disabled}
         className={cn(
-          "group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[12.5px] outline-none transition-[background-color,transform] duration-150 hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)] active:scale-[0.99] disabled:pointer-events-none data-[state=open]:bg-hover [&_svg]:shrink-0",
+          "group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-start text-[12.5px] outline-none transition-[background-color,transform] duration-150 hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)] active:scale-[0.99] disabled:pointer-events-none data-[state=open]:bg-hover [&_svg]:shrink-0",
           placeholder ? "text-fg-4" : "text-fg",
           className,
         )}
         {...rest}
       >
         {children}
-        <ChevronDown className="ml-auto size-3 text-fg-4 opacity-0 transition-opacity group-hover:opacity-100" />
+        <ChevronDown className="ms-auto size-3 text-fg-4 opacity-0 transition-opacity group-hover:opacity-100" />
       </button>
     );
   },
@@ -405,7 +405,7 @@ function PropertyControls({ t, picker, onPicker, bar }: { t: Ticket; picker: Pro
     );
   const tagBadge = (name: string) =>
     aiSet.tags.has(name) && (
-      <SetByOllie note={note(t, decided?.type_label?.value === t.tags.find((x) => x.name === name)?.id ? "type_label" : "label")} size={10} className="absolute -right-1 -top-1 ring-1 ring-surface" />
+      <SetByOllie note={note(t, decided?.type_label?.value === t.tags.find((x) => x.name === name)?.id ? "type_label" : "label")} size={10} className="absolute -end-1 -top-1 ring-1 ring-surface" />
     );
 
   return (
@@ -806,7 +806,7 @@ export function TicketProperties({
             {[1, 2, 3, 4, 5].map((i) => (
               <Star key={i} className={cn("size-3.5", i <= t.csat!.score ? "fill-tone-amber-solid stroke-tone-amber-solid" : "text-line-strong")} />
             ))}
-            <span className="mono ml-1.5 text-[11.5px] text-fg-3 tabular-nums">{t.csat.score}/5</span>
+            <span className="mono ms-1.5 text-[11.5px] text-fg-3 tabular-nums">{t.csat.score}/5</span>
           </div>
           {t.csat.comment && (
             <p className="mt-2 text-[12.5px] leading-5 text-fg-2" data-ph-mask>

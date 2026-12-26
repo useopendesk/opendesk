@@ -119,11 +119,11 @@ function PanelSectionView({ ticketId, panel, open, onToggle }: { ticketId: strin
           onClick={onToggle}
           aria-expanded={open}
           aria-label={open ? t("panels.collapse", { name: panel.name }) : t("panels.expand", { name: panel.name })}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]"
         >
           <PanelMark panel={panel} />
           <h3 className="label-caps min-w-0 truncate">{panel.name}</h3>
-          <ChevronRight className={cn("size-3.5 shrink-0 text-fg-4 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} />
+          <ChevronRight className={cn("size-3.5 shrink-0 text-fg-4 transition-transform duration-150 motion-reduce:transition-none", open ? "rotate-90" : "rtl:rotate-180")} />
         </button>
         {open && (
           <Tooltip content={t("panels.refresh", { name: panel.name })}>
@@ -310,7 +310,7 @@ function OrderRow({ o }: { o: PanelOrder }) {
           <ArrowUpRight className="size-3 shrink-0 text-fg-4 group-hover:text-fg" aria-hidden />
         </a>
         <span className="text-[11.5px] text-fg-4">{shortDate(o.created_at)}</span>
-        <span className={cn("ml-auto text-[12px] tabular-nums", o.cancelled ? "text-fg-4" : "text-fg-2")}>{money(o.total, o.currency)}</span>
+        <span className={cn("ms-auto text-[12px] tabular-nums", o.cancelled ? "text-fg-4" : "text-fg-2")}>{money(o.total, o.currency)}</span>
       </div>
       {(o.cancelled || o.financial_status || o.fulfillment_status) && (
         <div className="mt-1 flex flex-wrap gap-1">
@@ -368,7 +368,7 @@ function OrderRow({ o }: { o: PanelOrder }) {
               <Truck className="size-3 shrink-0 text-fg-4" />
               <span className="min-w-0 truncate">{[tr.company, tr.number].filter(Boolean).join(" · ")}</span>
               {tr.url && (
-                <a href={tr.url} target="_blank" rel="noopener noreferrer" className="ml-auto shrink-0 text-fg-2 outline-none hover:underline focus-visible:underline">
+                <a href={tr.url} target="_blank" rel="noopener noreferrer" className="ms-auto shrink-0 text-fg-2 outline-none hover:underline focus-visible:underline">
                   {t("panels.track")}
                 </a>
               )}
@@ -575,7 +575,7 @@ function CardBlock({ block, foldScope, foldKey }: { block: Extract<PanelBlock, {
               aria-label={block.title}
               className="flex size-5 shrink-0 items-center justify-center rounded-md text-fg-4 outline-none group-hover/head:text-fg hover:bg-hover focus-visible:shadow-[0_0_0_2px_var(--focus)]"
             >
-              <ChevronRight className={cn("size-3.5 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} aria-hidden />
+              <ChevronRight className={cn("size-3.5 transition-transform duration-150 motion-reduce:transition-none", open ? "rotate-90" : "rtl:rotate-180")} aria-hidden />
             </button>
           )}
         </div>
