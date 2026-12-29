@@ -122,6 +122,17 @@ func (o *Ops) SendVerifyEmail(ctx context.Context, tx pgx.Tx, uid uuid.UUID, ema
 	return o.s.sendVerifyEmail(ctx, tx, uid, email)
 }
 
+// StartEmailChange sends a confirmation link to a user's new sign-in email, as their own
+// "Change email" does: the account moves once the link is opened. 409 email_taken or
+// test_account, 422 invalid_email or email_unchanged.
+func (o *Ops) StartEmailChange(ctx context.Context, tx pgx.Tx, uid uuid.UUID, email string) error {
+	addr := normEmail(email)
+	if addr == "" {
+		return httpx.E(422, "invalid_email", "Enter a valid email address.")
+	}
+	return o.s.startEmailChange(ctx, tx, uid, addr, true)
+}
+
 // SendTwoFactorDisabled tells the user an administrator turned off their two-factor
 // authentication.
 func (o *Ops) SendTwoFactorDisabled(ctx context.Context, tx pgx.Tx, email string) error {

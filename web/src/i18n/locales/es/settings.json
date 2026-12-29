@@ -289,6 +289,17 @@
     "emailUnverified": "Verifica tu correo para recibir notificaciones.",
     "verified": "Verificado",
     "resend": "Reenviar verificación",
+    "changeEmail": {
+      "change": "Cambiar",
+      "title": "Cambiar tu correo de inicio de sesión",
+      "description": "Enviamos un enlace a la nueva dirección. Tu cuenta pasa a usarla cuando se abre el enlace, en un plazo de 24 horas. Hasta entonces inicias sesión con {{email}}.",
+      "newEmail": "Nuevo correo",
+      "send": "Enviar el enlace",
+      "sent": "Abre el enlace que enviamos a {{email}}",
+      "pending": "Falta que abras el enlace que enviamos a {{email}}.",
+      "cancel": "Cancelar el cambio",
+      "cancelled": "Tu correo sigue siendo el mismo"
+    },
     "appearance": "Apariencia",
     "appearanceHint": "Se aplica a este navegador.",
     "conversation": {

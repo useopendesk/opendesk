@@ -137,6 +137,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminPermission[]> = {
     "users.sessions",
     "users.suspend",
     "users.mfa",
+    "users.email",
     "users.delete",
     "workspaces.suspend",
     "workspaces.limits",

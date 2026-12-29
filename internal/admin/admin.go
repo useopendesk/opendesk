@@ -44,6 +44,7 @@ const (
 	PermUserSessions     = "users.sessions"
 	PermUserSuspend      = "users.suspend"
 	PermUserMFA          = "users.mfa"
+	PermUserEmail        = "users.email"
 	PermUserDelete       = "users.delete"
 	PermWorkspaceSuspend = "workspaces.suspend"
 	PermWorkspaceLimits  = "workspaces.limits"
@@ -58,7 +59,7 @@ var rolePermissions = map[Role][]string{
 	RoleViewer: {PermRead},
 	RoleSupport: {PermRead, PermUserSessions, PermUserSuspend, PermWorkspaceSuspend, PermWorkspaceLimits,
 		PermWorkspaceTest, PermJobsManage},
-	RoleSuper: {PermRead, PermUserSessions, PermUserSuspend, PermUserMFA, PermUserDelete, PermWorkspaceSuspend,
+	RoleSuper: {PermRead, PermUserSessions, PermUserSuspend, PermUserMFA, PermUserEmail, PermUserDelete, PermWorkspaceSuspend,
 		PermWorkspaceLimits, PermWorkspaceTest, PermWorkspaceDelete, PermJobsManage, PermAdminsManage},
 }
 

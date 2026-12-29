@@ -13,6 +13,11 @@ struct AccountProfileView: View {
     @State private var pickingPhoto = false
     @State private var resending = false
     @State private var resent = false
+    @State private var changingEmail = false
+    @State private var cancelling = false
+    /// Asked for once the change sheet is gone: one sheet at a time.
+    @State private var nextReauth: AccountStore.ReauthPrompt?
+    @State private var reauth: AccountStore.ReauthPrompt?
 
     var body: some View {
         AccountPage(title: "Profile") {
@@ -22,6 +27,17 @@ struct AccountProfileView: View {
             AccountMemberProfileSection()
         }
         .onAppear { name = env.session.user?.name ?? "" }
+        .task { await store.loadEmailChange() }
+        .sheet(isPresented: $changingEmail, onDismiss: { reauth = nextReauth; nextReauth = nil }) {
+            AccountEmailSheet { nextReauth = $0 }
+                .presentationDetents([.large])
+                .presentationCornerRadius(Theme.Radius.sheet)
+        }
+        .sheet(item: $reauth) { prompt in
+            AccountReauthSheet(prompt: prompt)
+                .presentationDetents([.medium, .large])
+                .presentationCornerRadius(Theme.Radius.sheet)
+        }
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images, preferredItemEncoding: .compatible)
         .onChange(of: photo) { _, item in
             guard let item else { return }
@@ -148,7 +164,9 @@ struct AccountProfileView: View {
     private var emailSection: some View {
         let user = env.session.user
         let verified = user?.emailVerified == true
-        return AccountSection(title: "Email", footer: "Sign-in and notification emails go here. To change it, use the web app.") {
+        let pending = store.emailChange?.pendingEmail
+        let footer = pending.map { "Waiting for you to open the link we sent to \($0). Until then you sign in with the address above." }
+        return AccountSection(title: "Email", footer: footer ?? "You sign in with this address, and notification emails go here.") {
             AccountRow(symbol: "envelope", tone: .blue, title: user?.email ?? "") {
                 TonePill(text: verified ? "Confirmed" : "Not confirmed", tone: verified ? .green : .amber) {
                     Image(systemName: verified ? "checkmark.seal.fill" : "exclamationmark.circle").font(.system(size: 10, weight: .semibold))
@@ -163,6 +181,21 @@ struct AccountProfileView: View {
                 }
                 .buttonStyle(RowPressStyle())
                 .disabled(resending || resent)
+            }
+            AccountDivider()
+            if pending == nil {
+                Button { changingEmail = true } label: {
+                    AccountRow(symbol: "pencil", tone: .gray, title: "Change email") { Chevron() }
+                }
+                .buttonStyle(RowPressStyle())
+            } else {
+                Button(action: cancelChange) {
+                    AccountRow(symbol: "xmark", tone: .gray, title: "Cancel the change") {
+                        if cancelling { ProgressView().controlSize(.small) }
+                    }
+                }
+                .buttonStyle(RowPressStyle())
+                .disabled(cancelling)
             }
         }
     }
@@ -181,7 +214,22 @@ struct AccountProfileView: View {
         }
     }
 
+    private func cancelChange() {
+        cancelling = true
+        Task {
+            do {
+                try await store.cancelEmailChange()
+                Haptics.success()
+                env.toasts.show("Your email stays as it is", kind: .success)
+            } catch {
+                env.toasts.error(error)
+            }
+            cancelling = false
+        }
+    }
+
     private func handleDemo() {
+        if AccountDemo.take("change-email", from: env.router) { changingEmail = true }
         if AccountDemo.take("avatar", from: env.router) { pickingPhoto = true }
     }
 }

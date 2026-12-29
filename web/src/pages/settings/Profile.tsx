@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Volume2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SignInEmail } from "@/components/account/SignInEmail";
 import { SaveBar } from "@/components/settings/SaveBar";
 import { RolePill } from "@/components/settings2/bits";
 import { ClockSetting } from "@/components/settings2/ClockSetting";
@@ -10,7 +11,6 @@ import { MemberProfileFields, profileChanges, profileDirty, profileOf, useSavePr
 import { UnsavedGuard } from "@/components/settings2/UnsavedGuard";
 import { SettingsPage, Section, Row } from "@/components/layout";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { Select } from "@/components/ui/select";
@@ -96,12 +96,6 @@ export default function Profile() {
     saveProfile.clearProblems();
   };
 
-  const resend = useMutation({
-    mutationFn: api.auth.resendVerification,
-    onSuccess: () => toast.success(t("profile.verifySent"), { description: t("profile.verifySentHint") }),
-    onError: (e) => toast.error(e),
-  });
-
   return (
     <SettingsPage title={t("profile.title")} description={t("profile.description")}>
       <UnsavedGuard when={dirty && !save.isPending && !saveProfile.isPending} />
@@ -143,19 +137,7 @@ export default function Profile() {
               }}
             />
           </Row>
-          <Row
-            label={t("profile.email")}
-            description={user.email_verified ? t("profile.emailHint") : t("profile.emailUnverified")}
-          >
-            <span className="mono text-[12.5px] text-fg-2">{user.email}</span>
-            {user.email_verified ? (
-              <Badge tone="ok">{t("profile.verified")}</Badge>
-            ) : (
-              <Button size="xs" loading={resend.isPending} onClick={() => resend.mutate()}>
-                {t("profile.resend")}
-              </Button>
-            )}
-          </Row>
+          <SignInEmail />
         </Section>
       </form>
 

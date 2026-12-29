@@ -1,4 +1,4 @@
-// Step-up (contracts/admin.md "Step-up"): turning off a user's 2FA, deleting a
+// Step-up (contracts/admin.md "Step-up"): turning off a user's 2FA, changing their email, deleting a
 // user or a workspace, and granting, changing or revoking an admin carry a
 // current authenticator code (or a recovery code) of the acting admin. A wrong
 // code keeps the dialog open; any other refusal shows in it too.

@@ -258,7 +258,7 @@ enum AccountDemo {
         case "change-password", "2fa-setup", "2fa-codes", "2fa-off", "reauth", "passkey-rename", "sessions": .security
         case "new-reply", "edit-reply": .savedReplies
         case "new-view", "edit-view": .views
-        case "avatar": .profile
+        case "avatar", "change-email": .profile
         case "new-workspace": .workspaces
         case "pause", "digest": .notifications
         default: nil

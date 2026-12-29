@@ -469,6 +469,23 @@ func TestAdminUserActions(t *testing.T) {
 		t.Fatalf("no notice email: %q %v", subject, err)
 	}
 
+	// Moving an account to a new email is super's too. Its link goes to the new address, and
+	// the account keeps the old one until it is opened.
+	moved := "moved-" + user.email
+	path := "/v1/admin/users/" + user.id.String() + "/email"
+	want(t, "support cannot change an email", support.do("POST", path, map[string]any{"email": moved, "code": "123456"}), 403, "forbidden")
+	want(t, "email without a code", panel.do("POST", path, map[string]any{"email": moved}), 403, "mfa_required")
+	want(t, "email in use", panel.do("POST", path, map[string]any{"email": staff.email, "code": e.code(staff)}), 409, "email_taken")
+	want(t, "own email", panel.do("POST", "/v1/admin/users/"+staff.id.String()+"/email", map[string]any{"email": moved, "code": e.code(staff)}), 409, "conflict")
+	want(t, "change email", panel.do("POST", path, map[string]any{"email": moved, "code": e.code(staff)}), 204)
+	if r := panel.do("GET", "/v1/admin/users/"+user.id.String(), nil); r.str("email") != user.email {
+		t.Fatalf("moved before the link was opened: %s", r.Raw)
+	}
+	if err := e.d.DB.Pool.QueryRow(context.Background(), `SELECT args->>'subject' FROM river_job WHERE kind = 'mail.system' AND args->>'to' = $1
+		ORDER BY id DESC LIMIT 1`, moved).Scan(&subject); err != nil || subject != "Confirm your new email" {
+		t.Fatalf("no confirmation link: %q %v", subject, err)
+	}
+
 	jobs := panel.do("GET", "/v1/admin/jobs?state=available&kind=mail.system", nil)
 	want(t, "jobs", jobs, 200)
 	if strings.Contains(string(jobs.Raw), "settings/security") {

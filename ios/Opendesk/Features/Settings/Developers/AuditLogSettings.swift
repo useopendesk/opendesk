@@ -273,7 +273,7 @@ enum AuditCategory: String, CaseIterable, Identifiable {
         let head = AuditText.norm(action).split(separator: ".").first.map(String.init) ?? ""
         switch head {
         case "login", "logout", "session", "oauth": return .access
-        case "totp", "password", "mfa", "recovery_codes", "account": return .security
+        case "totp", "password", "email", "mfa", "recovery_codes", "account": return .security
         case "member", "invitation", "team": return .people
         case "api_key", "webhook", "mailbox", "widget": return .integrations
         default: return .workspace
@@ -300,7 +300,7 @@ enum AuditText {
         case "login", "oauth", "identity": return ("arrow.right.circle", .blue)
         case "logout": return ("rectangle.portrait.and.arrow.right", .gray)
         case "session": return ("laptopcomputer.and.iphone", .blue)
-        case "password", "account": return ("lock", .amber)
+        case "password", "email", "account": return ("lock", .amber)
         case "totp", "2fa", "mfa", "recovery_codes", "passkey": return ("checkmark.shield", .amber)
         case "invitation": return ("person.badge.plus", .teal)
         case "member": return a == "member.invited" ? ("person.badge.plus", .teal) : ("person.2", .teal)
@@ -324,6 +324,9 @@ enum AuditText {
         "logout": "signed out",
         "session.revoked": "revoked a session",
         "password.changed": "changed their password",
+        "email.change_requested": "asked to change their sign-in email",
+        "email.changed": "changed their sign-in email",
+        "email.change_cancelled": "cancelled a change of their sign-in email",
         "password.reset": "reset their password",
         "totp.enabled": "turned on two-factor authentication",
         "totp.disabled": "turned off two-factor authentication",

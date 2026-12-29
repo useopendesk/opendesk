@@ -112,6 +112,20 @@ export function registerUsers() {
     return userView(u);
   });
 
+  post("/v1/admin/users/:id/email", (ctx) => {
+    const a = permit(ctx, "users.email");
+    stepUp(ctx);
+    const u = find(ctx);
+    if (u.id === a.user.id) throw conflict("Change your own email in the app.");
+    const email = (s(ctx, "email") ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(422, "invalid_email", "Enter a valid email address.");
+    if (email === u.email.toLowerCase()) throw new HttpError(422, "email_unchanged", "This is already the account's email address.");
+    if (db.users.some((x) => x.email.toLowerCase() === email)) throw conflict("Another account already uses this email address.", "email_taken");
+    auditUserWorkspaces(u.id, "email.change_requested");
+    audit(a, "user.email_change_sent", "user", u.id);
+    return undefined;
+  });
+
   del("/v1/admin/users/:id", (ctx) => {
     const a = permit(ctx, "users.delete");
     stepUp(ctx);

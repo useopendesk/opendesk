@@ -23,6 +23,8 @@ export type User = {
   inbox_layout: InboxLayout;
   created_at: string;
 };
+/** The sign-in email, and the new one whose confirmation link has not been opened yet. */
+export type EmailChange = { email: string; pending_email: string | null; expires_at: string | null };
 export type TimeFormat = "auto" | "12h" | "24h";
 export type InboxLayout = "split" | "list";
 export type UserRef = { id: string; name: string; email: string; avatar_url: string | null };

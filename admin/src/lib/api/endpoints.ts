@@ -61,6 +61,8 @@ export const api = {
     suspend: (uid: string, reason: string) => http.post<AdminUser>(`/v1/admin/users/${id(uid)}/suspend`, { reason }),
     unsuspend: (uid: string) => http.post<AdminUser>(`/v1/admin/users/${id(uid)}/unsuspend`),
     disableMfa: (uid: string, code: string) => http.post<AdminUser>(`/v1/admin/users/${id(uid)}/mfa/disable`, { code }),
+    /** Sends the new address a link; the account moves to it when the link is opened. */
+    changeEmail: (uid: string, code: string, email: string) => http.post<void>(`/v1/admin/users/${id(uid)}/email`, { code, email }),
     remove: (uid: string, code: string, confirmEmail: string) => http.del(`/v1/admin/users/${id(uid)}`, { code, confirm_email: confirmEmail }),
   },
 

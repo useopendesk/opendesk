@@ -63,7 +63,7 @@ function glyph(action: string): { icon: ReactNode; tone: Tone } {
   if (head === "login" || head === "oauth" || head === "identity") return { icon: <LogIn />, tone: "blue" };
   if (head === "logout") return { icon: <LogOut />, tone: "gray" };
   if (head === "session") return { icon: <MonitorSmartphone />, tone: "blue" };
-  if (head === "password" || head === "account") return { icon: <Lock />, tone: "amber" };
+  if (head === "password" || head === "email" || head === "account") return { icon: <Lock />, tone: "amber" };
   if (head === "totp" || head === "2fa" || head === "mfa" || head === "recovery_codes" || head === "passkey") return { icon: <ShieldCheck />, tone: "amber" };
   if (head === "invitation" || a === "member.invited") return { icon: <UserPlus />, tone: "teal" };
   if (head === "member") return { icon: <Users />, tone: "teal" };
@@ -88,6 +88,9 @@ const verbs: Record<string, string> = {
   logout: "signed out",
   "session.revoked": "revoked a session",
   "password.changed": "changed their password",
+  "email.change_requested": "asked to change their sign-in email",
+  "email.changed": "changed their sign-in email",
+  "email.change_cancelled": "cancelled a change of their sign-in email",
   "password.reset": "reset their password",
   "totp.enabled": "turned on two-factor authentication",
   "totp.disabled": "turned off two-factor authentication",

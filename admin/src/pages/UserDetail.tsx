@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Ban, ChevronDown, LogOut, Mail, RotateCcw, ScrollText, ShieldOff, Trash2 } from "lucide-react";
+import { AtSign, Ban, ChevronDown, LogOut, Mail, RotateCcw, ScrollText, ShieldOff, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { ActionButton, ActionMenuItem } from "@/components/ActionButton";
@@ -75,7 +75,8 @@ function UserView({ u }: { u: AdminUser }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const confirm = useConfirm();
-  const [dialog, setDialog] = useState<null | "suspend" | "mfa" | "delete">(null);
+  const [dialog, setDialog] = useState<null | "suspend" | "mfa" | "email" | "delete">(null);
+  const [newEmail, setNewEmail] = useState("");
   const [confirmEmail, setConfirmEmail] = useState("");
   const self = u.id === me.id;
   const suspendBlocked = self ? t("detail.blocked.suspendSelf") : u.admin_role ? t("detail.blocked.suspendAdmin") : null;
@@ -190,6 +191,9 @@ function UserView({ u }: { u: AdminUser }) {
                 onSelect={() => setDialog("mfa")}
               >
                 {t("detail.mfa.button")}
+              </ActionMenuItem>
+              <ActionMenuItem perm="users.email" icon={<AtSign />} blocked={self ? t("detail.blocked.emailSelf") : null} onSelect={() => setDialog("email")}>
+                {t("detail.email.button")}
               </ActionMenuItem>
               <ActionMenuItem perm="users.delete" icon={<Trash2 />} danger blocked={self ? t("detail.blocked.deleteSelf") : null} onSelect={() => setDialog("delete")}>
                 {t("detail.delete.button")}
@@ -353,6 +357,27 @@ function UserView({ u }: { u: AdminUser }) {
           toast.success(t("detail.toast.mfaOff"));
         }}
       />
+
+      <StepUpDialog
+        open={dialog === "email"}
+        onOpenChange={(o) => {
+          setDialog(o ? "email" : null);
+          if (!o) setNewEmail("");
+        }}
+        title={t("detail.email.title")}
+        description={t("detail.email.description", { email: u.email })}
+        confirmLabel={t("detail.email.confirm")}
+        ready={newEmail.includes("@")}
+        onConfirm={async (code) => {
+          const email = newEmail.trim();
+          await api.users.changeEmail(u.id, code, email);
+          toast.success(t("detail.toast.emailLinkSent", { email }));
+        }}
+      >
+        <Field label={t("detail.email.new")}>
+          {(p) => <TextInput {...p} type="email" autoFocus autoComplete="off" spellCheck={false} maxLength={254} value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />}
+        </Field>
+      </StepUpDialog>
 
       <StepUpDialog
         open={dialog === "delete"}

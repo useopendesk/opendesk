@@ -21,6 +21,7 @@ import (
 // One-time token purposes (one_time_tokens.purpose).
 const (
 	ottVerifyEmail = "verify_email"
+	ottChangeEmail = "change_email"
 	ottReset       = "reset_password"
 	ottOAuthLogin  = "oauth_login"
 	ottOAuthLink   = "oauth_link"

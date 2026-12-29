@@ -55,6 +55,9 @@ A code can be used only once. Recovery codes are single use.
 | `GET` | `/v1/me` | `{ user, memberships }` |
 | `PATCH` | `/v1/me` | `{name?, avatar_url?}` |
 | `POST` | `/v1/me/password` | `{current_password, new_password}` |
+| `GET` | `/v1/me/email` | `{ email, pending_email, expires_at }`: your sign-in email, and a new one that is not confirmed yet |
+| `POST` | `/v1/me/email` | `{email, password?, code?}`: sends a link to the new address. The account moves to it when the link is opened, within 24 hours |
+| `DELETE` | `/v1/me/email` | Cancel a change that is not confirmed yet |
 | `GET` | `/v1/me/sessions` | Your sessions, with `current` marking this one and `client` (`web`, `desktop` or `ios`) |
 | `DELETE` | `/v1/me/sessions/{id}` | Revoke a session |
 | `GET` | `/v1/me/devices` | Phones registered for push notifications |

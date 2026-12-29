@@ -161,8 +161,7 @@ func (s *svc) registerMe(api huma.API) {
 				if _, err := oauthgrant.Revoke(ctx, tx, p, p.UserID, uuid.Nil, uuid.Nil, oauthgrant.ReasonSignedOut); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `UPDATE one_time_tokens SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`,
-					p.UserID, ottReset); err != nil {
+				if _, err := spendTokens(ctx, tx, p.UserID, ottReset, ottChangeEmail); err != nil {
 					return err
 				}
 				if _, err := auditUser(ctx, tx, p, p.UserID, "password.changed", nil); err != nil {
@@ -249,6 +248,7 @@ func (s *svc) registerMe(api huma.API) {
 			}{clear}, nil
 		})
 
+	s.registerEmailChange(api)
 	s.registerSessions(api)
 }
 

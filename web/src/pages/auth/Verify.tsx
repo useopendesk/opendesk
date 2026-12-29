@@ -9,7 +9,7 @@ import { Notice } from "@/components/auth/parts";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import { bootSession, useSession } from "@/lib/session";
+import { bootSession, updateUser, useSession } from "@/lib/session";
 import { cn } from "@/lib/cn";
 import { tone, type Tone } from "@/lib/tones";
 
@@ -20,6 +20,7 @@ export default function Verify() {
   const { token } = route.useSearch();
   const status = useSession((s) => s.status);
   const email = useSession((s) => s.user?.email);
+  const verified = useSession((s) => s.user?.email_verified ?? false);
   const [state, setState] = useState<"working" | "ok" | "failed">("working");
   const [error, setError] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
@@ -40,6 +41,15 @@ export default function Verify() {
         setState("failed");
       });
   }, [token, a]);
+
+  // The address the link confirmed may be a new one: the app shows what the account has now.
+  useEffect(() => {
+    if (state !== "ok" || status !== "authed") return;
+    api.me
+      .get()
+      .then((m) => updateUser(m.user))
+      .catch(() => {});
+  }, [state, status]);
 
   const resend = async () => {
     setResending(true);
@@ -99,7 +109,14 @@ export default function Verify() {
       <Glyph hue="red"><X className="size-[18px]" /></Glyph>
       <AuthHeading title={a("thatLinkDidntWork")} />
       {error && <Notice className="mb-5">{error}</Notice>}
-      {resendBlock}
+      {/* A confirmed account has nothing to verify again: the link was for a new address. */}
+      {status === "authed" && verified ? (
+        <Button variant="secondary" size="lg" className="w-full" asChild>
+          <Link to="/settings/profile">{a("goToYourProfile")}</Link>
+        </Button>
+      ) : (
+        resendBlock
+      )}
     </div>
   );
 }

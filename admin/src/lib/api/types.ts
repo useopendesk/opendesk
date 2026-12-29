@@ -8,6 +8,7 @@ export type AdminPermission =
   | "users.sessions"
   | "users.suspend"
   | "users.mfa"
+  | "users.email"
   | "users.delete"
   | "workspaces.suspend"
   | "workspaces.limits"
@@ -285,6 +286,7 @@ export const AUDIT_ACTIONS = [
   "user.suspended",
   "user.unsuspended",
   "user.mfa_disabled",
+  "user.email_change_sent",
   "user.deleted",
   "workspace.suspended",
   "workspace.unsuspended",

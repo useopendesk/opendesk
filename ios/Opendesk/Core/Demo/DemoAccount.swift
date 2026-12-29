@@ -9,6 +9,7 @@ struct DemoAccount: Sendable {
     var passkeys: [Passkey] = []
     var identities: [LinkedSignIn] = []
     var totpSecret: String?
+    var pendingEmail: String?
     /// The email schedule and the pause are the account's, across workspaces.
     var cadence = "instant"
     var digestHour = 9
@@ -116,6 +117,21 @@ extension DemoBackend {
             if next.count < 12 { throw Failure(status: 422, code: "weak_password", detail: "Use at least 12 characters.") }
             if next.count > 128 { throw Failure(status: 422, code: "weak_password", detail: "Use at most 128 characters.") }
             world.sessions.removeAll { $0.current != true }
+            return .some(nil)
+        }
+
+        // Sign-in email: the new address waits for its link.
+        if call.match("GET", "me/email") != nil { return .some(encode(EmailChange(email: world.user.email, pendingEmail: world.account.pendingEmail))) }
+        if call.match("POST", "me/email") != nil {
+            let email = (call.string("email") ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+            if (call.string("password") ?? "wrong password") == "wrong password" { throw Failure(status: 401, code: "invalid_credentials", detail: "Your password is incorrect.") }
+            if !email.contains("@") { throw Failure(status: 422, code: "invalid_email", detail: "Enter a valid email address.") }
+            if email == world.user.email.lowercased() { throw Failure(status: 422, code: "email_unchanged", detail: "This is already the account's email address.") }
+            world.account.pendingEmail = email
+            return .some(encode(EmailChange(email: world.user.email, pendingEmail: email, expiresAt: .now.addingTimeInterval(86400))))
+        }
+        if call.match("DELETE", "me/email") != nil {
+            world.account.pendingEmail = nil
             return .some(nil)
         }
 

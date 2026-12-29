@@ -69,6 +69,7 @@ export const qk = {
   get workspace() {
     return w(["workspace"] as const);
   },
+  email: ["me", "email"] as const,
   sessions: ["me", "sessions"] as const,
   get counts() {
     return w(["tickets", "counts"] as const);
@@ -468,6 +469,8 @@ export const q = {
   /** The workspace's starter Space, or null (another workspace's with inWorkspace). */
   starter: () => queryOptions({ queryKey: qk.starter, queryFn: async () => normalizeSpace((await api.starterSpace.get())?.space), staleTime: 60_000 }),
   workspace: () => queryOptions({ queryKey: qk.workspace, queryFn: api.workspaces.current }),
+  /** The account's sign-in email and the one waiting to be confirmed. */
+  email: () => queryOptions({ queryKey: qk.email, queryFn: api.me.email }),
   sessions: () => list(qk.sessions, api.me.sessions),
   /** Sidebar ticket counts: all zero while the workspace has Tickets off, which the API answers with feature_disabled. */
   counts: () =>

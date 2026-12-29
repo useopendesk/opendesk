@@ -31,6 +31,7 @@ final class AccountStore {
     private(set) var avatarBusy = false
 
     // Security (set by AccountSecurity.swift)
+    var emailChange: EmailChange?
     var sessions: [SessionInfo] = []
     var sessionsLoaded = false
     var sessionsError: String?

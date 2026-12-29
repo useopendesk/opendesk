@@ -44,6 +44,7 @@
       "suspendAdmin": "Retirez d’abord son rôle d’admin",
       "mfaOff": "L’authentification à deux facteurs est désactivée",
       "mfaSelf": "Désactivez la vôtre dans l’application",
+      "emailSelf": "Modifiez votre propre e-mail dans l’application",
       "deleteSelf": "Supprimez votre propre compte dans l’application"
     },
     "toast": {
@@ -54,6 +55,7 @@
       "sessionSignedOut": "Session déconnectée",
       "suspended": "Utilisateur suspendu",
       "mfaOff": "Authentification à deux facteurs désactivée",
+      "emailLinkSent": "Lien envoyé à {{email}}",
       "deleted": "{{email}} a été supprimé"
     },
     "restore": {
@@ -77,6 +79,13 @@
       "title": "Désactiver l’authentification à deux facteurs ?",
       "confirm": "Désactiver la 2FA",
       "description": "L’authentificateur et les codes de récupération de {{email}} sont supprimés (les clés d’accès restent), chaque session prend fin, et la personne est avertie par e-mail qu’un administrateur l’a fait. Ne le faites qu’après avoir vérifié qui le demande."
+    },
+    "email": {
+      "button": "Modifier l’e-mail",
+      "title": "Modifier l’e-mail de cette personne ?",
+      "confirm": "Envoyer le lien",
+      "new": "Nouvel e-mail",
+      "description": "La nouvelle adresse reçoit un lien, et le compte l’adopte dès que le lien est ouvert, dans les 24 heures. D’ici là, il garde {{email}}, qui est informée par e-mail qu’un admin a demandé ce changement. Vérifiez d’abord qui fait la demande."
     },
     "delete": {
       "button": "Supprimer l’utilisateur",

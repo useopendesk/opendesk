@@ -344,6 +344,10 @@ export const api = {
     heartbeat: () => http.post<void>("/v1/me/heartbeat"),
     password: (current_password: string, new_password: string) =>
       http.post<void>("/v1/me/password", { current_password, new_password }, { workspace: false }),
+    email: () => http.get<T.EmailChange>("/v1/me/email", { workspace: false }),
+    /** Sends a link to the new address; the account moves to it when the link is opened. */
+    changeEmail: (b: { email: string; password?: string; code?: string }) => http.post<T.EmailChange>("/v1/me/email", b, { workspace: false }),
+    cancelEmailChange: () => http.del<void>("/v1/me/email", undefined, { workspace: false }),
     sessions: () => http.get<T.Session[] | T.Page<T.Session>>("/v1/me/sessions", { workspace: false }),
     revokeSession: (id: string) => http.del(`/v1/me/sessions/${id}`, undefined, { workspace: false }),
     delete: (b: { password?: string; code?: string }) => http.del("/v1/me", b, { workspace: false }),

@@ -44,6 +44,7 @@
       "suspendAdmin": "Entziehe zuerst die Admin-Rolle",
       "mfaOff": "Die Zwei-Faktor-Authentifizierung ist aus",
       "mfaSelf": "Schalte deine in der App aus",
+      "emailSelf": "Ändere deine eigene E-Mail-Adresse in der App",
       "deleteSelf": "Lösche dein eigenes Konto in der App"
     },
     "toast": {
@@ -54,6 +55,7 @@
       "sessionSignedOut": "Sitzung abgemeldet",
       "suspended": "Benutzer gesperrt",
       "mfaOff": "Zwei-Faktor-Authentifizierung ausgeschaltet",
+      "emailLinkSent": "Link an {{email}} gesendet",
       "deleted": "{{email}} wurde gelöscht"
     },
     "restore": {
@@ -77,6 +79,13 @@
       "title": "Zwei-Faktor-Authentifizierung ausschalten?",
       "confirm": "2FA ausschalten",
       "description": "Der Authenticator und die Wiederherstellungscodes von {{email}} werden entfernt (Passkeys bleiben), jede Sitzung endet, und die Person erhält eine E-Mail, dass ein Administrator das getan hat. Tu das nur, nachdem du geprüft hast, wer fragt."
+    },
+    "email": {
+      "button": "E-Mail-Adresse ändern",
+      "title": "E-Mail-Adresse dieser Person ändern?",
+      "confirm": "Link senden",
+      "new": "Neue E-Mail-Adresse",
+      "description": "Die neue Adresse erhält einen Link, und das Konto wechselt dorthin, sobald der Link innerhalb von 24 Stunden geöffnet wird. Bis dahin bleibt es bei {{email}}. Diese Adresse erfährt per E-Mail, dass ein Admin die Änderung angefordert hat. Prüfe vorher, wer danach fragt."
     },
     "delete": {
       "button": "Benutzer löschen",

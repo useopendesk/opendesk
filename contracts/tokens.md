@@ -89,7 +89,7 @@ in the claims.
 | push device token | APNs token (hex) or relay token | `POST /v1/me/devices`; stored SHA-256 hashed for lookup and sealed with `d.Box` for sending |
 | API key         | `od_live_` + 32 bytes base64url | `Authorization: Bearer od_live_...`              |
 | visitor token   | `od_vis_` + 32 bytes base64url  | `Authorization: Visitor od_vis_...` (widget API) |
-| one-time tokens | 32 bytes base64url              | email links (verify, reset, invite, oauth login) |
+| one-time tokens | 32 bytes base64url              | email links (verify, change of email, reset, invite, oauth login) |
 | MCP OAuth code  | 32 bytes base64url, single use, 60 s | `code` on the client's redirect; exchanged with the PKCE verifier |
 | MCP refresh token | `od_mcpr_` + 32 bytes base64url, 30 days, rotates on use | `POST /oauth/token`; a rotated one presented again revokes the grant |
 | MCP client secret | `od_mcps_` + 32 bytes base64url | confidential clients from `POST /oauth/register` |

@@ -50,6 +50,19 @@ struct AccountMemberAnswer: Decodable, Sendable {
 
 // MARK: - Security
 
+/// The sign-in email and the new one whose link has not been opened yet (`/v1/me/email`).
+struct EmailChange: Codable, Hashable, Sendable {
+    var email: String
+    var pendingEmail: String?
+    var expiresAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case email
+        case pendingEmail = "pending_email"
+        case expiresAt = "expires_at"
+    }
+}
+
 /// `{secret, otpauth_url}` from `POST /v1/auth/totp/setup`.
 struct TOTPSetup: Decodable, Sendable, Equatable {
     var secret: String

@@ -282,6 +282,17 @@
     "emailUnverified": "Vérifiez votre adresse e-mail pour recevoir des notifications.",
     "verified": "Vérifiée",
     "resend": "Renvoyer l’e-mail de vérification",
+    "changeEmail": {
+      "change": "Modifier",
+      "title": "Modifier votre e-mail de connexion",
+      "description": "Nous envoyons un lien à la nouvelle adresse. Votre compte l’adopte dès que le lien est ouvert, dans les 24 heures. D’ici là, vous vous connectez avec {{email}}.",
+      "newEmail": "Nouvel e-mail",
+      "send": "Envoyer le lien",
+      "sent": "Ouvrez le lien envoyé à {{email}}",
+      "pending": "En attente de l’ouverture du lien envoyé à {{email}}.",
+      "cancel": "Annuler la modification",
+      "cancelled": "Votre e-mail reste le même"
+    },
     "appearance": "Apparence",
     "appearanceHint": "S’applique à ce navigateur.",
     "conversation": {

@@ -279,7 +279,8 @@ func (s *svc) registerAuth(api huma.API) {
 				if tag.RowsAffected() == 0 {
 					return errInvalidToken()
 				}
-				if _, err := tx.Exec(ctx, `UPDATE one_time_tokens SET used_at = now() WHERE user_id = $1 AND purpose = $2 AND used_at IS NULL`, uid, ottReset); err != nil {
+				// A change of the sign-in email asked for before the reset ends with it.
+				if _, err := spendTokens(ctx, tx, uid, ottReset, ottChangeEmail); err != nil {
 					return err
 				}
 				if err := revokeOtherSessions(ctx, tx, uid, uuid.Nil); err != nil {
@@ -313,11 +314,15 @@ func (s *svc) registerAuth(api huma.API) {
 			}
 			err := s.tx(ctx, func(tx pgx.Tx) error {
 				o, err := consumeOneTime(ctx, tx, ottVerifyEmail, in.Body.Token)
-				if db.IsNotFound(err) || (err == nil && o.UserID == nil) {
-					return errInvalidToken()
+				if db.IsNotFound(err) {
+					// The link may confirm the new address of an account that changes its email.
+					return s.confirmEmailChange(ctx, tx, ri, in.Body.Token)
 				}
 				if err != nil {
 					return err
+				}
+				if o.UserID == nil {
+					return errInvalidToken()
 				}
 				tag, err := tx.Exec(ctx, `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now()
 					WHERE id = $1 AND email = $2`, *o.UserID, o.Email)

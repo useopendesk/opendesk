@@ -41,6 +41,7 @@ one-off ECS task. Every CLI change is in the admin audit log with actor `cli`. A
 | `workspaces.test`: create, fill, extend and delete test workspaces (not other workspaces) | | yes | yes |
 | `jobs.manage`: retry and cancel background jobs | | yes | yes |
 | `users.mfa`: turn off a user's two-factor authentication | | | yes |
+| `users.email`: send the link that moves a user's account to a new email | | | yes |
 | `users.delete`, `workspaces.delete` | | | yes |
 | `admins.manage`: grant, change and revoke admins | | | yes |
 
@@ -98,7 +99,7 @@ GET  /v1/admin/me           → AdminMe
 
 ### Step-up
 
-Turning off a user's two-factor authentication, deleting a user or a workspace, granting,
+Turning off a user's two-factor authentication, changing a user's email, deleting a user or a workspace, granting,
 changing or revoking an admin, and creating or changing a test workspace (which hands out
 credentials) carry `code` in the body: a current TOTP code (or a recovery code)
 of the acting admin, checked like sign-in. A wrong code is `401 invalid_code`, a missing one
@@ -108,7 +109,7 @@ of the acting admin, checked like sign-in. A wrong code is `401 invalid_code`, a
 
 ```ts
 type AdminRole = "viewer" | "support" | "super";
-type AdminPermission = "read" | "users.sessions" | "users.suspend" | "users.mfa" | "users.delete"
+type AdminPermission = "read" | "users.sessions" | "users.suspend" | "users.mfa" | "users.email" | "users.delete"
   | "workspaces.suspend" | "workspaces.limits" | "workspaces.test" | "workspaces.delete" | "jobs.manage" | "admins.manage";
 
 type AdminAuthResult = { access_token: string; expires_in: number; admin: AdminMe };
@@ -254,6 +255,7 @@ are left out of the public OpenAPI spec. Lists take `?limit=&cursor=` and answer
 | POST | `/v1/admin/users/{id}/suspend` | users.suspend | `{reason: 1..500}` → `AdminUser`; `409` for yourself or an admin |
 | POST | `/v1/admin/users/{id}/unsuspend` | users.suspend | → `AdminUser` |
 | POST | `/v1/admin/users/{id}/mfa/disable` | users.mfa | `{code}` step-up → `AdminUser`; emails the user; `409 mfa_not_enabled` |
+| POST | `/v1/admin/users/{id}/email` | users.email | `{email, code}` step-up → 204. Starts the change the user could start (`contracts/api.md` "Changing the sign-in email"): the link goes to the new address, the current one is told an administrator asked, and the account moves when the link is opened. `422 invalid_email` or `email_unchanged`, `409 email_taken`, `test_account`, or for yourself. 5 an hour per user |
 | DELETE | `/v1/admin/users/{id}` | users.delete | `{code, confirm_email}` → 204; `422 confirm_email_mismatch`; `409 sole_owner` while they own a workspace with other members; `409` for yourself or an admin |
 | GET | `/v1/admin/workspaces` | read | `?q=` name, slug, id or a member's email; `?filter=suspended\|paid\|free\|complimentary\|test` (paid: a paid Stripe subscription; free: neither that nor a complimentary plan in effect; complimentary: a complimentary plan in effect; test: test workspaces); newest first → `Page<AdminWorkspaceRow>` |
 | GET | `/v1/admin/workspaces/{id}` | read | `AdminWorkspace` |
@@ -402,7 +404,7 @@ password, code, token or message content, and holds no target's name or email: t
 target while it exists. It is kept for 2 years.
 
 Actions: `login`, `login.failed`, `logout`, `user.sessions_revoked`, `user.verification_sent`,
-`user.suspended`, `user.unsuspended`, `user.mfa_disabled`, `user.deleted`, `workspace.suspended`,
+`user.suspended`, `user.unsuspended`, `user.mfa_disabled`, `user.email_change_sent`, `user.deleted`, `workspace.suspended`,
 `workspace.unsuspended`, `workspace.limits_changed`, `workspace.ai_granted`, `workspace.complimentary_changed`
 (`{plan, until, note}`; the workspace's own log gets `{plan, until}`; older entries are `workspace.collab_changed`), `workspace.deleted` (a test
 workspace: `{test, accounts_deleted}`), `test_workspace.created` (`{plan, owner_id, new_account,

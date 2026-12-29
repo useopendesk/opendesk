@@ -282,6 +282,17 @@
     "emailUnverified": "Bestätige deine E-Mail-Adresse, um Benachrichtigungen zu erhalten.",
     "verified": "Bestätigt",
     "resend": "Bestätigung erneut senden",
+    "changeEmail": {
+      "change": "Ändern",
+      "title": "Anmelde-E-Mail ändern",
+      "description": "Wir senden einen Link an die neue Adresse. Dein Konto wechselt dorthin, sobald der Link innerhalb von 24 Stunden geöffnet wird. Bis dahin meldest du dich mit {{email}} an.",
+      "newEmail": "Neue E-Mail-Adresse",
+      "send": "Link senden",
+      "sent": "Öffne den Link, den wir an {{email}} gesendet haben",
+      "pending": "Wir warten darauf, dass du den Link öffnest, den wir an {{email}} gesendet haben.",
+      "cancel": "Änderung abbrechen",
+      "cancelled": "Deine E-Mail-Adresse bleibt unverändert"
+    },
     "appearance": "Darstellung",
     "appearanceHint": "Gilt für diesen Browser.",
     "conversation": {

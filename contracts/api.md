@@ -371,7 +371,7 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | POST | `/v1/auth/password/reset` | `{token, password, app_attest?}` → 204. A native request's `app_attest` proof is verified when sent (action `password_reset`); the emailed token is the gate |
 | POST | `/v1/auth/app-attest/challenge` | `{}` → `{challenge}`: 32 random bytes, base64url, single use, 5 minutes. 60 per IP per hour. `404 app_attest_off` without `APP_ATTEST_APP_IDS` |
 | POST | `/v1/auth/app-attest/keys` | `{key_id (base64), attestation (base64 CBOR), challenge}` → 204. Verifies Apple's attestation over `SHA256(challenge)` and stores the key; the challenge is spent either way. `400 invalid_attestation` (also for a key attested before). 20 per IP per hour |
-| POST | `/v1/auth/email/verify` | `{token}` → 204 |
+| POST | `/v1/auth/email/verify` | `{token}` → 204. Confirms the account's address, or moves the account to a new one ("Changing the sign-in email"). `400 invalid_token`; `409 email_taken` when another account took the new address meanwhile |
 | POST | `/v1/auth/email/resend` | → 204 |
 | GET | `/v1/auth/oauth/{provider}/start?redirect_to=&popup=&client=native&code_challenge=` | → 302 to provider. `redirect_to` is the app path to land on after sign-in (e.g. `/inbox/mine`), returned by exchange/link; the callback itself goes to `/auth/callback`. `popup` (16..64 of `[A-Za-z0-9_-]`, ignored otherwise and for native) marks a sign-in the web app runs in a popup window: the callback then goes to `/auth/popup?code=` or `?error=`, with `&popup=<id>`, which hands the code to the waiting tab (`window.opener`, else a same-origin `BroadcastChannel`) and finishes the sign-in itself when no tab answers. `client=native` with `code_challenge` (`BASE64URL(SHA256(verifier))`, 43 chars) starts a native sign-in (`contracts/native.md`); a missing or malformed challenge answers `opendesk://auth/callback?error=invalid_request` |
 | POST | `/v1/auth/oauth/{provider}/callback` | Apple only, which answers with `response_mode=form_post`: the form (`state`, `code`, `error`, and `user` on the first authorization) → 303 to the same path as a `GET` with `state`, `code`, `error` and `name` (the name in `user`, the only part kept), so the browser-binding cookie (SameSite=Lax) comes back on a top-level `GET`. Bodies above 64 KB are refused |
@@ -391,6 +391,9 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | POST | `/v1/signature-images` | multipart `file` (PNG, JPEG, GIF or WebP, at most 5 MB) → 201 `{url, width, height}`: a picture for a signature's `<img>`; 200 with the caller's own when they uploaded the same picture before (same `sha256`), which stores nothing. Any member of the workspace, signed in (an API key is `403`); 60 an hour and 200 kept per member and workspace (`422 too_many_images`). Stored as a PNG of at most 600 px on its longer side, its shape kept, in the `images` of the caller (`owner_type` user, `slot` `signature`); `url` is its `GET /v1/images/{id}`. The image sweep (every 5 minutes) marks it `in_signature_at` once a saved signature of the workspace names it (a member's, team's, mailbox's, address's, Collab account's or Collab address's `signature_html`, migration 000777); from then on emails may show it, so it stays while the caller is a member of the workspace. One no saved signature named is removed a day after its upload (picking it again starts the day again); once the caller leaves the workspace or deletes their account, theirs are removed as soon as no saved signature names them. Never replaced |
 | POST | `/v1/me/heartbeat` | → 204. Marks the user seen (auto-away). The web app sends it every 2 minutes while a tab is visible, the iPhone app every 5 while open. With `OD-Workspace` it also counts toward the member's online time there ("Agents report"), unless the workspace's `settings.agent_online_time` is false |
 | POST | `/v1/me/password` | `{current_password, new_password}` → 204 |
+| GET | `/v1/me/email` | → `EmailChange`: `{email, pending_email: string \| null, expires_at: string \| null}` ("Changing the sign-in email") |
+| POST | `/v1/me/email` | `{email, password?, code?}` → `EmailChange`. `password` is required when the account has one (`401 invalid_credentials`), else a sign-in within 12 hours (`403 reauth_required`); `code`, a current code or a recovery code, with 2FA on (`403 mfa_required`, `401 invalid_code`). `422 invalid_email` or `email_unchanged`, `409 email_taken` or `test_account`. 10 an hour per account and 5 a day per new address, counted for the whole instance |
+| DELETE | `/v1/me/email` | → 204: cancels a change that is not confirmed yet |
 | GET | `/v1/me/sessions` / DELETE `/v1/me/sessions/{id}` | paginated `[{id, user_agent, ip, created_at, last_used_at, current, client: "web"\|"desktop"\|"ios"}]` / revoke (deletes the session's push devices) |
 | POST | `/v1/me/devices` | `{platform: "ios", token?, relay_token?, environment: "production"\|"sandbox", app_version, name}` → `Device`. Exactly one of `token` (hex APNs token, `push: "direct"`) or `relay_token` (`push: "relay"`); the other mode answers `422 push_unavailable`. Upserts by token and binds the device to the calling session, which keeps one device (a new token replaces the old). Audit `push_device.registered` |
 | GET | `/v1/me/devices` | → `Device[]` (not paginated; devices of live sessions) |
@@ -486,6 +489,24 @@ answers the person (a principal for that workspace alone: their role there, its 
 ```
 
 A suspended workspace is listed with its name and nothing else.
+
+#### Changing the sign-in email
+
+The account keeps its address until the person opens the link sent to the new one, so an address
+is only ever the account's once whoever reads it agreed.
+
+- `POST /v1/me/email` emails the new address a link to `APP_URL/verify?token=`, good for 24 hours
+  and once, and tells the current address that a change was asked for, with the new address
+  masked. `pending_email` holds the new address meanwhile.
+- `POST /v1/auth/email/verify` with that token moves the account: the address counts as confirmed,
+  open verification and password reset links stop working, the old address is told, and
+  `member.updated` goes to the person's workspaces. Sessions, passkeys and linked sign-ins stay.
+- Another request replaces the one before. `DELETE /v1/me/email`, a password change and a password
+  reset cancel it.
+- An instance admin can send the same link (`contracts/admin.md`, `users.email`); it changes
+  nothing until the link is opened either.
+- Audit, in every workspace of the person: `email.change_requested`, `email.changed {from, to}`,
+  `email.change_cancelled`.
 
 ### Workspace (owner: backend-core)
 | method | path | notes |

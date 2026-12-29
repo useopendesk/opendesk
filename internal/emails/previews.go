@@ -75,6 +75,9 @@ func Previews(s Site, now time.Time) []Preview {
 
 	out := []Preview{
 		{Name: "account-verify-email", Title: "Confirm your email", Mail: VerifyEmail(s, s.App("/verify", "token", "sample"))},
+		{Name: "account-confirm-new-email", Title: "Confirm your new email", Mail: ConfirmNewEmail(s, s.App("/verify", "token", "sample"))},
+		{Name: "account-email-change-requested", Title: "Sign-in email about to change", Mail: EmailChangeRequested(s, "maya@margin.app", false)},
+		{Name: "account-email-changed", Title: "Sign-in email changed", Mail: EmailChanged(s, "maya@margin.app")},
 		{Name: "account-reset-password", Title: "Reset your password", Mail: ResetPassword(s, s.App("/reset", "token", "sample"))},
 		{Name: "account-invitation", Title: "Invitation to a workspace", Mail: Invitation(s, Invite{Inviter: "Maya Chen", Workspace: ws, Role: "agent", Link: s.App("/invite", "token", "sample")})},
 		{Name: "account-2fa-disabled", Title: "Two-factor authentication turned off", Mail: TwoFactorDisabled(s)},

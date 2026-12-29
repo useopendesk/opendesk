@@ -296,6 +296,17 @@
     "emailUnverified": "Pro příjem oznámení ověřte svůj e-mail.",
     "verified": "Ověřeno",
     "resend": "Znovu odeslat ověření",
+    "changeEmail": {
+      "change": "Změnit",
+      "title": "Změnit přihlašovací e-mail",
+      "description": "Na novou adresu pošleme odkaz. Účet na ni přejde, jakmile odkaz do 24 hodin otevřete. Do té doby se přihlašujete pomocí {{email}}.",
+      "newEmail": "Nový e-mail",
+      "send": "Poslat odkaz",
+      "sent": "Otevřete odkaz, který jsme poslali na {{email}}",
+      "pending": "Čekáme, až otevřete odkaz, který jsme poslali na {{email}}.",
+      "cancel": "Zrušit změnu",
+      "cancelled": "Váš e-mail zůstává stejný"
+    },
     "appearance": "Vzhled",
     "appearanceHint": "Platí pro tento prohlížeč.",
     "conversation": {

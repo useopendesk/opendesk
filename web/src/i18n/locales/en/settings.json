@@ -282,6 +282,17 @@
     "emailUnverified": "Verify your email to receive notifications.",
     "verified": "Verified",
     "resend": "Resend verification",
+    "changeEmail": {
+      "change": "Change",
+      "title": "Change your sign-in email",
+      "description": "We send a link to the new address. Your account moves to it when the link is opened, within 24 hours. Until then you sign in with {{email}}.",
+      "newEmail": "New email",
+      "send": "Send the link",
+      "sent": "Open the link we sent to {{email}}",
+      "pending": "Waiting for you to open the link we sent to {{email}}.",
+      "cancel": "Cancel the change",
+      "cancelled": "Your email stays as it is"
+    },
     "appearance": "Appearance",
     "appearanceHint": "Applies to this browser.",
     "conversation": {

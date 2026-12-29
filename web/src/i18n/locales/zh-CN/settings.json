@@ -275,6 +275,17 @@
     "emailUnverified": "验证邮箱后才能接收通知。",
     "verified": "已验证",
     "resend": "重新发送验证",
+    "changeEmail": {
+      "change": "更改",
+      "title": "更改登录邮箱",
+      "description": "我们会向新地址发送一个链接。在 24 小时内打开该链接后，你的账户就会改用新地址。在此之前，请继续使用 {{email}} 登录。",
+      "newEmail": "新邮箱",
+      "send": "发送链接",
+      "sent": "请打开我们发送到 {{email}} 的链接",
+      "pending": "正在等待你打开我们发送到 {{email}} 的链接。",
+      "cancel": "取消更改",
+      "cancelled": "你的邮箱保持不变"
+    },
     "appearance": "外观",
     "appearanceHint": "仅对此浏览器生效。",
     "conversation": {

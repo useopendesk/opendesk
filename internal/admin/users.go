@@ -402,6 +402,44 @@ func (s *svc) registerUsers(api huma.API) {
 			return &struct{ Body AdminUser }{u}, nil
 		})
 
+	op(s, api, huma.Operation{OperationID: "admin-change-user-email", Method: http.MethodPost, Path: "/v1/admin/users/{id}/email",
+		Summary: "Send a user the link that moves their account to a new email", DefaultStatus: http.StatusNoContent},
+		func(ctx context.Context, in *struct {
+			ID   string `path:"id"`
+			Body struct {
+				Email string `json:"email" minLength:"1" maxLength:"254"`
+				Code  string `json:"code,omitempty" maxLength:"64" doc:"A current authenticator code (or a recovery code) of the acting admin"`
+			}
+		}) (*struct{}, error) {
+			a, err := require(ctx, PermUserEmail)
+			if err != nil {
+				return nil, err
+			}
+			uid, err := parseID(in.ID, "User")
+			if err != nil {
+				return nil, err
+			}
+			if err := s.limit("admin:email:"+uid.String(), 5, time.Hour); err != nil {
+				return nil, err
+			}
+			err = s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
+				if err := s.stepUp(ctx, tx, a, in.Body.Code); err != nil {
+					return err
+				}
+				if uid == a.UserID {
+					return httpx.E(409, "conflict", "Change your own email in the app.")
+				}
+				if err := s.ops.StartEmailChange(ctx, tx, uid, in.Body.Email); err != nil {
+					return err
+				}
+				if err := s.ops.AuditUser(ctx, tx, a.principal(), uid, "email.change_requested", nil); err != nil {
+					return err
+				}
+				return s.audit(ctx, tx, a, "user.email_change_sent", "user", uid.String(), nil)
+			})
+			return nil, httpx.Wrap(err)
+		})
+
 	op(s, api, huma.Operation{OperationID: "admin-disable-user-mfa", Method: http.MethodPost, Path: "/v1/admin/users/{id}/mfa/disable",
 		Summary: "Turn off a user's two-factor authentication"},
 		func(ctx context.Context, in *struct {

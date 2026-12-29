@@ -22,6 +22,7 @@ export const MIN_ROLE: Record<AdminPermission, AdminRole> = {
   "workspaces.test": "support",
   "jobs.manage": "support",
   "users.mfa": "super",
+  "users.email": "super",
   "users.delete": "super",
   "workspaces.delete": "super",
   "admins.manage": "super",

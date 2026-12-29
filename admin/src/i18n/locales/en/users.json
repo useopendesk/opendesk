@@ -44,6 +44,7 @@
       "suspendAdmin": "Revoke their admin role first",
       "mfaOff": "Two-factor authentication is off",
       "mfaSelf": "Turn yours off in the app",
+      "emailSelf": "Change your own email in the app",
       "deleteSelf": "Delete your own account in the app"
     },
     "toast": {
@@ -54,6 +55,7 @@
       "sessionSignedOut": "Session signed out",
       "suspended": "User suspended",
       "mfaOff": "Two-factor authentication turned off",
+      "emailLinkSent": "Link sent to {{email}}",
       "deleted": "{{email}} was deleted"
     },
     "restore": {
@@ -77,6 +79,13 @@
       "title": "Turn off two-factor authentication?",
       "confirm": "Turn off 2FA",
       "description": "The authenticator and recovery codes of {{email}} are removed (passkeys stay), every session ends, and they are emailed that an administrator did it. Do this only after confirming who is asking."
+    },
+    "email": {
+      "button": "Change email",
+      "title": "Change this user's email?",
+      "confirm": "Send the link",
+      "new": "New email",
+      "description": "The new address gets a link, and the account moves to it once the link is opened within 24 hours. Until then it keeps {{email}}, which is emailed that an administrator asked for this. Do this only after confirming who is asking."
     },
     "delete": {
       "button": "Delete user",
