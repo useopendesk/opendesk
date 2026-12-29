@@ -52,7 +52,7 @@ export function ReorderButtons({
 /** A small rounded scope/event chip in mono. */
 export function MonoChip({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn("mono inline-flex h-[18px] shrink-0 items-center rounded-sm border border-line px-1.5 text-[10.5px] text-fg-2", className)}>
+    <span dir="ltr" className={cn("mono inline-flex h-[18px] shrink-0 items-center rounded-sm border border-line px-1.5 text-[10.5px] text-fg-2", className)}>
       {children}
     </span>
   );

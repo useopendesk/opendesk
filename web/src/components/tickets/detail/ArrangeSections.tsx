@@ -51,7 +51,7 @@ export function ArrangeSections({ sections, labels }: { sections: ReturnType<typ
         description={t("arrange.description")}
         footer={
           <>
-            <Button variant="ghost" className="mr-auto" disabled={!sections.arranged} onClick={sections.reset}>
+            <Button variant="ghost" className="me-auto" disabled={!sections.arranged} onClick={sections.reset}>
               {t("arrange.reset")}
             </Button>
             <Button variant="primary" onClick={() => setOpen(false)}>
@@ -70,7 +70,7 @@ export function ArrangeSections({ sections, labels }: { sections: ReturnType<typ
             const hidden = sections.hidden.includes(s.id);
             const locked = UNHIDEABLE.includes(s.id);
             return (
-              <div className="group relative flex h-9 items-center gap-2 pl-6 pr-1 [&>button:first-child]:opacity-100" data-section={s.id}>
+              <div className="group relative flex h-9 items-center gap-2 ps-6 pe-1 [&>button:first-child]:opacity-100" data-section={s.id}>
                 {handle}
                 {mark}
                 <span className={cn("min-w-0 flex-1 truncate text-[13px]", hidden ? "text-fg-4" : "text-fg")}>{name}</span>

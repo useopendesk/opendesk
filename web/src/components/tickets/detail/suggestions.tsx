@@ -162,7 +162,7 @@ export function SuggestionPopup({ store = useSuggest }: { store?: typeof useSugg
           >
             {it.kind === "mention" ? <Avatar name={it.label} src={it.avatar} size="xs" /> : <MessageSquareText className="size-3.5 text-fg-3" />}
             <span className="min-w-0 flex-1 truncate">{it.label}</span>
-            {it.sub && <span className="mono shrink-0 truncate text-[11px] text-fg-4">{it.sub}</span>}
+            {it.sub && <span dir="auto" className="mono shrink-0 truncate text-[11px] text-fg-4">{it.sub}</span>}
           </button>
         ))
       )}

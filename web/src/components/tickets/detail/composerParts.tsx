@@ -353,7 +353,7 @@ export function EmailChips({
                       pick(o);
                     }}
                     onMouseEnter={() => setIndex(i)}
-                    className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px]", i === active && "bg-hover")}
+                    className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-start text-[12.5px]", i === active && "bg-hover")}
                     data-ph-mask
                   >
                     <Avatar name={o.name || o.email} size="xs" />
