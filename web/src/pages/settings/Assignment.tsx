@@ -256,7 +256,7 @@ export function ModeChoice({ value, onChange, disabled }: { value: AssignMode; o
               }
             }}
             className={cn(
-              "group relative flex items-start gap-3 rounded-md p-3 text-left outline-none transition-colors duration-150",
+              "group relative flex items-start gap-3 rounded-md p-3 text-start outline-none transition-colors duration-150",
               "focus-visible:ring-2 focus-visible:ring-focus/30 disabled:cursor-default",
               !on && "enabled:hover:bg-sunken",
             )}
@@ -559,7 +559,7 @@ function TeamGroups({ assignable, canEdit, mode, skills }: { assignable: Member[
               </Link>
               {team.private && <Lock className="size-3 text-fg-4" aria-label={t("common.private")} />}
               <span className="text-[11.5px] text-fg-4">{t("list.membersCount", { count: people.length })}</span>
-              <span className={cn("ml-auto inline-flex items-center gap-1 text-[11.5px]", team.assign_mode ? tone[modeTone[tm]].text : "text-fg-3")}>
+              <span className={cn("ms-auto inline-flex items-center gap-1 text-[11.5px]", team.assign_mode ? tone[modeTone[tm]].text : "text-fg-3")}>
                 <span className="flex [&_svg]:size-3">{modeIcon[tm]}</span>
                 {ti(`assignment.modes.${tm}.label`)}
                 {!team.assign_mode && <span className="text-fg-4">{t("scoped.default")}</span>}
@@ -697,7 +697,7 @@ function MemberLoad({ m, canEdit, skills }: { m: Member; canEdit: boolean; skill
               <button
                 type="button"
                 aria-label={t("assignment.member.setAvailability", { name: m.user.name })}
-                className="-ml-1.5 inline-flex h-7 items-center rounded-md px-1.5 transition-colors hover:bg-hover"
+                className="-ms-1.5 inline-flex h-7 items-center rounded-md px-1.5 transition-colors hover:bg-hover"
               >
                 {status}
               </button>

@@ -185,7 +185,7 @@ export default function MailAccounts() {
       <span className="hidden sm:flex">
         <HistoryPill history={a.history} />
       </span>
-      <span className="hidden w-28 text-right text-[11.5px] text-fg-4 md:block">{a.last_synced_at ? t("accounts.lastSync", { when: relLong(a.last_synced_at) }) : t("accounts.neverSynced")}</span>
+      <span className="hidden w-28 text-end text-[11.5px] text-fg-4 md:block">{a.last_synced_at ? t("accounts.lastSync", { when: relLong(a.last_synced_at) }) : t("accounts.neverSynced")}</span>
       {a.reconnect && a.can_manage ? (
         <Button
           size="xs"
@@ -201,7 +201,7 @@ export default function MailAccounts() {
       ) : (
         <AccountStatus account={a} />
       )}
-      <ChevronRight className="size-3.5 shrink-0 text-fg-4" />
+      <ChevronRight className="size-3.5 shrink-0 text-fg-4 rtl:-scale-x-100" />
     </ListRow>
   );
 

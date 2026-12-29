@@ -56,7 +56,7 @@ const COLS = {
   kind: "hidden w-52 lg:block",
   team: "hidden w-24 xl:block",
   status: "hidden w-[120px] sm:block",
-  synced: "hidden w-24 text-right md:block",
+  synced: "hidden w-24 text-end md:block",
 };
 
 export default function Mailboxes() {

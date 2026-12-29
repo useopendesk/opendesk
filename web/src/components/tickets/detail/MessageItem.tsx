@@ -55,7 +55,7 @@ function Body({ body, className }: { body: SanitizedBody; className?: string }) 
 function HeldImages({ onLoad }: { onLoad: () => void }) {
   const { t } = useTranslation("inbox");
   return (
-    <div className="mb-2.5 flex items-center gap-2 rounded-md bg-sunken py-1 pl-2.5 pr-1 text-[11.5px] text-fg-3">
+    <div className="mb-2.5 flex items-center gap-2 rounded-md bg-sunken py-1 ps-2.5 pe-1 text-[11.5px] text-fg-3">
       <ImageOff className="size-3.5 shrink-0 text-fg-4" />
       <span className="min-w-0 flex-1">{t("message.imagesHeld")}</span>
       <Button size="xs" variant="secondary" className="shrink-0" onClick={onLoad}>
@@ -79,7 +79,7 @@ function Original({ id, inbound, remote, onLoadImages }: { id: string; inbound: 
   return (
     <div className="mt-3">
       {body.held > 0 && <HeldImages onLoad={onLoadImages} />}
-      <Body body={body} className={body.designed ? undefined : "border-l-2 border-line pl-3 text-[13px] text-fg-2"} />
+      <Body body={body} className={body.designed ? undefined : "border-s-2 border-line ps-3 text-[13px] text-fg-2"} />
     </div>
   );
 }
@@ -216,7 +216,7 @@ function HeldDelivery({ id }: { id: string }) {
   const left = Math.max(1, Math.ceil((at - now) / 1000));
   return (
     <span className="flex items-center gap-0.5">
-      <span className="mono mr-1 text-[11px] text-fg-4 tabular-nums">{t("outbox.sendingIn", { n: left })}</span>
+      <span className="mono me-1 text-[11px] text-fg-4 tabular-nums">{t("outbox.sendingIn", { n: left })}</span>
       <Tooltip content={t("outbox.asNote")}>
         <Button size="xs" variant="ghost" square aria-label={t("outbox.asNote")} icon={<Lock className="size-3" />} onClick={() => asNote(id)} />
       </Tooltip>
@@ -419,7 +419,7 @@ function ThreadBar({ thread, actions, first }: { thread: Thread; actions?: Threa
       )}
       {closed && <span className="shrink-0 rounded-sm bg-hover px-1.5 text-[10.5px] text-fg-3">{t("message.threadClosed")}</span>}
       {actions && (
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ms-auto flex items-center gap-1">
           <Button size="xs" variant="ghost" icon={<Reply className="size-3" />} onClick={() => actions.reply(thread)}>
             {t("message.replyInThread")}
           </Button>
@@ -671,7 +671,7 @@ export const MessageItem = memo(function MessageItem({
               <button
                 type="button"
                 aria-label={t(note ? "message.menu" : "message.replyMenu")}
-                className="ml-auto flex size-6 shrink-0 items-center justify-center rounded-md text-fg-4 opacity-0 transition-opacity hover:bg-hover hover:text-fg focus-visible:opacity-100 group-hover/msg:opacity-100 data-[state=open]:opacity-100"
+                className="ms-auto flex size-6 shrink-0 items-center justify-center rounded-md text-fg-4 opacity-0 transition-opacity hover:bg-hover hover:text-fg focus-visible:opacity-100 group-hover/msg:opacity-100 data-[state=open]:opacity-100"
               >
                 <MoreHorizontal className="size-3.5" />
               </button>
@@ -726,7 +726,7 @@ export const MessageItem = memo(function MessageItem({
           </Menu>
         )}
       </header>
-      <div className="px-4 pb-3.5 pl-[50px] pt-1">
+      <div className="px-4 pb-3.5 ps-[50px] pt-1">
         {inThread && thread && <ThreadBar thread={thread} actions={threadActions} first={threadFirst} />}
         {(replyTo || (inbound && m.form_sender) || recipients) && (
           <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-fg-3" data-ph-mask>
@@ -762,7 +762,7 @@ export const MessageItem = memo(function MessageItem({
             <button
               type="button"
               onClick={() => setViewingSent(true)}
-              className="mt-2 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 -ml-1.5 text-[11.5px] text-fg-3 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--focus)]"
+              className="mt-2 inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 -ms-1.5 text-[11.5px] text-fg-3 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--focus)]"
             >
               <Mail className="size-3.5 text-fg-4" />
               {t("message.viewSent")}

@@ -750,12 +750,12 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
             {draft.mode === "forward" ? t("composer.forwarding") : message ? t("composer.replyingTo", { name: message.from.name || message.from.email }) : ""}
           </span>
           {inlineOptions.length > 1 ? (
-            <span className="ml-auto flex min-w-0 items-center gap-1">
+            <span className="ms-auto flex min-w-0 items-center gap-1">
               <span className="shrink-0">{t("composer.from")}</span>
               {fromSelect(inlineOptions, "h-6 max-w-[300px] border-transparent px-1.5 text-[11.5px] shadow-none hover:border-line")}
             </span>
           ) : (
-            <span className="mono ml-auto truncate text-fg-4">{fromEmail ?? account?.email}</span>
+            <span className="mono ms-auto truncate text-fg-4">{fromEmail ?? account?.email}</span>
           )}
         </div>
       )}
@@ -849,7 +849,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
         toolbarEnd={
           <>
             {saveState !== "idle" && (
-              <span aria-live="polite" className={cn("mr-1 whitespace-nowrap text-[11px]", saveState === "error" ? "text-tone-red" : "text-fg-4")}>
+              <span aria-live="polite" className={cn("me-1 whitespace-nowrap text-[11px]", saveState === "error" ? "text-tone-red" : "text-fg-4")}>
                 {saveState === "saving" ? t("composer.saving") : saveState === "saved" ? t("composer.saved") : t("composer.saveFailed")}
               </span>
             )}
@@ -884,7 +884,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
       {(uploads.length > 0 || keptFiles.length > 0 || draft.mode === "forward") && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-line-soft px-3 py-2">
           {draft.mode === "forward" && !draft.draftId && message && message.attachments.some((a) => !a.inline) && (
-            <label className="mr-2 flex items-center gap-2 text-[11.5px] text-fg-3">
+            <label className="me-2 flex items-center gap-2 text-[11.5px] text-fg-3">
               <Switch
                 checked={forwardFiles}
                 onCheckedChange={(v) => {
@@ -897,7 +897,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
             </label>
           )}
           {keptFiles.map((a) => (
-            <span key={`kept-${a.id}`} className="flex h-8 max-w-[220px] items-center gap-2 rounded-md border border-line bg-surface pl-1 pr-1 text-[11.5px]">
+            <span key={`kept-${a.id}`} className="flex h-8 max-w-[220px] items-center gap-2 rounded-md border border-line bg-surface ps-1 pe-1 text-[11.5px]">
               <span className="flex size-6 items-center justify-center rounded-sm bg-hover">
                 <Paperclip className="size-3 text-fg-3" />
               </span>
@@ -919,7 +919,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
             </span>
           ))}
           {uploads.map((u) => (
-            <span key={u.key} className="flex h-8 max-w-[220px] items-center gap-2 rounded-md border border-line bg-surface pl-1 pr-1 text-[11.5px]">
+            <span key={u.key} className="flex h-8 max-w-[220px] items-center gap-2 rounded-md border border-line bg-surface ps-1 pe-1 text-[11.5px]">
               {u.preview ? (
                 <img src={u.preview} alt="" className="size-6 rounded-sm object-cover" />
               ) : (

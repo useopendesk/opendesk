@@ -241,7 +241,7 @@ export default function SettingsLayout() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <nav aria-label={t("titles.settings")} className="hidden w-[232px] shrink-0 overflow-y-auto border-r border-line px-2.5 pb-6 pt-4 md:block">
+      <nav aria-label={t("titles.settings")} className="hidden w-[232px] shrink-0 overflow-y-auto border-e border-line px-2.5 pb-6 pt-4 md:block">
         <SettingsSearch className="mb-3">
           {groups.map((g, gi) => (
             <div key={g.title} className={gi ? "mt-4" : undefined}>
@@ -284,7 +284,7 @@ export default function SettingsLayout() {
                             search={{}}
                             aria-current={on ? "page" : undefined}
                             className={cn(
-                              "relative ml-[22px] flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] outline-none transition-colors focus-visible:shadow-[0_0_0_2px_var(--focus)]",
+                              "relative ms-[22px] flex h-7 items-center gap-2 rounded-md px-2 text-[12.5px] outline-none transition-colors focus-visible:shadow-[0_0_0_2px_var(--focus)]",
                               on ? "font-medium text-fg" : "text-fg-3 hover:bg-hover hover:text-fg",
                             )}
                           >

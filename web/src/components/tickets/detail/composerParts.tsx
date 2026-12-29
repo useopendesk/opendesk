@@ -74,14 +74,14 @@ export function UploadChip({ u, onRemove }: { u: Upload; onRemove: () => void })
     </>
   );
   return (
-    <span className={cn("flex h-8 max-w-[220px] items-center gap-2 rounded-md border bg-surface pl-1 pr-1 animate-pop-in motion-reduce:animate-none", u.status === "error" ? tone.red.line : "border-line")}>
+    <span className={cn("flex h-8 max-w-[220px] items-center gap-2 rounded-md border bg-surface ps-1 pe-1 animate-pop-in motion-reduce:animate-none", u.status === "error" ? tone.red.line : "border-line")}>
       {u.preview ? <img src={u.preview} alt="" className="size-6 rounded-sm object-cover" /> : <span className="flex size-6 items-center justify-center rounded-sm bg-hover"><Paperclip className="size-3 text-fg-3" /></span>}
       {canOpenFile(u.file) ? (
         <button
           type="button"
           onClick={() => openFile(u.file)}
           aria-label={i18n.t("indicators:tickets.openFile", { name: u.file.name })}
-          className="group min-w-0 rounded-sm text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]"
+          className="group min-w-0 rounded-sm text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--focus)]"
         >
           {label}
         </button>
@@ -353,7 +353,7 @@ export function EmailChips({
                       pick(o);
                     }}
                     onMouseEnter={() => setIndex(i)}
-                    className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px]", i === active && "bg-hover")}
+                    className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-start text-[12.5px]", i === active && "bg-hover")}
                     data-ph-mask
                   >
                     <Avatar name={o.name || o.email} size="xs" />

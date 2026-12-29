@@ -79,7 +79,7 @@ export default function NewTicketDialog() {
       footer={
         <>
           {s.error && (
-            <p role="alert" className="mr-auto text-xs text-danger-fg animate-fade-in">
+            <p role="alert" className="me-auto text-xs text-danger-fg animate-fade-in">
               {s.error}
             </p>
           )}
@@ -190,7 +190,7 @@ export default function NewTicketDialog() {
             }
           />
           {more > 0 && (
-            <Button size="sm" variant="ghost" icon={<Maximize2 className="size-3 text-fg-3" />} onClick={expand} className="ml-auto">
+            <Button size="sm" variant="ghost" icon={<Maximize2 className="size-3 text-fg-3" />} onClick={expand} className="ms-auto">
               {tr("newTicket.moreOnPage", { count: more })}
             </Button>
           )}

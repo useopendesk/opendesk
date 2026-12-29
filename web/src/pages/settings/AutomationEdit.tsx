@@ -551,11 +551,11 @@ export default function AutomationEdit() {
 /** One card in the flow, hung on a thin vertical rail with a step dot. */
 function Step({ n, title, hint, children, last, hue }: { n: number; title: ReactNode; hint?: string; children: ReactNode; last?: boolean; hue: Tone }) {
   return (
-    <div className="relative pb-5 pl-9 last:pb-0">
-      {!last && <span aria-hidden className="absolute bottom-0 left-[11px] top-7 w-px bg-line" />}
+    <div className="relative pb-5 ps-9 last:pb-0">
+      {!last && <span aria-hidden className="absolute bottom-0 start-[11px] top-7 w-px bg-line" />}
       <span
         aria-hidden
-        className={cn("mono absolute left-0 top-2 flex size-6 items-center justify-center rounded-md text-[11px] font-semibold", tone[hue].chip)}
+        className={cn("mono absolute start-0 top-2 flex size-6 items-center justify-center rounded-md text-[11px] font-semibold", tone[hue].chip)}
       >
         {n}
       </span>
@@ -682,7 +682,7 @@ function ActionRow({
       control = (
         <span className="text-[12px] text-fg-3">
           {t("automation.ai_triage_hint")}
-          {n !== null && <span className="mono ml-1.5 whitespace-nowrap text-[11px] text-fg-4">{t("automation.per_run", { cost: formatUsd(n, { precise: true }) })}</span>}
+          {n !== null && <span className="mono ms-1.5 whitespace-nowrap text-[11px] text-fg-4">{t("automation.per_run", { cost: formatUsd(n, { precise: true }) })}</span>}
         </span>
       );
       break;
@@ -707,7 +707,7 @@ function ActionRow({
       {rich && (
         <div
           className={cn(
-            "ml-11 mt-2 rounded-md border focus-within:border-fg-3 focus-within:shadow-[0_0_0_3px_var(--focus)]",
+            "ms-11 mt-2 rounded-md border focus-within:border-fg-3 focus-within:shadow-[0_0_0_3px_var(--focus)]",
             invalid ? "border-danger" : "border-line",
             a.type === "add_note" && "bg-note",
           )}
@@ -722,7 +722,7 @@ function ActionRow({
       {a.type === "forward_email" && (
         <div
           className={cn(
-            "ml-11 mt-2 overflow-hidden rounded-md border focus-within:border-fg-3 focus-within:shadow-[0_0_0_3px_var(--focus)]",
+            "ms-11 mt-2 overflow-hidden rounded-md border focus-within:border-fg-3 focus-within:shadow-[0_0_0_3px_var(--focus)]",
             invalid ? "border-danger" : "border-line",
           )}
         >
@@ -730,7 +730,7 @@ function ActionRow({
           <RichEditor value={a.value} onChange={set} placeholder={ts("edit.forwardNotePlaceholder")} contentClassName="min-h-[56px]" ariaLabel={ts("edit.forwardNote")} />
         </div>
       )}
-      {hint && <RuleHint className={cn("ml-11", (rich || a.type === "forward_email") && "mt-1.5")}>{hint}</RuleHint>}
+      {hint && <RuleHint className={cn("ms-11", (rich || a.type === "forward_email") && "mt-1.5")}>{hint}</RuleHint>}
     </div>
   );
 }

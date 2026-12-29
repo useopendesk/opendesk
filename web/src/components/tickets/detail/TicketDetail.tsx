@@ -369,7 +369,7 @@ export default function TicketDetail({
             <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.nextTicket")} disabled={!onNext} onClick={onNext} icon={<ChevronDown className="size-4" />} />
           </Tooltip>
           {position && (
-            <span className="mono ml-1 hidden text-[11px] text-fg-4 tabular-nums sm:inline">
+            <span className="mono ms-1 hidden text-[11px] text-fg-4 tabular-nums sm:inline">
               {position.index} / {position.total}
             </span>
           )}
@@ -493,7 +493,7 @@ export default function TicketDetail({
           </div>
         )}
         <Tooltip content={panel ? tr("detail.hideDetails") : tr("detail.showDetails")} shortcut="ticket.panel">
-          <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.toggleDetails")} aria-pressed={panel} onClick={togglePanel} icon={<PanelRight className="size-4" />} className={cn("hidden lg:inline-flex", panel && "text-fg")} />
+          <Button variant="ghost" size="sm" square aria-label={indicatorText("tickets.toggleDetails")} aria-pressed={panel} onClick={togglePanel} icon={<PanelRight className="size-4 rtl:-scale-x-100" />} className={cn("hidden lg:inline-flex", panel && "text-fg")} />
         </Tooltip>
       </header>
 
@@ -601,7 +601,7 @@ function PanelBody({ ref, row, width, children }: { ref: RefObject<HTMLDivElemen
   return (
     <div
       ref={ref}
-      className="h-full w-[var(--pane-details-live,var(--pane-details,300px))] overflow-y-auto border-l border-line"
+      className="h-full w-[var(--pane-details-live,var(--pane-details,300px))] overflow-y-auto border-s border-line"
       style={width === null ? undefined : ({ "--pane-details": `${clampWidth("details", width, room)}px` } as CSSProperties)}
     >
       {children}
@@ -627,7 +627,7 @@ export function HeaderPills({ t, bar }: { t: Ticket; bar: boolean }) {
       {!bar && display.severity && t.severity && <HeaderSeverity t={t} />}
       {late && <SlaPill ticket={t} />}
       {t.spam && <Badge tone="red">{tr("detail.spam")}</Badge>}
-      {!bar && <TicketTeamChips t={t} ctx={teamsCtx} className="ml-0.5" />}
+      {!bar && <TicketTeamChips t={t} ctx={teamsCtx} className="ms-0.5" />}
     </span>
   );
 }

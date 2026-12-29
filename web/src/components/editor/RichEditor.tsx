@@ -284,7 +284,7 @@ export function Toolbar({
     </>
   );
   return (
-    <div className="@container flex items-center gap-0.5 px-1.5 pb-1.5">
+    <div className="@container flex flex-wrap items-center gap-0.5 px-1.5 pb-1.5">
       {start && (
         <>
           <div className="flex items-center gap-1">{start}</div>
@@ -297,7 +297,7 @@ export function Toolbar({
           <div className="hidden items-center gap-0.5 @min-[420px]:flex">{formatting}</div>
         </>
       ) : folded ? <FoldedFormatting>{formatting}</FoldedFormatting> : formatting}
-      <div className="ml-auto flex items-center gap-1">{end}</div>
+      <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">{end}</div>
     </div>
   );
 }

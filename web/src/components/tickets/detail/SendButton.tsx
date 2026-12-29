@@ -140,7 +140,7 @@ export function SendButton({
             size="sm"
             disabled={disabled && phase === "idle"}
             onClick={() => onSend(own)}
-            className="rounded-r-none border-r-0 shadow-none active:scale-[0.97]"
+            className="rounded-e-none border-e-0 shadow-none active:scale-[0.97]"
           >
             <PhaseLabel label={finishText} phase={ownPhase} />
           </Button>
@@ -148,7 +148,7 @@ export function SendButton({
       )}
       {/* Measures the segment while it is in the menu, so it comes back once there is room. */}
       {wanted && (
-        <span ref={ghost} aria-hidden className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "pointer-events-none invisible absolute right-0 top-0 rounded-r-none border-r-0")}>
+        <span ref={ghost} aria-hidden className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "pointer-events-none invisible absolute end-0 top-0 rounded-e-none border-e-0")}>
           {finishText}
         </span>
       )}
@@ -158,7 +158,7 @@ export function SendButton({
           size="sm"
           disabled={disabled && phase === "idle"}
           onClick={() => onSend()}
-          className={cn(own && "rounded-l-none", menu && "rounded-r-none", "active:scale-[0.97]")}
+          className={cn(own && "rounded-s-none", menu && "rounded-e-none", "active:scale-[0.97]")}
         >
           <PhaseLabel label={label} phase={ownPhase === "idle" ? phase : "idle"} />
         </Button>
@@ -173,7 +173,7 @@ export function SendButton({
                 size="sm"
                 square
                 aria-label={includes ? t("side.options") : t("composer.andStatus", { label })}
-                className="rounded-l-none border-l border-white/15 dark:border-black/15"
+                className="rounded-s-none border-s border-white/15 dark:border-black/15"
                 icon={<ChevronDown className="size-3.5" />}
               />
             </M.Trigger>
@@ -189,7 +189,7 @@ export function SendButton({
                 <M.Item key={s} disabled={disabled} onSelect={() => onSend(s)} className="flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-[12.5px] outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover">
                   <StatusIcon status={s} />
                   <span className="flex-1 whitespace-nowrap">{t("composer.andMark", { label, status: status(s) })}</span>
-                  {s === finish && <Kbd className="ml-3 shrink-0">mod shift enter</Kbd>}
+                  {s === finish && <Kbd className="ms-3 shrink-0">mod shift enter</Kbd>}
                 </M.Item>
               ))}
             </M.Content>
@@ -239,13 +239,17 @@ function useSendLayout(root: React.RefObject<HTMLDivElement | null>, ghost: Reac
       if (!g) return;
       const m = seen.current;
       const rs = getComputedStyle(row);
-      const left = row.getBoundingClientRect().left + px(rs.paddingLeft);
-      const prev = end.previousElementSibling;
-      const start = prev ? prev.getBoundingClientRect().right + px(rs.columnGap) : left;
-      const slack = end.getBoundingClientRect().left - start;
+      // Measure from the toolbar's inline start, including when the send buttons sit on the left.
+      const rtl = rs.direction === "rtl";
+      const bounds = row.getBoundingClientRect();
+      const prev = end.previousElementSibling?.getBoundingClientRect();
+      const buttons = end.getBoundingClientRect();
+      const leading = px(rs.paddingInlineStart);
+      const start = prev ? (rtl ? bounds.right - prev.left : prev.right - bounds.left) + px(rs.columnGap) : leading;
+      const slack = (rtl ? bounds.right - buttons.right : buttons.left - bounds.left) - start;
       const cur: SendLayout = !el.querySelector("[data-send-finish]") ? "menu" : folded ? "folded" : "wide";
-      if (folded) m.folded = start - left;
-      else m.full = start - left;
+      if (folded) m.folded = start - leading;
+      else m.full = start - leading;
       const button = g.getBoundingClientRect().width;
       const width = row.clientWidth;
       // A layout found squeezed stays off while the row keeps that width and the label its words.

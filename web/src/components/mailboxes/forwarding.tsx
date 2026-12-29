@@ -179,7 +179,7 @@ export function ForwardingInstructions({ mailbox }: { mailbox: Mailbox }) {
             );
           })}
         </ol>
-        <div key={`help-${g}`} className="flex flex-wrap gap-x-4 gap-y-1 pl-[30px] text-xs">
+        <div key={`help-${g}`} className="flex flex-wrap gap-x-4 gap-y-1 ps-[30px] text-xs">
           {help && (
             <a href={help} target="_blank" rel="noreferrer" className={link}>
               {t("forwarding.help", { provider: helpBy(g, otherHost) })}
