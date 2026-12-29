@@ -29,6 +29,7 @@ func (r Role) Valid() bool { _, ok := roleRank[r]; return ok }
 const (
 	ScopeTicketsRead    = "tickets:read"
 	ScopeTicketsWrite   = "tickets:write"
+	ScopeTicketsNotes   = "tickets:notes"
 	ScopeContactsRead   = "contacts:read"
 	ScopeContactsWrite  = "contacts:write"
 	ScopeKBRead         = "kb:read"
@@ -50,10 +51,12 @@ const (
 	ScopeCollabDraft = "collab:draft"
 	// ScopeCollabOrganize lets a key archive and move conversations on its selected mail accounts.
 	ScopeCollabOrganize = "collab:organize"
+	// ScopeCollabNotes lets a key post internal notes on selected accounts.
+	ScopeCollabNotes = "collab:notes"
 )
 
-var AllScopes = []string{ScopeTicketsRead, ScopeTicketsWrite, ScopeContactsRead, ScopeContactsWrite,
-	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeMembersWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize}
+var AllScopes = []string{ScopeTicketsRead, ScopeTicketsWrite, ScopeTicketsNotes, ScopeContactsRead, ScopeContactsWrite,
+	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeMembersWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize, ScopeCollabNotes}
 
 type Kind string
 

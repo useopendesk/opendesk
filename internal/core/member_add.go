@@ -87,12 +87,14 @@ func (s *svc) registerAddMember(api huma.API) {
 					}
 				}
 				// This settles an invitation they had not accepted; it no longer counts as a seat.
-				rows, err := tx.Query(ctx, `UPDATE invitations SET accepted_at = now() WHERE workspace_id = $1 AND email = $2
-					AND accepted_at IS NULL AND expires_at > now() RETURNING id`, p.WorkspaceID, email)
+				rows, err := tx.Query(ctx, `WITH pending AS (SELECT id, member_setup FROM invitations WHERE workspace_id = $1 AND email = $2
+						AND accepted_at IS NULL AND expires_at > now() FOR UPDATE)
+					UPDATE invitations i SET accepted_at = now(), member_setup = NULL FROM pending
+					WHERE i.id = pending.id AND i.workspace_id = $1 RETURNING i.id, pending.member_setup`, p.WorkspaceID, email)
 				if err != nil {
 					return err
 				}
-				invitations, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+				invitations, err := pgx.CollectRows(rows, pgx.RowToStructByPos[settledInvitation])
 				if err != nil {
 					return err
 				}
@@ -106,8 +108,11 @@ func (s *svc) registerAddMember(api huma.API) {
 				if tag.RowsAffected() == 0 {
 					return errAlreadyMember()
 				}
-				for _, id := range invitations {
-					if _, err := collab.ApplyInvitedShares(ctx, tx, p.WorkspaceID, id, uid); err != nil {
+				for _, inv := range invitations {
+					if _, err := collab.ApplyInvitedShares(ctx, tx, p.WorkspaceID, inv.ID, uid); err != nil {
+						return err
+					}
+					if err := applyInvitationSetup(ctx, tx, p, p.WorkspaceID, inv.ID, uid, role, inv.Setup); err != nil {
 						return err
 					}
 				}
@@ -128,6 +133,12 @@ func (s *svc) registerAddMember(api huma.API) {
 			}
 			return &struct{ Body CoreMember }{m}, nil
 		})
+}
+
+// settledInvitation is a pending invitation that adding the person directly took the place of.
+type settledInvitation struct {
+	ID    uuid.UUID
+	Setup *savedSetup
 }
 
 func errAlreadyMember() error {

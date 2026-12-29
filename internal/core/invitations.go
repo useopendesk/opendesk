@@ -84,8 +84,9 @@ func (s *svc) registerInvitations(api huma.API) {
 		Summary: "Invite someone by email", Tags: tags, DefaultStatus: http.StatusCreated},
 		func(ctx context.Context, in *struct {
 			Body struct {
-				Email string `json:"email" maxLength:"320"`
-				Role  string `json:"role" enum:"admin,agent,viewer"`
+				Email string           `json:"email" maxLength:"320"`
+				Role  string           `json:"role" enum:"admin,agent,viewer"`
+				Setup *InvitationSetup `json:"setup,omitempty" doc:"Selected teams, ticket limit and sidebar layout from a teammate. Signed-in admins only."`
 			}
 		}) (*struct{ Body CoreInvitation }, error) {
 			p, err := requireAnyScope(ctx, auth.RoleAdmin, auth.ScopeSettingsWrite, auth.ScopeMembersWrite)
@@ -113,6 +114,10 @@ func (s *svc) registerInvitations(api huma.API) {
 				if member {
 					return errAlreadyMember()
 				}
+				setup, err := saveInvitationSetup(ctx, tx, p, role, in.Body.Setup)
+				if err != nil {
+					return err
+				}
 				// Inviting the same address again replaces the invitation; the shared mail
 				// accounts it carried move to the new one (contracts/collab.md "Who sees what").
 				rows, err := tx.Query(ctx, `SELECT id FROM invitations WHERE workspace_id = $1 AND email = $2 AND accepted_at IS NULL`, p.WorkspaceID, email)
@@ -139,9 +144,9 @@ func (s *svc) registerInvitations(api huma.API) {
 					return err
 				}
 				id := ids.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO invitations (id, workspace_id, email, role, token_hash, token_enc, invited_by, expires_at)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, id, p.WorkspaceID, email, role, crypto.HashToken(token), sealed, p.ActorUserID(),
-					time.Now().Add(inviteTTL)); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO invitations (id, workspace_id, email, role, token_hash, token_enc, invited_by, expires_at, member_setup)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, p.WorkspaceID, email, role, crypto.HashToken(token), sealed, p.ActorUserID(),
+					time.Now().Add(inviteTTL), setup); err != nil {
 					return err
 				}
 				if err := kept.Restore(ctx, tx, p.WorkspaceID, id); err != nil {
@@ -159,8 +164,11 @@ func (s *svc) registerInvitations(api huma.API) {
 				if err := s.sendInviteEmail(ctx, tx, email, token, wsName, inviter, string(role)); err != nil {
 					return err
 				}
-				if err := audit.Log(ctx, tx, p, p.WorkspaceID, "invitation.created", "invitation", &id,
-					map[string]any{"role": role}); err != nil {
+				data := map[string]any{"role": role}
+				if setup != nil {
+					data["setup"] = setup.InvitationSetup
+				}
+				if err := audit.Log(ctx, tx, p, p.WorkspaceID, "invitation.created", "invitation", &id, data); err != nil {
 					return err
 				}
 				inv, err = scanInvitation(tx.QueryRow(ctx, invitationSelect+` WHERE i.id = $1`, id))
@@ -354,9 +362,10 @@ func (s *svc) registerInvitations(api huma.API) {
 				var id, wid uuid.UUID
 				var email, role string
 				var copied bool
-				err := tx.QueryRow(ctx, `SELECT id, workspace_id, email, role, link_copied_at IS NOT NULL FROM invitations
+				var setup *savedSetup
+				err := tx.QueryRow(ctx, `SELECT id, workspace_id, email, role, link_copied_at IS NOT NULL, member_setup FROM invitations
 					WHERE token_hash = $1 AND accepted_at IS NULL AND expires_at > now() FOR UPDATE`, crypto.HashToken(in.Body.Token)).
-					Scan(&id, &wid, &email, &role, &copied)
+					Scan(&id, &wid, &email, &role, &copied, &setup)
 				if db.IsNotFound(err) {
 					return httpx.E(404, "invalid_invitation", "This invitation is invalid or has expired.")
 				}
@@ -370,7 +379,7 @@ func (s *svc) registerInvitations(api huma.API) {
 				if userEmail != email {
 					return httpx.E(403, "invitation_email_mismatch", "This invitation was sent to a different email address. Sign in with that address to accept it.")
 				}
-				if _, err := tx.Exec(ctx, `UPDATE invitations SET accepted_at = now() WHERE id = $1`, id); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE invitations SET accepted_at = now(), member_setup = NULL WHERE id = $1 AND workspace_id = $2`, id, wid); err != nil {
 					return err
 				}
 				// Checked once this invitation no longer counts as pending.
@@ -393,6 +402,9 @@ func (s *svc) registerInvitations(api huma.API) {
 					}
 				}
 				if tag.RowsAffected() == 1 {
+					if err := applyInvitationSetup(ctx, tx, p, wid, id, p.UserID, auth.Role(role), setup); err != nil {
+						return err
+					}
 					mem, err := loadMember(ctx, tx, wid, p.UserID)
 					if err != nil {
 						return err
@@ -464,7 +476,8 @@ func (s *svc) openInvitation(ctx context.Context, tx pgx.Tx, wid, id uuid.UUID) 
 			return inv, err
 		}
 	}
-	err = tx.QueryRow(ctx, `UPDATE invitations SET token_hash = $2, token_enc = $3, expires_at = $4 WHERE id = $1 RETURNING expires_at`,
-		id, crypto.HashToken(inv.token), sealed, time.Now().Add(inviteTTL)).Scan(&inv.expiresAt)
+	err = tx.QueryRow(ctx, `UPDATE invitations SET token_hash = $2, token_enc = $3, expires_at = $4,
+		member_setup = CASE WHEN $5 THEN NULL ELSE member_setup END WHERE id = $1 AND workspace_id = $6 RETURNING expires_at`,
+		id, crypto.HashToken(inv.token), sealed, time.Now().Add(inviteTTL), expired, wid).Scan(&inv.expiresAt)
 	return inv, err
 }

@@ -268,8 +268,8 @@ img { display: block; }
 [dir="rtl"] .them .msg { border-bottom-left-radius: var(--r-bubble, 14px); border-bottom-right-radius: 4px; }
 [dir="rtl"] .row.me:not(.gap) .msg { border-top-right-radius: var(--r-bubble, 14px); border-top-left-radius: 4px; }
 [dir="rtl"] .row.them:not(.gap) .msg { border-top-left-radius: var(--r-bubble, 14px); border-top-right-radius: 4px; }
-/* Each block of a message reads in the direction of its own text. */
-.msg[dir="auto"] :is(p, li):not([dir]) { unicode-bidi: plaintext; }
+/* Each block of a message reads in the direction of its own text, a list as a whole. */
+.msg[dir="auto"] p:not(li *) { unicode-bidi: plaintext; }
 .msg p + p, .msg p + ul, .msg p + ol, .msg ul + p, .msg ol + p, .msg pre, .msg blockquote { margin-top: 6px; }
 .msg ul, .msg ol { padding-inline-start: 18px; }
 .msg li + li { margin-top: 2px; }

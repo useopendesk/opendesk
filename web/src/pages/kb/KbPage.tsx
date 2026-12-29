@@ -143,6 +143,7 @@ export default function KbPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
+        wrap
         title={t("title")}
         icon={<BookOpen />}
         actions={
@@ -187,7 +188,7 @@ export default function KbPage() {
             <h2 className="label-caps">{t("collections")}</h2>
             <span className="mono text-[10.5px] tabular-nums text-fg-4">{sorted.length}</span>
             {canEdit && (
-              <Button size="xs" variant="ghost" className="ml-auto" icon={<FolderPlus className="size-3.5" />} onClick={() => setEditing("new")}>
+              <Button size="xs" variant="ghost" className="ms-auto" icon={<FolderPlus className="size-3.5" />} onClick={() => setEditing("new")}>
                 {t("newCollection")}
               </Button>
             )}
@@ -253,42 +254,43 @@ export default function KbPage() {
           )}
         </section>
 
-        <div className="sticky top-0 z-20 flex h-12 items-center gap-3 border-y border-line bg-surface px-4 md:px-5">
-          <h2 className="min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em]">{current?.name ?? t("allArticles")}</h2>
-          {articles.data && <span className="mono text-[11px] tabular-nums text-fg-4">{articles.data.length}</span>}
-          <div className="ml-auto flex items-center gap-2">
-            {(multiBrand || search.brand) && (
-              <KbBrandPick
-                value={search.brand ?? null}
-                onChange={(brand) => void navigate({ search: (s) => ({ ...s, brand: brand ?? undefined }) })}
-                className="max-w-[180px]"
-                filter
+        <div className="sticky top-0 z-20">
+          <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2 border-y border-line bg-surface px-4 md:px-5">
+            <h2 className="min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em]">{current?.name ?? t("allArticles")}</h2>
+            {articles.data && <span className="mono text-[11px] tabular-nums text-fg-4">{articles.data.length}</span>}
+            <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+              {(multiBrand || search.brand) && (
+                <KbBrandPick
+                  value={search.brand ?? null}
+                  onChange={(brand) => void navigate({ search: (s) => ({ ...s, brand: brand ?? undefined }) })}
+                  className="max-w-[180px]"
+                  filter
+                />
+              )}
+              <Segmented<StatusFilter>
+                size="xs"
+                value={search.status ?? "all"}
+                onChange={(v) => void navigate({ search: (s) => ({ ...s, status: v === "all" ? undefined : v }) })}
+                options={[
+                  { value: "all", label: t("filter.all") },
+                  { value: "published", label: t("filter.published") },
+                  { value: "draft", label: t("filter.drafts") },
+                ]}
               />
-            )}
-            <Segmented<StatusFilter>
-              size="xs"
-              value={search.status ?? "all"}
-              onChange={(v) => void navigate({ search: (s) => ({ ...s, status: v === "all" ? undefined : v }) })}
-              options={[
-                { value: "all", label: t("filter.all") },
-                { value: "published", label: t("filter.published") },
-                { value: "draft", label: t("filter.drafts") },
-              ]}
-            />
-            <div className="hidden w-[240px] sm:block">
-              <SearchInput value={term} onChange={setTerm} placeholder={t("searchArticles")} />
+              <div className="hidden w-[240px] sm:block">
+                <SearchInput value={term} onChange={setTerm} placeholder={t("searchArticles")} />
+              </div>
             </div>
           </div>
+          <div className={`${cols} h-9 border-b border-line bg-surface px-4 md:px-5`}>
+            <span className="label-caps">{t("col.title")}</span>
+            <span className={`label-caps ${md}`}>{t("col.collection")}</span>
+            <span className="label-caps">{t("col.status")}</span>
+            <span className={`label-caps justify-end ${md}`}>{t("col.views")}</span>
+            <span className={`label-caps ${xl}`}>{t("col.author")}</span>
+            <span className={`label-caps justify-end ${xl}`}>{t("col.updated")}</span>
+          </div>
         </div>
-        <div className={`${cols} sticky top-12 z-10 h-9 border-b border-line bg-surface px-4 md:px-5`}>
-          <span className="label-caps">{t("col.title")}</span>
-          <span className={`label-caps ${md}`}>{t("col.collection")}</span>
-          <span className="label-caps">{t("col.status")}</span>
-          <span className={`label-caps justify-end ${md}`}>{t("col.views")}</span>
-          <span className={`label-caps ${xl}`}>{t("col.author")}</span>
-          <span className={`label-caps justify-end ${xl}`}>{t("col.updated")}</span>
-        </div>
-
         {articles.isLoading ? (
           <ArticleSkeleton />
         ) : articles.error ? (
@@ -440,9 +442,9 @@ function ArticleSkeleton() {
           </span>
           <Skeleton className={`h-2.5 w-20 ${md}`} />
           <Skeleton className="h-4 w-16 rounded-sm" />
-          <Skeleton className={`ml-auto h-2.5 w-8 ${md}`} />
+          <Skeleton className={`ms-auto h-2.5 w-8 ${md}`} />
           <Skeleton className={`h-2.5 w-24 ${xl}`} />
-          <Skeleton className={`ml-auto h-2.5 w-8 ${xl}`} />
+          <Skeleton className={`ms-auto h-2.5 w-8 ${xl}`} />
         </div>
       ))}
     </div>
@@ -486,7 +488,7 @@ function CollectionTile({
         aria-current={active ? "true" : undefined}
         className={cn(
           "flex h-full min-h-[52px] items-center gap-2.5 rounded-lg border bg-surface px-3 py-2 transition-[border-color,box-shadow,background-color] duration-150 active:scale-[0.995] motion-reduce:active:scale-100",
-          menu && "pr-9",
+          menu && "pe-9",
           active ? "border-fg-3 shadow-xs" : "border-line hover:border-line-strong hover:bg-sunken/50",
         )}
       >
@@ -494,13 +496,13 @@ function CollectionTile({
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] text-fg">{name}</span>
-            {brand && <BrandChip brand={brand} className="ml-auto" />}
+            {brand && <BrandChip brand={brand} className="ms-auto" />}
           </span>
           {/* What doesn't fit wraps out of sight rather than being cut off. */}
           <span className="flex h-[17px] flex-wrap items-center gap-x-2 overflow-hidden whitespace-nowrap text-[11px] leading-[17px] text-fg-4">
             <span className="mono tabular-nums">{t("articleCount", { count })}</span>
             {!!drafts && <span className="mono tabular-nums text-tone-amber">{t("draftCount", { count: drafts })}</span>}
-            <span className="mono ml-auto hidden items-center gap-1 tabular-nums sm:flex">
+            <span className="mono ms-auto hidden items-center gap-1 tabular-nums sm:flex">
               <Eye aria-hidden className="size-3" />
               <span aria-hidden>{compact(views)}</span>
               <span className="sr-only">{t("viewCount", { count: views, n: compact(views) })}</span>
@@ -537,7 +539,7 @@ function CollectionMenu({ c, onRename, onDeleted }: { c: KbCollection; onRename:
         <button
           type="button"
           aria-label={t("collection.options", { name: c.name })}
-          className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-3 opacity-100 transition-opacity hover:bg-hover hover:text-fg data-[state=open]:opacity-100 md:opacity-0 md:group-hover/c:opacity-100 focus-visible:opacity-100"
+          className="absolute end-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-3 opacity-100 transition-opacity hover:bg-hover hover:text-fg data-[state=open]:opacity-100 md:opacity-0 md:group-hover/c:opacity-100 focus-visible:opacity-100"
         >
           <MoreHorizontal className="size-3.5" />
         </button>
@@ -623,7 +625,7 @@ function CollectionDialog({
       footer={
         <>
           {error && (
-            <p role="alert" className="mr-auto text-xs text-danger-fg">
+            <p role="alert" className="me-auto text-xs text-danger-fg">
               {error}
             </p>
           )}

@@ -101,7 +101,23 @@ curl https://api.opendesk.sh/v1/invitations \
   -d '{ "email": "sam@example.com", "role": "agent" }'
 ```
 
-Invitations can grant `admin`, `agent` or `viewer`.
+Invitations can grant `admin`, `agent` or `viewer`. Only the owner can invite an admin.
+
+A signed-in admin can include `setup` to copy selected settings from an active teammate. Use the teammate's user ID and the non-private teams you reviewed. This example gives Sam one team membership and a copy of the sidebar layout and shared favorites.
+
+```json
+{
+  "email": "sam@example.com",
+  "role": "agent",
+  "setup": {
+    "from_user_id": "11111111-1111-4111-8111-111111111111",
+    "teams": [{ "id": "22222222-2222-4222-8222-222222222222", "role": "member" }],
+    "sidebar": true
+  }
+}
+```
+
+Use `observer` for viewers and for teams that the source teammate observes. To copy an assignment limit for an agent or admin, include the teammate's current `max_open_tickets` in `setup`. The workspace role is always chosen separately. [See what transfers](/guides/teams-and-roles/#set-up-like-a-teammate).
 
 ## Manage members from another system
 
@@ -145,7 +161,7 @@ The answer is `201` with the member, who can be assigned tickets right away. No 
 
 - If the address has no opendesk account, one is created without a password. The person signs in with your [OIDC provider](/self-hosting/oauth-apps/#github-and-oidc-sign-in), or sets a password from **Forgot password** on the sign-in page. The provider must report the same email address as verified.
 - If the address already has an account on the instance, that account joins and keeps its own name. If the account never confirmed its address, the answer is `409` with code `email_unverified`: send an invitation instead.
-- If the person had a pending invitation, it is settled.
+- If the person had a pending invitation, it is settled: they get the mail accounts shared with it and the teammate setup it carried.
 - If they are already a member, the answer is `409` with code `already_member`.
 
 This is for self-hosted instances, where it is on by default (`MEMBER_DIRECT_ADD`). On opendesk Cloud the answer is `403` with code `direct_add_disabled`: send an invitation instead.
