@@ -52,12 +52,21 @@ type AISettings struct {
 	WidgetBlockedTopics []string `json:"widget_blocked_topics"`
 	WidgetMonthlyCapUSD float64  `json:"widget_monthly_cap_usd" doc:"US dollars of AI usage per month the widget agent may use; 0 = no cap"`
 	WidgetCollectEmail  bool     `json:"widget_collect_email"`
+	// What hands a conversation to the team (contracts/agent.md "Handoff rules"), named after
+	// the HandoffRule* each one records; the reply limit is WidgetMaxReplies.
+	WidgetHandoffAgent          bool `json:"widget_handoff_agent" doc:"The agent may hand off by itself"`
+	WidgetHandoffVisitorRequest bool `json:"widget_handoff_visitor_request" doc:"A chat message that asks for a person hands off before the agent answers"`
+	WidgetHandoffNeedsHuman     bool `json:"widget_handoff_needs_human" doc:"The decision model checks each message for whether a person is needed"`
+	// WidgetContactHourlyLimit bounds the agent's emails to one contact per hour, over all
+	// their tickets, so an automatic correspondent cannot keep it answering.
+	WidgetContactHourlyLimit int `json:"widget_contact_hourly_limit" doc:"Emails and suggestions per customer an hour; 0 = no limit"`
 }
 
 // DefaultAISettings apply to keys a workspace has not set.
 func DefaultAISettings() AISettings {
 	return AISettings{Enabled: true, Assistant: true, AssistantAuto: []string{}, DraftTools: true, Tone: "friendly", ReplyLanguage: "customer",
-		WidgetMaxReplies: DefaultWidgetMaxReplies, WidgetBlockedTopics: []string{}, WidgetCollectEmail: true}
+		WidgetMaxReplies: DefaultWidgetMaxReplies, WidgetBlockedTopics: []string{}, WidgetCollectEmail: true,
+		WidgetHandoffAgent: true, WidgetHandoffVisitorRequest: true, WidgetHandoffNeedsHuman: true, WidgetContactHourlyLimit: DefaultWidgetContactHourlyLimit}
 }
 
 // AI returns the workspace's AI settings with defaults for unset keys.
@@ -89,10 +98,17 @@ func (s Settings) AI() AISettings {
 			field("widget_blocked_topics", &a.WidgetBlockedTopics)
 			field("widget_monthly_cap_usd", &a.WidgetMonthlyCapUSD)
 			field("widget_collect_email", &a.WidgetCollectEmail)
+			field("widget_handoff_agent", &a.WidgetHandoffAgent)
+			field("widget_handoff_visitor_request", &a.WidgetHandoffVisitorRequest)
+			field("widget_handoff_needs_human", &a.WidgetHandoffNeedsHuman)
+			field("widget_contact_hourly_limit", &a.WidgetContactHourlyLimit)
 		}
 	}
-	if a.WidgetMaxReplies < 1 || a.WidgetMaxReplies > 100 {
+	if a.WidgetMaxReplies < 0 || a.WidgetMaxReplies > 100 {
 		a.WidgetMaxReplies = DefaultWidgetMaxReplies
+	}
+	if a.WidgetContactHourlyLimit < 0 || a.WidgetContactHourlyLimit > 100 {
+		a.WidgetContactHourlyLimit = DefaultWidgetContactHourlyLimit
 	}
 	// Only the changes that may run without asking count, whatever is stored.
 	a.AssistantAuto = slices.DeleteFunc(slices.Clone(a.AssistantAuto), func(n string) bool { return !slices.Contains(AssistantAutoTools, n) })
@@ -129,15 +145,36 @@ type AISettingsPatch struct {
 	FastModel     *string   `json:"fast_model,omitempty" maxLength:"200"`
 	WidgetModel   *string   `json:"widget_model,omitempty" maxLength:"200"`
 
-	WidgetMaxReplies    *int      `json:"widget_max_replies,omitempty" minimum:"1" maximum:"100"`
+	WidgetMaxReplies    *int      `json:"widget_max_replies,omitempty" minimum:"0" maximum:"100" doc:"Replies in one conversation before it hands off; 0 = no limit"`
 	WidgetBlockedTopics *[]string `json:"widget_blocked_topics,omitempty" maxItems:"20"`
 	WidgetMonthlyCapUSD *float64  `json:"widget_monthly_cap_usd,omitempty" minimum:"0" maximum:"10000" doc:"US dollars, rounded to cents"`
 	WidgetCollectEmail  *bool     `json:"widget_collect_email,omitempty"`
+
+	WidgetHandoffAgent          *bool `json:"widget_handoff_agent,omitempty" doc:"The agent may hand off by itself"`
+	WidgetHandoffVisitorRequest *bool `json:"widget_handoff_visitor_request,omitempty" doc:"A chat message that asks for a person hands off before the agent answers"`
+	WidgetHandoffNeedsHuman     *bool `json:"widget_handoff_needs_human,omitempty" doc:"The decision model checks each message for whether a person is needed"`
+	WidgetContactHourlyLimit    *int  `json:"widget_contact_hourly_limit,omitempty" minimum:"0" maximum:"100" doc:"Emails and suggestions per customer an hour; 0 = no limit"`
+}
+
+// ReplyLimitReached reports whether the agent gave as many replies in a conversation as the
+// workspace allows before a handoff.
+func (a AISettings) ReplyLimitReached(replies int) bool {
+	return a.WidgetMaxReplies > 0 && replies >= a.WidgetMaxReplies
+}
+
+// HourlyLimitReached reports whether a contact got as many of the agent's emails in the last
+// hour as the workspace allows.
+func (a AISettings) HourlyLimitReached(recent int) bool {
+	return a.WidgetContactHourlyLimit > 0 && recent >= a.WidgetContactHourlyLimit
 }
 
 // DefaultWidgetMaxReplies is how many replies the widget agent gives in one
 // conversation before it hands off, unless the workspace chose otherwise.
 const DefaultWidgetMaxReplies = 20
+
+// DefaultWidgetContactHourlyLimit is how many emails an hour the agent writes to one contact
+// unless the workspace chose otherwise.
+const DefaultWidgetContactHourlyLimit = 5
 
 // AssistantAutoTools are the built-in assistant changes a workspace may let Ollie make
 // without asking first. Replies and anything else that reaches someone outside, and
@@ -228,8 +265,8 @@ func ValidateAIPatch(p AISettingsPatch, allowedModel func(string) bool) (map[str
 		out[key] = m
 	}
 	if p.WidgetMaxReplies != nil {
-		if *p.WidgetMaxReplies < 1 || *p.WidgetMaxReplies > 100 {
-			return nil, httpx.Validation("widget_max_replies must be from 1 to 100")
+		if *p.WidgetMaxReplies < 0 || *p.WidgetMaxReplies > 100 {
+			return nil, httpx.Validation("widget_max_replies must be from 0 to 100")
 		}
 		out["widget_max_replies"] = *p.WidgetMaxReplies
 	}
@@ -261,6 +298,18 @@ func ValidateAIPatch(p AISettingsPatch, allowedModel func(string) bool) (map[str
 	}
 	if p.WidgetCollectEmail != nil {
 		out["widget_collect_email"] = *p.WidgetCollectEmail
+	}
+	for key, v := range map[string]*bool{"widget_handoff_agent": p.WidgetHandoffAgent,
+		"widget_handoff_visitor_request": p.WidgetHandoffVisitorRequest, "widget_handoff_needs_human": p.WidgetHandoffNeedsHuman} {
+		if v != nil {
+			out[key] = *v
+		}
+	}
+	if p.WidgetContactHourlyLimit != nil {
+		if *p.WidgetContactHourlyLimit < 0 || *p.WidgetContactHourlyLimit > 100 {
+			return nil, httpx.Validation("widget_contact_hourly_limit must be from 0 to 100")
+		}
+		out["widget_contact_hourly_limit"] = *p.WidgetContactHourlyLimit
 	}
 	return out, nil
 }

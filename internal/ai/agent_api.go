@@ -48,9 +48,16 @@ type PlaygroundConfirm struct {
 type AgentDraft struct {
 	WidgetModel         *string   `json:"widget_model,omitempty"`
 	WidgetBlockedTopics *[]string `json:"widget_blocked_topics,omitempty"`
-	Tone                *string   `json:"tone,omitempty"`
-	ReplyLanguage       *string   `json:"reply_language,omitempty"`
-	Instructions        *string   `json:"instructions,omitempty"`
+	// What hands off, as in settings.ai (contracts/agent.md "Handoff rules").
+	WidgetMaxReplies            *int  `json:"widget_max_replies,omitempty"`
+	WidgetHandoffAgent          *bool `json:"widget_handoff_agent,omitempty"`
+	WidgetHandoffVisitorRequest *bool `json:"widget_handoff_visitor_request,omitempty"`
+	WidgetHandoffNeedsHuman     *bool `json:"widget_handoff_needs_human,omitempty"`
+	WidgetContactHourlyLimit    *int  `json:"widget_contact_hourly_limit,omitempty"`
+
+	Tone          *string `json:"tone,omitempty"`
+	ReplyLanguage *string `json:"reply_language,omitempty"`
+	Instructions  *string `json:"instructions,omitempty"`
 	// BotID answers as this bot of the workspace; empty = the default bot.
 	BotID *string `json:"bot_id,omitempty" doc:"Answer as this bot (contracts/bots.md); empty = the default bot"`
 	// Bot is an unsaved edit of that bot.
@@ -266,6 +273,8 @@ func (s *Service) Playground(ctx context.Context, p *auth.Principal, in Playgrou
 		if name != "" {
 			ran = append(ran, name)
 		}
+	} else if err := s.trialHandoff(ctx, &ai, in.Messages); err != nil {
+		return nil, err
 	}
 	res, err := s.runAgent(ctx, ai, ev)
 	if err != nil {
@@ -386,6 +395,34 @@ func (s *Service) agentTrial(ctx context.Context, wid uuid.UUID, msgs []Playgrou
 	return ai, nil
 }
 
+// trialHandoff takes the checks a real chat takes before the agent answers (WidgetAnswer), so
+// a trial hands off where a visitor's conversation would.
+func (s *Service) trialHandoff(ctx context.Context, in *agentInput, msgs []PlaygroundMessage) error {
+	last, replies := msgs[len(msgs)-1].Text, 0
+	conv := make([]domain.Message, 0, len(msgs))
+	for _, m := range msgs {
+		direction := "inbound"
+		if m.Role != "visitor" {
+			direction = "outbound"
+			replies++
+		}
+		conv = append(conv, domain.Message{Direction: direction, BodyText: m.Text})
+	}
+	if rule := chatRule(in.set, last, replies); rule != "" {
+		in.handOver, in.handRule = true, rule
+		return nil
+	}
+	if !in.set.WidgetHandoffNeedsHuman || !s.jevFor(ctx, in.wid) {
+		return nil
+	}
+	human, err := s.needsHuman(ctx, in.wid, nil, in.feature, conv)
+	if err != nil && !skippable(err) {
+		return err
+	}
+	in.needsHuman = human
+	return nil
+}
+
 // trialBot is the bot a trial answers as: the one the draft names (of this workspace),
 // else the default, with the draft's unsaved edits.
 func (s *Service) trialBot(ctx context.Context, wid uuid.UUID, d *AgentDraft) (bots.Bot, error) {
@@ -411,7 +448,9 @@ func (s *Service) draftSettings(ctx context.Context, wid uuid.UUID, set hd.AISet
 		return set, nil
 	}
 	patch, err := hd.ValidateAIPatch(hd.AISettingsPatch{WidgetModel: d.WidgetModel,
-		WidgetBlockedTopics: d.WidgetBlockedTopics, Tone: d.Tone, ReplyLanguage: d.ReplyLanguage, Instructions: d.Instructions}, s.modelCheck(ctx, wid))
+		WidgetBlockedTopics: d.WidgetBlockedTopics, WidgetMaxReplies: d.WidgetMaxReplies, WidgetHandoffAgent: d.WidgetHandoffAgent,
+		WidgetHandoffVisitorRequest: d.WidgetHandoffVisitorRequest, WidgetHandoffNeedsHuman: d.WidgetHandoffNeedsHuman,
+		WidgetContactHourlyLimit: d.WidgetContactHourlyLimit, Tone: d.Tone, ReplyLanguage: d.ReplyLanguage, Instructions: d.Instructions}, s.modelCheck(ctx, wid))
 	if err != nil {
 		return set, err
 	}

@@ -104,6 +104,9 @@ export type Visitor = { name?: string; email?: string; verified?: boolean; user_
 export type Overrides = {
   widget_model?: string;
   widget_blocked_topics?: string[];
+  widget_max_replies?: number;
+  widget_handoff_agent?: boolean;
+  widget_handoff_visitor_request?: boolean;
   tone?: string;
   reply_language?: string;
   instructions?: string;
@@ -249,7 +252,17 @@ function planned(ws: WsData, messages: PlaygroundMessage[], o: Overrides, visito
   // A person, on request: no model call.
   const prevAgent = [...messages].reverse().find((m) => m.role === "agent")?.text ?? "";
   const gaveEmail = EMAIL.test(last) && /email/i.test(prevAgent);
-  if (HUMAN.test(last) || gaveEmail) {
+  const rule = o.widget_handoff_visitor_request ?? ws.ai.widget_handoff_visitor_request ?? true;
+  const byItself = o.widget_handoff_agent ?? ws.ai.widget_handoff_agent ?? true;
+  const asks = HUMAN.test(last);
+  if (asks && !rule && !byItself) {
+    return { ...base, text: `${hi}I can't pass this chat to a person, but I'm glad to keep helping here. What do you need?` };
+  }
+  const limit = o.widget_max_replies ?? ws.ai.widget_max_replies ?? 20;
+  if (limit > 0 && messages.filter((m) => m.role === "agent").length >= limit) {
+    return { ...base, handoff: true, text: `${hi}A person from the team will reply here. Is there anything else they should know?` };
+  }
+  if (asks || (gaveEmail && (rule || byItself))) {
     const collect = ws.ai.widget_collect_email ?? true;
     if (collect && !visitor.email && !EMAIL.test(last)) {
       return { ...base, metered: false, text: `${hi}Happy to bring in someone from the team. What's the best email address for them to reach you, in case you leave the chat?` };
@@ -292,6 +305,9 @@ function planned(ws: WsData, messages: PlaygroundMessage[], o: Overrides, visito
   }
 
   const found = retrieve(ws, `${last} ${messages.length > 1 ? (messages[messages.length - 3]?.text ?? "") : ""}`);
+  if (!found.length && !byItself) {
+    return { ...base, text: `${hi}I couldn't find an answer to that in our help center. Tell me a bit more about what you're trying to do and I'll look again.` };
+  }
   if (!found.length) {
     return { ...base, text: `${hi}I couldn't find an answer to that in our help center. Would you like me to connect you with someone from the team?` };
   }

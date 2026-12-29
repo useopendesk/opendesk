@@ -259,8 +259,19 @@ function settingsPatch(ctx: Ctx): Partial<AISettings> {
   }
   if ("widget_max_replies" in b) {
     const n = b.widget_max_replies;
-    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 100) throw invalid("widget_max_replies must be a whole number from 1 to 100");
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 100) throw invalid("widget_max_replies must be a whole number from 0 to 100");
     out.widget_max_replies = n;
+  }
+  if ("widget_contact_hourly_limit" in b) {
+    const n = b.widget_contact_hourly_limit;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 100) throw invalid("widget_contact_hourly_limit must be a whole number from 0 to 100");
+    out.widget_contact_hourly_limit = n;
+  }
+  for (const k of ["widget_handoff_agent", "widget_handoff_visitor_request", "widget_handoff_needs_human"] as const) {
+    if (!(k in b)) continue;
+    const v = b[k];
+    if (typeof v !== "boolean") throw invalid(`${k} must be true or false`);
+    out[k] = v;
   }
   if ("widget_blocked_topics" in b) {
     const v = b.widget_blocked_topics;

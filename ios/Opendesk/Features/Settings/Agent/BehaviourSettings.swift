@@ -54,15 +54,12 @@ struct BehaviourSettings: View {
                 }
                 bots(store)
                 VStack(alignment: .leading, spacing: 8) {
-                    AgentGroupTitle(title: "Model and limits", hint: "A larger model answers harder questions and costs more per reply.")
+                    AgentGroupTitle(title: "Model", hint: "A larger model answers harder questions and costs more per reply.")
                     Panel {
                         AgentModelRow(title: "Agent model", subtitle: "Each reply costs what it uses on this model, so a pricier model or a longer conversation costs more.", model: $edit.widgetModel)
-                        AccountDivider()
-                        AccountRow(symbol: "arrow.left.arrow.right", tone: .violet, title: "Replies per conversation", subtitle: "After this many replies in one conversation the agent hands off to your team.") {
-                            AgentStepper(value: $edit.widgetMaxReplies, range: 1 ... 100)
-                        }
                     }
                 }
+                handoff(checked: store.config?.checksForPerson ?? false)
                 VStack(alignment: .leading, spacing: 8) {
                     AgentGroupTitle(title: "Guardrails", hint: "Where the agent stops, and how much it may spend.")
                     Panel(padding: 14) {
@@ -78,6 +75,8 @@ struct BehaviourSettings: View {
                     }
                     Panel {
                         AccountToggleRow(symbol: "envelope.badge", tone: .blue, title: "Ask for an email before handing off", subtitle: "When the visitor hasn't shared an email, the agent asks for one so your team can follow up.", isOn: $edit.widgetCollectEmail)
+                        AccountDivider()
+                        AgentLimitRows(symbol: "gauge.with.dots.needle.33percent", title: "Emails per customer an hour", subtitle: "Past this, the agent stays quiet and your team answers. It keeps automatic senders from getting endless replies.", value: $edit.contactHourlyLimit, initial: AgentBehaviour.defaultHourlyLimit)
                     }
                 }
                 email(store)
@@ -126,6 +125,32 @@ struct BehaviourSettings: View {
             }
             .buttonStyle(ChipButtonStyle(tone: .violet))
         }
+    }
+
+    /// What passes a conversation to a person, each reason by itself and all at once.
+    private func handoff(checked: Bool) -> some View {
+        let on = edit.handsOff(checked: checked)
+        return VStack(alignment: .leading, spacing: 8) {
+            AgentGroupTitle(title: "Handing off to your team", hint: "What passes a conversation to a person. A teammate can always take over by replying or taking the ticket.")
+            Panel {
+                AccountToggleRow(symbol: "person.2", tone: .violet, title: "Hand conversations to your team", subtitle: "Turns every reason below on or off at once.", isOn: Binding(get: { on }, set: { edit.setHandoffs($0) }))
+            }
+            if !on {
+                Notice(text: "The agent now keeps answering for as long as people write. Visitors can still use the chat\u{2019}s \u{201C}Talk to a person\u{201D} button.", tone: .amber, symbol: "exclamationmark.triangle")
+            }
+            Panel {
+                AccountToggleRow(symbol: "hand.raised", tone: .amber, title: "When the agent decides to", subtitle: "It hands off when someone is upset, needs an exception, or it can\u{2019}t help. When this is off, it says what it can\u{2019}t do and keeps helping.", isOn: $edit.handoffAgent)
+                AccountDivider()
+                AccountToggleRow(symbol: "text.bubble", tone: .amber, title: "When a visitor asks for a person", subtitle: "A chat message with words like \u{201C}human\u{201D} or \u{201C}representative\u{201D} goes to your team before the agent answers it.", isOn: $edit.handoffVisitorRequest)
+                if checked {
+                    AccountDivider()
+                    AccountToggleRow(symbol: "checkmark.shield", tone: .amber, title: "When a check says a person is needed", subtitle: "Each message is checked before the agent answers. When this is off, you also save what the check costs.", isOn: $edit.handoffNeedsHuman)
+                }
+                AccountDivider()
+                AgentLimitRows(symbol: "arrow.left.arrow.right", title: "After a number of replies", subtitle: "The agent hands off after this many replies in one conversation.", value: $edit.widgetMaxReplies, initial: AgentBehaviour.defaultMaxReplies)
+            }
+        }
+        .motion(Motion.snappy, value: on)
     }
 
     private func bots(_ store: AgentStore) -> some View {

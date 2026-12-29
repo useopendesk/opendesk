@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { OllieMark } from "@/components/assistant/OllieMark";
+import { Stepper } from "@/components/settings2/Stepper";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/cn";
 import { formatUsd, number } from "@/lib/format";
 import { AI_TONE, tone } from "@/lib/tones";
@@ -43,6 +45,39 @@ export function AgentOffNotice({ className }: { className?: string }) {
         <ArrowRight className="size-3.5 rtl:-scale-x-100" />
       </Link>
     </div>
+  );
+}
+
+/** A limit with its own switch: 0 is off, and turning it back on brings back the last number. */
+export function LimitField({
+  value,
+  onChange,
+  max,
+  initial,
+  suffix,
+  "aria-label": ariaLabel,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  max: number;
+  /** The number it starts at when it is turned on for the first time. */
+  initial: number;
+  suffix: string;
+  "aria-label": string;
+}) {
+  const [last, setLast] = useState(value || initial);
+  return (
+    <>
+      {value > 0 && <Stepper value={value} onChange={onChange} min={1} max={max} suffix={suffix} aria-label={ariaLabel} className="w-[150px] animate-fade-in motion-reduce:animate-none" />}
+      <Switch
+        checked={value > 0}
+        onCheckedChange={(on) => {
+          if (!on) setLast(value);
+          onChange(on ? last : 0);
+        }}
+        aria-label={ariaLabel}
+      />
+    </>
   );
 }
 

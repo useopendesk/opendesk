@@ -286,6 +286,34 @@ struct AgentFlow: Layout {
     }
 }
 
+/// A limit with its own switch: 0 is off, and turning it back on brings back the last number.
+struct AgentLimitRows: View {
+    let symbol: String
+    let title: String
+    let subtitle: String
+    @Binding var value: Int
+    let initial: Int
+    @State private var last: Int?
+
+    var body: some View {
+        AccountToggleRow(symbol: symbol, tone: .amber, title: title, subtitle: subtitle, isOn: Binding(get: { value > 0 }, set: { on in
+            if !on { last = value }
+            value = on ? last ?? initial : 0
+        }))
+        if value > 0 {
+            HStack {
+                Text("Limit").font(ODFont.sans(14)).foregroundStyle(Theme.fg2)
+                Spacer()
+                AgentStepper(value: $value, range: 1 ... 100)
+                    .accessibilityLabel(title)
+            }
+            .padding(.leading, 56)
+            .padding(.trailing, 14)
+            .padding(.bottom, 12)
+        }
+    }
+}
+
 /// Minus and plus around a number, without the system's spinner.
 struct AgentStepper: View {
     @Binding var value: Int

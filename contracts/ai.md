@@ -157,7 +157,9 @@ interface AISettings {
   model: string                    // drafts, summaries, copilot, KB drafts, Ollie; "" = the instance default (AI_MODEL)
   fast_model: string               // rewrite, translate, LLM triage and decisions; "" = AI_FAST_MODEL
   widget_model: string             // the widget agent; "" = `model`
-  widget_max_replies: number       // 1..100, default 20: AI replies in one conversation before it hands off to the team
+  widget_max_replies: number       // 0..100, default 20: AI replies in one conversation before it hands off to the team; 0 = no limit
+  // widget_blocked_topics, widget_monthly_cap_usd, widget_collect_email, widget_handoff_agent, widget_handoff_visitor_request,
+  // widget_handoff_needs_human, widget_contact_hourly_limit: contracts/agent.md "Guardrails" and "Handoff rules"
 }
 ```
 
@@ -171,8 +173,8 @@ costs more of the AI balance per call (each call is charged on its real cost, co
 containing `<`, `>` or control characters, or `instructions` over 2,000 characters (control
 characters other than newline and tab are stripped), and writes the audit entry
 `ai.settings_updated` with the changed keys (not their values). `reply_language: "workspace"`
-means English unless `instructions` name another language. `widget_max_replies` outside 1..100 is
-`422`. `assistant_auto` replaces the list and takes only the six names above (`422` for any other,
+means English unless `instructions` name another language. `widget_max_replies` or
+`widget_contact_hourly_limit` outside 0..100 is `422`. `assistant_auto` replaces the list and takes only the six names above (`422` for any other,
 repeats dropped); a stored name outside them reads as absent. Admins only, like every key. What the agent should know and how it sounds are its bot's personality (contracts/bots.md).
 
 ## Models

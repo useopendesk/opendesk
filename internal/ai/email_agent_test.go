@@ -359,7 +359,7 @@ func TestEmailAgentSaysWhyItStaysSilent(t *testing.T) {
 
 	// The customer reached the hourly limit.
 	from := customerEmail()
-	for i := 0; i < emailContactHourly; i++ {
+	for i := 0; i < hd.DefaultWidgetContactHourlyLimit; i++ {
 		tk, _ := e.emailTicket(mb, from, "Earlier", "Question")
 		e.Exec(`INSERT INTO messages (id, workspace_id, ticket_id, kind, direction, author_type, ai, body_html, body_text)
 			VALUES ($1, $2, $3, 'reply', 'outbound', 'system', true, '<p>a</p>', 'a')`, ids.New(), e.WS.ID, tk)

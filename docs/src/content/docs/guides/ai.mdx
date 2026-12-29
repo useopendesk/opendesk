@@ -176,6 +176,19 @@ With chat answers on, the agent replies to every visitor message in a conversati
 
 </Legend>
 
+#### When it hands off
+
+**Settings, AI, Behaviour, Handing off to your team** decides what passes a conversation to a person. Every reason is on until you turn it off:
+
+- **When the agent decides to**: someone is upset, needs an exception, or the agent can't help. With this off, it says what it can't do, gives the next step your instructions have (such as a contact address), and keeps helping.
+- **When a visitor asks for a person**: a chat message with words like "human" or "representative" goes to your team before the agent answers it.
+- **When a check says a person is needed**: the decision model checks each message before the agent answers. Turning it off also saves what the check costs. Instances without the decision model don't show it.
+- **After a number of replies**: 20 in one conversation unless you change it.
+
+**Hand conversations to your team** turns them all off or on at once. With all of them off, the agent keeps answering for as long as people write. A teammate can still take over by replying or assigning, visitors can still use **Talk to a person**, and the monthly spending cap still applies.
+
+Unsaved changes here work in the playground and in test runs, so you can see the effect before you save.
+
 The agent stops answering a conversation as soon as a teammate replies or it is assigned. It stays silent, leaving the conversation to your team, when AI is off, the AI balance is used up, or its monthly cap is reached.
 
 ### Email answers
@@ -192,7 +205,7 @@ Each mailbox can let the agent answer its email. It is off by default. Open **Se
 
 <Callout type="note">
 
-Spam, auto-replies, mailing lists, no-reply senders and mail from your own team are never answered. The agent sends at most 5 emails or suggestions per customer an hour, and marks its email as automatic so autoresponders don't answer it. When it can't help, nothing is sent and the ticket waits for your team, unassigned.
+Spam, auto-replies, mailing lists, no-reply senders and mail from your own team are never answered. The agent sends at most 5 emails or suggestions per customer an hour (**Emails per customer an hour** in **AI, Behaviour**), and marks its email as automatic so autoresponders don't answer it. When it can't help, nothing is sent and the ticket waits for your team, unassigned, unless you [turned off its own handoffs](#when-it-hands-off).
 
 </Callout>
 

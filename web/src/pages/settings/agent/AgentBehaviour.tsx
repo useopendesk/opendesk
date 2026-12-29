@@ -5,7 +5,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, ClipboardCheck, FlaskConical } from "lucide-react";
+import { ChevronRight, ClipboardCheck, FlaskConical, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NoAccess, Row, Section, SettingsPage } from "@/components/layout";
@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { Stepper } from "@/components/settings2/Stepper";
 import { IconTile } from "@/components/settings2/bits";
 import { SaveBar } from "@/components/settings/SaveBar";
 import { UnsavedGuard } from "@/components/settings2/UnsavedGuard";
@@ -21,8 +20,8 @@ import { OllieMark } from "@/components/assistant/OllieMark";
 import { ModelPicker } from "@/components/ai/ModelPicker";
 import { ChipEditor } from "@/components/agent/ChipEditor";
 import { EmailMailboxes } from "@/components/agent/EmailMailboxes";
-import { UsdField } from "@/components/agent/bits";
-import { agentSettings, playgroundSettings, CAP_MAX, TOPICS_MAX, topicProblem, useAgentDraft, type AgentSettings } from "@/components/agent/settings";
+import { LimitField, UsdField } from "@/components/agent/bits";
+import { agentSettings, allHandoffs, handsOff, playgroundSettings, CAP_MAX, HOURLY_LIMIT, MAX_REPLIES, TOPICS_MAX, topicProblem, useAgentDraft, type AgentSettings } from "@/components/agent/settings";
 import { BotFace } from "@/components/bots/BotFace";
 import { useUsageLine } from "@/components/bots/bits";
 import { api } from "@/lib/api/endpoints";
@@ -165,18 +164,9 @@ export default function AgentBehaviour() {
                 className="max-w-[460px]"
               />
             </Row>
-            <Row label={t("behaviour.maxReplies")} description={t("behaviour.maxRepliesHint")}>
-              <Stepper
-                value={draft.widget_max_replies}
-                onChange={(widget_max_replies) => set({ widget_max_replies })}
-                min={1}
-                max={100}
-                aria-label={t("behaviour.maxReplies")}
-                suffix={t("behaviour.repliesSuffix")}
-                className="w-[150px]"
-              />
-            </Row>
           </Section>
+
+          <HandoffSection draft={draft} set={set} checked={config.decisions?.provider === "typesafe"} />
 
           <Section title={t("behaviour.guardrails")} description={t("behaviour.guardrailsHint")}>
             <Row label={t("behaviour.topics")} description={t("behaviour.topicsHint")} stack>
@@ -208,6 +198,16 @@ export default function AgentBehaviour() {
             <Row label={t("behaviour.collectEmail")} description={t("behaviour.collectEmailHint")}>
               <Switch checked={draft.widget_collect_email} onCheckedChange={(widget_collect_email) => set({ widget_collect_email })} aria-label={t("behaviour.collectEmail")} />
             </Row>
+            <Row label={t("behaviour.hourly")} description={t("behaviour.hourlyHint")}>
+              <LimitField
+                value={draft.widget_contact_hourly_limit}
+                onChange={(widget_contact_hourly_limit) => set({ widget_contact_hourly_limit })}
+                max={100}
+                initial={HOURLY_LIMIT}
+                suffix={t("behaviour.hourlySuffix")}
+                aria-label={t("behaviour.hourly")}
+              />
+            </Row>
           </Section>
 
           <EmailMailboxes />
@@ -216,6 +216,54 @@ export default function AgentBehaviour() {
 
       <SaveBar dirty={dirty} saving={save.isPending} onSave={() => save.mutate()} onDiscard={discard} />
     </SettingsPage>
+  );
+}
+
+/** What passes a conversation to a person, each reason by itself and all at once (contracts/agent.md "Handoff rules"). */
+function HandoffSection({ draft, set, checked }: { draft: AgentSettings; set: (p: Partial<AgentSettings>) => void; checked: boolean }) {
+  const { t } = useTranslation("agent");
+  const on = handsOff(draft, checked);
+  return (
+    <Section title={t("behaviour.handoff")} description={t("behaviour.handoffHint")}>
+      <Row label={t("behaviour.handoffAll")} description={t("behaviour.handoffAllHint")}>
+        <Switch checked={on} onCheckedChange={(next) => set(allHandoffs(next))} aria-label={t("behaviour.handoffAll")} />
+      </Row>
+      {!on && (
+        <div role="status" className={cn("my-3 flex animate-rise-in items-start gap-2 rounded-md px-3 py-2 text-[12.5px] leading-[18px]", tone.amber.soft)}>
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-tone-amber" />
+          <span>{t("behaviour.handoffNone")}</span>
+        </div>
+      )}
+      <Row label={t("behaviour.handoffAgent")} description={t("behaviour.handoffAgentHint")}>
+        <Switch checked={draft.widget_handoff_agent} onCheckedChange={(widget_handoff_agent) => set({ widget_handoff_agent })} aria-label={t("behaviour.handoffAgent")} />
+      </Row>
+      <Row label={t("behaviour.handoffRequest")} description={t("behaviour.handoffRequestHint")}>
+        <Switch
+          checked={draft.widget_handoff_visitor_request}
+          onCheckedChange={(widget_handoff_visitor_request) => set({ widget_handoff_visitor_request })}
+          aria-label={t("behaviour.handoffRequest")}
+        />
+      </Row>
+      {checked && (
+        <Row label={t("behaviour.handoffCheck")} description={t("behaviour.handoffCheckHint")}>
+          <Switch
+            checked={draft.widget_handoff_needs_human}
+            onCheckedChange={(widget_handoff_needs_human) => set({ widget_handoff_needs_human })}
+            aria-label={t("behaviour.handoffCheck")}
+          />
+        </Row>
+      )}
+      <Row label={t("behaviour.handoffLimit")} description={t("behaviour.handoffLimitHint")}>
+        <LimitField
+          value={draft.widget_max_replies}
+          onChange={(widget_max_replies) => set({ widget_max_replies })}
+          max={100}
+          initial={MAX_REPLIES}
+          suffix={t("behaviour.repliesSuffix")}
+          aria-label={t("behaviour.handoffLimit")}
+        />
+      </Row>
+    </Section>
   );
 }
 

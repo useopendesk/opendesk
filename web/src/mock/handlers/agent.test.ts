@@ -51,7 +51,9 @@ describe("mock widget agent", () => {
   it("validates the agent settings", async () => {
     const bad = [
       { model: "openai/gpt-4" },
-      { widget_max_replies: 0 },
+      { widget_max_replies: -1 },
+      { widget_contact_hourly_limit: 101 },
+      { widget_handoff_agent: "no" },
       { widget_max_replies: 2.5 },
       { widget_blocked_topics: Array.from({ length: 21 }, (_, i) => `topic ${i}`) },
       { widget_blocked_topics: ["x"] },
@@ -127,6 +129,10 @@ describe("mock widget agent", () => {
     expect((await ask("Hi", { confirm: { tool: "shop__cancel_order", args: {}, decision: "confirm" } })).status).toBe(422);
     const human = (await ask("Can I talk to a human?", { visitor: { email: "dana@oakridge.org" } })).body;
     expect(human).toMatchObject({ handoff: true, usd: 0 });
+    // The rules that hand off, tried before they are saved.
+    const kept = { widget_handoff_agent: false, widget_handoff_visitor_request: false, widget_max_replies: 0 };
+    expect((await ask("Can I talk to a human?", { settings: kept })).body.handoff).toBe(false);
+    expect((await ask("Can I talk to a human?", { settings: { ...kept, widget_handoff_visitor_request: true }, visitor: { email: "dana@oakridge.org" } })).body.handoff).toBe(true);
     const blocked = (await ask("I need legal advice about my contract", { settings: { widget_blocked_topics: ["legal advice"] } })).body;
     expect(blocked.text_html).toContain("can't help with legal advice");
     const unverified = (await ask("Where is my order #5100?", { visitor: { verified: false } })).body;

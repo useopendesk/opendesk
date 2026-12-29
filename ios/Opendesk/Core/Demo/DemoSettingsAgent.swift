@@ -36,7 +36,8 @@ struct DemoAgentSettings: Sendable {
         s.behaviour = [
             "widget_answers": .bool(true), "widget_model": .string(""), "widget_max_replies": .number(20),
             "widget_blocked_topics": jv(["Legal advice", "Medical questions"]), "widget_monthly_cap_usd": .number(50),
-            "widget_collect_email": .bool(true),
+            "widget_collect_email": .bool(true), "widget_handoff_agent": .bool(true), "widget_handoff_visitor_request": .bool(true),
+            "widget_handoff_needs_human": .bool(true), "widget_contact_hourly_limit": .number(5),
         ]
         let lumen = ws.workspace.slug == "lumen"
         s.bots = [bot(1, "Ollie", role: "Support assistant", look: BotLook.ollie.json, isDefault: true, position: 0,
@@ -406,8 +407,8 @@ extension DemoBackend {
             let patch = call.body.object ?? [:]
             guard patch.keys.contains(where: { $0.hasPrefix("widget_") }) else { return nil }
             for (key, value) in patch where key.hasPrefix("widget_") {
-                if key == "widget_max_replies", let n = value.int, !(1 ... 100).contains(n) {
-                    throw Failure(status: 422, code: "validation_failed", detail: "Replies per conversation must be 1 to 100.")
+                if ["widget_max_replies", "widget_contact_hourly_limit"].contains(key), let n = value.int, !(0 ... 100).contains(n) {
+                    throw Failure(status: 422, code: "validation_failed", detail: "Limits must be 0 to 100.")
                 }
                 ws.settings.agent.behaviour[key] = value
             }

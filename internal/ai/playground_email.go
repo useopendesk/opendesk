@@ -173,7 +173,7 @@ func (s *Service) PlaygroundEmail(ctx context.Context, p *auth.Principal, in Pla
 		if err != nil {
 			return nil, err
 		}
-		if recent >= emailContactHourly {
+		if set.HourlyLimitReached(recent) {
 			return silent(hd.SkipContactLimit)
 		}
 	}
@@ -185,7 +185,7 @@ func (s *Service) PlaygroundEmail(ctx context.Context, p *auth.Principal, in Pla
 	}
 	ctx, cancel := context.WithTimeout(ctx, playgroundTimeout)
 	defer cancel()
-	if s.jevFor(ctx, wid) {
+	if set.WidgetHandoffNeedsHuman && s.jevFor(ctx, wid) {
 		human, err := s.needsHuman(ctx, wid, nil, "playground", []domain.Message{{Direction: "inbound", BodyText: body}})
 		if err != nil && !skippable(err) {
 			return nil, err

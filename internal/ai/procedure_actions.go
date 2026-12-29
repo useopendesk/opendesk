@@ -68,6 +68,7 @@ func (r *procedureRun) meta() map[string]any {
 // widget's bot, sent, or kept as a suggested reply where Ollie only drafts.
 type replyTarget struct {
 	bot   bots.Bot
+	set   hd.AISettings
 	send  bool
 	email bool
 }
@@ -93,13 +94,13 @@ func (r *procedureRun) loadReplyTarget(ctx context.Context, set hd.AISettings) (
 		if err != nil {
 			return nil, err
 		}
-		return &replyTarget{bot: bot, send: on && mode == modeSend, email: true}, nil
+		return &replyTarget{bot: bot, set: set, send: on && mode == modeSend, email: true}, nil
 	case t.Channel == domain.ChannelChat && set.WidgetAnswers:
 		bot, err := bots.ForWidget(ctx, q, wid, t.WidgetID)
 		if err != nil {
 			return nil, err
 		}
-		return &replyTarget{bot: bot, send: true}, nil
+		return &replyTarget{bot: bot, set: set, send: true}, nil
 	}
 	return nil, nil
 }
@@ -444,7 +445,7 @@ func (r *procedureRun) replyCheck(ctx context.Context, tx pgx.Tx, tg *replyTarge
 	if own {
 		return uuid.Nil, replyOwn, nil
 	}
-	if recent >= emailContactHourly {
+	if tg.set.HourlyLimitReached(recent) {
 		return uuid.Nil, replyLimit, nil
 	}
 	return latest, "", nil

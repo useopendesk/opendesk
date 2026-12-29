@@ -2658,7 +2658,7 @@ export type AISettings = {
   fast_model?: string;
   /** The widget agent; "" follows `model`. */
   widget_model?: string;
-  /** 1..100, default 20: agent replies in one conversation before it hands off. */
+  /** 0..100, default 20: agent replies in one conversation before it hands off; 0 is no limit. */
   widget_max_replies?: number;
   /** At most 20 topics of 2..100 chars the agent declines. */
   widget_blocked_topics?: string[];
@@ -2666,6 +2666,14 @@ export type AISettings = {
   widget_monthly_cap_usd?: number;
   /** Ask for an email before handing off when the visitor has none. Default true. */
   widget_collect_email?: boolean;
+  /** The agent may hand off by itself. Default true. */
+  widget_handoff_agent?: boolean;
+  /** A chat message that asks for a person hands off before the agent answers. Default true. */
+  widget_handoff_visitor_request?: boolean;
+  /** The decision model checks each message for whether a person is needed. Default true. */
+  widget_handoff_needs_human?: boolean;
+  /** 0..100, default 5: the agent's emails and suggestions to one customer an hour; 0 is no limit. */
+  widget_contact_hourly_limit?: number;
 };
 // Asking a teammate's Ollie (contracts/ai.md "Asking a teammate"): the caller's own sharing.
 export type PeerMode = "verbatim" | "summary" | "none";
@@ -2942,7 +2950,21 @@ export type SuggestedReply = {
 
 export type PlaygroundMessage = { role: "visitor" | "agent"; text: string };
 export type PlaygroundVisitor = { name?: string; email?: string; verified?: boolean; user_id?: string };
-export type PlaygroundSettings = Partial<Pick<AISettings, "widget_model" | "widget_blocked_topics" | "tone" | "reply_language" | "instructions">> & {
+export type PlaygroundSettings = Partial<
+  Pick<
+    AISettings,
+    | "widget_model"
+    | "widget_blocked_topics"
+    | "widget_max_replies"
+    | "widget_handoff_agent"
+    | "widget_handoff_visitor_request"
+    | "widget_handoff_needs_human"
+    | "widget_contact_hourly_limit"
+    | "tone"
+    | "reply_language"
+    | "instructions"
+  >
+> & {
   /** Answer as this bot; default the default bot. */
   bot_id?: string;
   /** Unsaved edits of that bot. */

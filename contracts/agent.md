@@ -28,8 +28,8 @@ an "AI" tint; activities, triage, drafts and the assistant are always Ollie's.
   a visitor's. It runs as a job (`ai.widget_answer`, scheduled 1.5 s after the message so a
   burst of quick messages gets one reply about all of them), never in the request. A job whose
   message is no longer the latest visitor message does nothing.
-- After `settings.ai.widget_max_replies` replies in one conversation it hands off, with one last reply:
-  its handoff line ("Handoff" below).
+- After `settings.ai.widget_max_replies` replies in one conversation (`0`: no limit) it hands off, with
+  one last reply: its handoff line ("Handoff" below).
 - It stays silent and the conversation waits for the team, as without the agent, when: AI is off,
   the AI balance is used up (`ai_balance_empty`), the workspace's monthly agent cap is reached
   (`widget_monthly_cap_usd`), or the provider fails after retries.
@@ -59,14 +59,15 @@ Each reply is a tool-using model loop (at most 6 model turns per reply) with:
 
 All of it is in data blocks. The agent answers only from that and from tool results: small talk,
 clarifying questions and grounded answers. It never invents prices, policies, order details or
-promises; it declines blocked topics politely; it offers a person when it cannot help.
+promises; it declines blocked topics politely; it offers a person when it cannot help, unless it does not
+hand off by itself ("Handoff rules").
 
 Built-in tools:
 
 | tool | does |
 | --- | --- |
 | `search_knowledge` `{query}` | more passages from KB articles and knowledge sources (top 6) |
-| `handoff_to_human` `{reason}` | ends the agent's part: the reply text so far is posted (a short note that a person will follow up), then the conversation is handed off. In a chat, a call before any text in the reply is answered once with an error result asking for that line first (a person will reply here, and what the team will need that the conversation does not give yet, such as an order number, details or photos); the next call hands off, and so does the reply ending without one |
+| `handoff_to_human` `{reason}` | offered while the agent may hand off by itself ("Handoff rules") or another rule already decided this handoff. Ends the agent's part: the reply text so far is posted (a short note that a person will follow up), then the conversation is handed off. In a chat, a call before any text in the reply is answered once with an error result asking for that line first (a person will reply here, and what the team will need that the conversation does not give yet, such as an order number, details or photos); the next call hands off, and so does the reply ending without one |
 | `use_procedure` `{id}` | the instructions of a procedure listed for this conversation (any other id is an error result); offered only when at least one is listed |
 
 The system prompt tells the agent to follow a procedure's instructions as it follows `<agent_guidance>`:
@@ -105,6 +106,7 @@ and are never replayed.
   off. That reply is not listed in the review queue. Past the monthly cap, or when the model fails, the
   conversation is handed off without a reply. The agent calling `handoff_to_human`, or Jev's
   `needs_human` at 0.8 or above, hands off with a short reply.
+- Each of these rules can be turned off ("Handoff rules" below).
 - Visitor `POST /v1/widget/conversations/{id}/handoff` (visitor auth, `204`, idempotent; the widget
   offers "Talk to a person" while the agent is handling the conversation) marks the ticket for a
   human: `custom.ai_handoff = true`, `custom.ai_handoff_at`, activity `ai_handoff`, notification type
@@ -125,8 +127,8 @@ and are never replayed.
 
 - **Why it did not answer**: when the agent leaves a customer's message unanswered on purpose, the
   ticket gets an `ai_skipped` activity (actor `ai`, once per message, no event beyond the activity's
-  own) whose `data.reason` is `contact_limit` (the customer already had `5` agent answers or
-  suggestions in the last hour, email), `monthly_cap` (`widget_monthly_cap_usd` was used, chat and
+  own) whose `data.reason` is `contact_limit` (the customer already had `widget_contact_hourly_limit` agent
+  answers or suggestions in the last hour, email), `monthly_cap` (`widget_monthly_cap_usd` was used, chat and
   email) or `no_balance` (the AI balance was used up, email). Like a handoff it carries the bot the
   message was for, `data.bot` and `data.bot_id` (no id for the built-in default), and the inbox names
   that bot on the line and behind its "Why?". It is for the team only. Tickets the agent never considers (AI off, mailbox off, assigned, a
@@ -168,6 +170,30 @@ widget_monthly_cap_usd: number    // US dollars of AI usage per calendar month (
 widget_collect_email: boolean     // when the visitor has no email, the agent asks for one before handing off, default true
 ```
 
+### Handoff rules
+
+What hands a conversation to the team, each on by default and changed by itself:
+
+```ts
+widget_handoff_agent: boolean            // rule `agent`: the agent may hand off by itself, chat and email
+widget_handoff_visitor_request: boolean  // rule `visitor_request` in words: a chat message asking for a person hands off before the agent answers
+widget_handoff_needs_human: boolean      // rule `needs_human`: Jev checks each message, chat and email; off, no decision call is made
+widget_max_replies: number               // rule `reply_limit`: 0..100, default 20; 0 = no limit (contracts/ai.md)
+widget_contact_hourly_limit: number      // agent emails and suggestions per contact an hour, over all their tickets: 0..100, default 5; 0 = no limit. Past it the agent stays silent (`contact_limit`)
+```
+
+- With `widget_handoff_agent` off, the agent gets no `handoff_to_human`, and its prompt says nothing about a
+  handoff (nor the bot's handoff message, nor asking for an email first): it never offers or promises a person,
+  says plainly what it cannot do, gives the next step or contact its instructions have, and keeps helping. When
+  another rule hands off, the agent gets the tool for that one reply and writes the handoff line as always.
+- The rules do not touch what the team or the visitor does: a teammate takes over by replying or assigning, and
+  the widget's "Talk to a person" hands off. The monthly cap and the AI balance apply whatever the rules.
+- With the reply limit and the hourly limit both at `0`, the checks on inbound mail ("Email", loop protection)
+  and the monthly cap are what bounds the agent's answers to one sender.
+- The app shows them in Settings > AI > Behaviour as "Handing off to your team", with one switch that turns the
+  four rules off (`widget_max_replies: 0`) or back on with the default limit; the hourly limit is a guardrail of its
+  own there. It leaves the `needs_human` switch out where decisions do not run on Jev.
+
 The cap counts what usage rows of the agent's features charged this month. Reaching it stops the agent (silent,
 the team takes over) and sends one notification `ai_cap_reached` per month to owners and admins.
 
@@ -178,7 +204,8 @@ the team takes over) and sends one notification `ai_cap_reached` per month to ow
 ```ts
 // Body
 { messages: { role: "visitor" | "agent"; text: string }[] /* 1..40, the last is the visitor's, each up to 4,000 chars */;
-  settings?: Partial<Pick<AISettings, "widget_model" | "widget_blocked_topics" | "tone" | "reply_language" | "instructions">> & {
+  settings?: Partial<Pick<AISettings, "widget_model" | "widget_blocked_topics" | "widget_max_replies" | "widget_handoff_agent"
+      | "widget_handoff_visitor_request" | "widget_handoff_needs_human" | "widget_contact_hourly_limit" | "tone" | "reply_language" | "instructions">> & {
     bot_id?: string /* answer as this bot of the workspace (422 otherwise); default the default bot */;
     bot?: { name?: string; role?: string; language?: string; personality?: Partial<BotPersonality> } /* unsaved edits, validated like PATCH /v1/bots/{id} */
   } /* unsaved drafts */;
@@ -199,7 +226,8 @@ interface PlaygroundAction { tool: string; title: string; summary: string;
 ```
 
 The playground answers in the `chat` channel as its bot, with the saved procedures (drafts of
-procedures are not taken). Read-only MCP tools run
+procedures are not taken). It hands off where a real chat would, by the same rules ("Handoff rules"; the
+`agent` messages count as replies), and so do test runs. Read-only MCP tools run
 for real (with the given visitor in `_meta`); any other tool is not run and comes back as `action`.
 Metered as feature `playground` (about $0.03 per reply on the default model, counted toward nothing else).
 Rate limited to 30 per user per minute.
@@ -326,8 +354,8 @@ When it answers:
   ticket is an open or pending email ticket of that mailbox, unassigned, not spam, not handed off, no
   team member has replied on it, and the sender is not a member of the workspace or one of its
   mailboxes. Each customer message is handled at most once (`ai_widget_answers`, as in chat).
-- Loop protection: besides the above, at most 5 agent emails or suggestions per contact per hour
-  over all their tickets (then it stays silent), `widget_max_replies` per ticket (counting sent replies
+- Loop protection: besides the above, at most `widget_contact_hourly_limit` (default 5) agent emails or
+  suggestions per contact per hour over all their tickets (then it stays silent), `widget_max_replies` per ticket (counting sent replies
   and pending or discarded suggestions, then it hands off), and the agent's emails carry
   `Auto-Submitted: auto-generated` and `X-Auto-Response-Suppress: All` so autoresponders do not answer.
 - It stays silent (the team handles the email) when the AI balance is used up, the monthly cap is reached

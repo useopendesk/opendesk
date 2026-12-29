@@ -40,6 +40,28 @@ struct AgentBehaviour: Hashable, Sendable {
     var widgetBlockedTopics: [String] = []
     var widgetMonthlyCapUSD: Double = 0
     var widgetCollectEmail = true
+    /// What hands a conversation to the team; the reply limit is `widgetMaxReplies`, 0 for none.
+    var handoffAgent = true
+    var handoffVisitorRequest = true
+    var handoffNeedsHuman = true
+    /// Emails and suggestions to one customer an hour, 0 for no limit.
+    var contactHourlyLimit = Self.defaultHourlyLimit
+
+    static let defaultMaxReplies = 20
+    static let defaultHourlyLimit = 5
+
+    /// Something hands conversations to the team. `checked`: the instance runs the needs-a-person check.
+    func handsOff(checked: Bool) -> Bool {
+        handoffAgent || handoffVisitorRequest || (checked && handoffNeedsHuman) || widgetMaxReplies > 0
+    }
+
+    /// Turns every reason to hand off on, with the default reply limit, or off.
+    mutating func setHandoffs(_ on: Bool) {
+        handoffAgent = on
+        handoffVisitorRequest = on
+        handoffNeedsHuman = on
+        widgetMaxReplies = on ? Self.defaultMaxReplies : 0
+    }
 
     var json: JSONValue {
         .object([
@@ -49,6 +71,10 @@ struct AgentBehaviour: Hashable, Sendable {
             "widget_blocked_topics": .array(widgetBlockedTopics.map(JSONValue.string)),
             "widget_monthly_cap_usd": .number(widgetMonthlyCapUSD),
             "widget_collect_email": .bool(widgetCollectEmail),
+            "widget_handoff_agent": .bool(handoffAgent),
+            "widget_handoff_visitor_request": .bool(handoffVisitorRequest),
+            "widget_handoff_needs_human": .bool(handoffNeedsHuman),
+            "widget_contact_hourly_limit": .number(Double(contactHourlyLimit)),
         ])
     }
 
@@ -61,7 +87,8 @@ struct AgentBehaviour: Hashable, Sendable {
 
     /// What the playground and a test run try from these edits.
     var playgroundJSON: [String: JSONValue] {
-        ["widget_model": .string(widgetModel), "widget_blocked_topics": .array(widgetBlockedTopics.map(JSONValue.string))]
+        let untried: Set<String> = ["widget_answers", "widget_monthly_cap_usd", "widget_collect_email"]
+        return (json.object ?? [:]).filter { !untried.contains($0.key) }
     }
 }
 
@@ -74,6 +101,10 @@ extension AgentBehaviour: Decodable {
         widgetBlockedTopics = c.v("widget_blocked_topics", [String]())
         widgetMonthlyCapUSD = c.v("widget_monthly_cap_usd", 0.0)
         widgetCollectEmail = c.v("widget_collect_email", true)
+        handoffAgent = c.v("widget_handoff_agent", true)
+        handoffVisitorRequest = c.v("widget_handoff_visitor_request", true)
+        handoffNeedsHuman = c.v("widget_handoff_needs_human", true)
+        contactHourlyLimit = c.v("widget_contact_hourly_limit", Self.defaultHourlyLimit)
     }
 }
 
@@ -86,6 +117,8 @@ struct AgentConfig: Decodable, Sendable {
     var model: String
     var defaultModel: String
     var playgroundCost: Double?
+    /// The decision model runs here, so each message can be checked for whether a person is needed.
+    var checksForPerson: Bool
 
     init(from decoder: Decoder) throws {
         let c = try decoder.agentFields()
@@ -96,6 +129,7 @@ struct AgentConfig: Decodable, Sendable {
         model = features?["model"]?.string ?? ""
         defaultModel = c.o("models", as: JSONValue.self)?["default"]?.string ?? ""
         playgroundCost = c.o("costs", as: JSONValue.self)?["playground"]?.double
+        checksForPerson = c.o("decisions", as: JSONValue.self)?["provider"]?.string == "typesafe"
     }
 }
 

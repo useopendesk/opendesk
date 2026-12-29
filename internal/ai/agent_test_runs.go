@@ -537,6 +537,9 @@ func (s *Service) answerTest(ctx context.Context, wid uuid.UUID, draft *AgentDra
 	if err != nil {
 		return fail(err)
 	}
+	if err := s.trialHandoff(ctx, &in, t.Messages); err != nil {
+		return fail(err)
+	}
 	res, err := s.runAgent(ctx, in, agentEvents{})
 	out.usd += res.USD
 	if err != nil {

@@ -175,6 +175,18 @@ func (ac *agentConv) input(wid, tid uuid.UUID, pageURL string) agentInput {
 		query: agentQuery(ac.texts, ac.burst), pageURL: pageURL, visitor: ac.visitor}
 }
 
+// chatRule is the rule that hands a chat off before the agent answers its latest message
+// (hd.HandoffRule*), or "" when the agent answers it.
+func chatRule(set hd.AISettings, latest string, replies int) string {
+	switch {
+	case set.WidgetHandoffVisitorRequest && wantsPerson.MatchString(latest):
+		return hd.HandoffRuleVisitor
+	case set.ReplyLimitReached(replies):
+		return hd.HandoffRuleReplyLimit
+	}
+	return ""
+}
+
 // WidgetAnswer replies to the visitor's latest messages, hands off, or does nothing.
 // It replies at most once per message and only while the message is the latest.
 func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) (err error) {
@@ -194,11 +206,8 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) (
 	if last.ID != a.MessageID || last.Direction != "inbound" {
 		return nil // the visitor wrote again (that job replies) or someone replied
 	}
-	if wantsPerson.MatchString(messageText(last)) {
-		return s.handoffWithLine(ctx, ac, a, hd.HandoffRuleVisitor)
-	}
-	if ac.replies >= max(ac.set.WidgetMaxReplies, 1) {
-		return s.handoffWithLine(ctx, ac, a, hd.HandoffRuleReplyLimit)
+	if rule := chatRule(ac.set, messageText(last), ac.replies); rule != "" {
+		return s.handoffWithLine(ctx, ac, a, rule)
 	}
 	if capped, err := s.agentCapped(ctx, a.WorkspaceID, ac.set); err != nil || capped {
 		if capped {
@@ -209,7 +218,7 @@ func (s *Service) WidgetAnswer(ctx context.Context, a jobs.AIWidgetAnswerArgs) (
 	finish := s.startWork(ctx, a.WorkspaceID, a.TicketID, workReply, "", ac.bot.Ref())
 	defer func() { finish(err != nil) }()
 	in := ac.input(a.WorkspaceID, a.TicketID, a.PageURL)
-	if s.jevFor(ctx, a.WorkspaceID) {
+	if ac.set.WidgetHandoffNeedsHuman && s.jevFor(ctx, a.WorkspaceID) {
 		human, err := s.needsHuman(ctx, a.WorkspaceID, &a.TicketID, "answer_check", msgs)
 		if err != nil && !skippable(err) {
 			return err
@@ -387,10 +396,6 @@ func (s *Service) replyAndPost(ctx context.Context, in agentInput, trigger uuid.
 	if err != nil {
 		live.end(nil, nil, false)
 		return err
-	}
-	if in.handOver {
-		res.Handoff, res.Action = true, nil
-		res.HandoffRule = in.handRule
 	}
 	messageID, actionID, err := s.postReply(ctx, in, trigger, res)
 	if errors.Is(err, errStale) {
