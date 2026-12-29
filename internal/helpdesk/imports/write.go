@@ -983,6 +983,10 @@ func (w *writer) settle(ctx context.Context, tx pgx.Tx, id uuid.UUID, t *source.
 		snoozed_until = NULL, csat_score = COALESCE($6, csat_score),
 		updated_at = GREATEST(updated_at, $5)
 		WHERE workspace_id = $1 AND id = $2`, w.x.WorkspaceID, id, status, t.SolvedAt, updated, csat)
+	if err != nil {
+		return err
+	}
+	_, err = domain.SyncSLAPause(ctx, tx, w.x.WorkspaceID, id)
 	return err
 }
 
@@ -1225,7 +1229,7 @@ func (w *writer) writeArticle(ctx context.Context, a source.Article) error {
 		if title == "" {
 			title = "Untitled article"
 		}
-		body := hd.SanitizeRich(a.HTML)
+		body := hd.SanitizeArticle(a.HTML)
 		status := "draft"
 		if a.Published && !w.x.Options.ArticlesAsDrafts {
 			status = "published"

@@ -46,6 +46,7 @@ import {
 } from "./content";
 import { contactRef, db, defaultRouting, userRef, type WsData } from "./db";
 import { seedPhone } from "./phone";
+import { DOUBLE_CHARGE, DOUBLE_CHARGE_ID } from "./handlers/procedures";
 import { seedWhatsApp } from "./whatsapp";
 import { brandLogo, logoMark, portrait } from "./avatars";
 import { teammatePresence, type Meta } from "./gateway";
@@ -221,6 +222,7 @@ export function defaultWidget(): WidgetSettings {
     attachment_types: [],
     voice_messages: false,
     voice_max_seconds: 60,
+    texts: {},
   };
 }
 
@@ -426,7 +428,7 @@ function seedMargin(): WsData {
   ws.sla = sla;
 
   // Every address belongs to a brand; the brand ids are filled in once the brands exist (below).
-  const mbBase = { signature_html: "", auto_reply_enabled: false, auto_reply_subject: "", auto_reply_html: "", ai_answers: false, ai_answers_mode: "draft" as const, ai_answers_outside_hours: false, last_error: "", team_id: null as string | null, brand_id: "", aliases: [] as string[], alias_teams: {} as Record<string, string>, trusted_form_senders: [] as string[], keep_automatic_mail: false, imap_folders: [] as string[], imap_sent_folder: "", from_name_format: "{agent} at {mailbox}", private: false };
+  const mbBase = { signature_html: "", auto_reply_enabled: false, auto_reply_subject: "", auto_reply_html: "", ai_answers: false, ai_answers_mode: "draft" as const, ai_answers_outside_hours: false, last_error: "", team_id: null as string | null, brand_id: "", aliases: [] as string[], alias_teams: {} as Record<string, string>, trusted_form_senders: [] as string[], keep_automatic_mail: false, reply_all: false, imap_folders: [] as string[], imap_sent_folder: "", from_name_format: "{agent} at {mailbox}", private: false };
   const support: Mailbox = {
     ...mbBase,
     id: uuid(),
@@ -923,6 +925,8 @@ function seedMargin(): WsData {
     assignee: TeamKey | null;
     hours: number;
     body: string;
+    /** People at the customer's organisation the email copies (local parts, at the contact's domain). */
+    cc?: string[];
     channel?: "email" | "chat";
     widget?: Widget;
     page?: string;
@@ -940,7 +944,7 @@ function seedMargin(): WsData {
     { subject: "Custom domain for my publication", contact: 18, to: "", mailbox: pressroom, team: "Support", status: "open", priority: "normal", assignee: "priya", hours: 7, body: "I added the CNAME record two days ago but the domain still shows as pending.", channel: "chat", widget: pressWidget, page: "https://app.pressroom.app/settings/domain" },
     { subject: "Import subscribers from Substack", contact: 21, to: "support@pressroom.app", mailbox: pressroom, team: "Support", status: "pending", priority: "normal", assignee: "sam", hours: 28, body: "I exported my list from Substack as CSV. The import says 0 subscribers found." },
     { subject: "Refund for a paid subscriber", contact: 24, to: "hello@pressroom.app", mailbox: pressroom, team: "Billing", status: "open", priority: "normal", assignee: null, hours: 11, body: "A reader paid twice for an annual subscription. How do I refund one of the charges?" },
-    { subject: "Shared journal stopped syncing photos", contact: 31, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "open", priority: "high", assignee: null, hours: 2, body: "Since this morning new photos in our team journal stay on my phone. The web app shows nothing after 8:12." },
+    { subject: "Shared journal stopped syncing photos", contact: 31, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "open", priority: "high", assignee: null, hours: 2, body: "Since this morning new photos in our team journal stay on my phone. The web app shows nothing after 8:12.", cc: ["office", "it"] },
     { subject: "Can Lumen export a journal as PDF?", contact: 35, to: "hello@lumen.studio", mailbox: support, team: "Support", status: "pending", priority: "low", assignee: "priya", hours: 30, body: "We'd like to print last year's journal for the office. Is there a PDF export, or a way to get the photos out in order?" },
     { subject: "Pricing question", contact: 27, to: "", mailbox: support, team: "Billing", status: "open", priority: "normal", assignee: null, hours: 1, body: "Is the Business plan billed per member or per workspace?", channel: "chat", widget: marketingSite, page: "https://margin.app/pricing", topic: marketingTopics[0].id },
   ];
@@ -959,7 +963,9 @@ function seedMargin(): WsData {
     });
     extraMeta.set(t.id, x);
     if (x.assignee) addActivity(ws, t, "assigned", { from: null, to: userRef(uid(x.assignee)) }, null, iso(Date.parse(t.created_at) + 60_000), false);
-    addMessage(ws, t, { kind: "reply", direction: "inbound", html: textToHtml(`Hi,\n\n${x.body}\n\n${c.name.split(" ")[0]}`), at: t.created_at }, { publish: false });
+    const domain = c.email?.split("@")[1];
+    const cc = domain ? x.cc?.map((l) => `${l}@${domain}`) : undefined;
+    addMessage(ws, t, { kind: "reply", direction: "inbound", html: textToHtml(`Hi,\n\n${x.body}\n\n${c.name.split(" ")[0]}`), at: t.created_at, cc }, { publish: false });
     if (x.status === "pending" && x.assignee) {
       const who = TEAM.find((p) => p.key === x.assignee)!.name.split(" ")[0];
       addMessage(ws, t, { kind: "reply", direction: "outbound", html: textToHtml(`Hi ${c.name.split(" ")[0]},\n\nThanks, I'm on it and will get back to you shortly.\n\n${who}`), user: userRef(uid(x.assignee)), at: iso(Date.parse(t.created_at) + 40 * MIN) }, { publish: false });
@@ -1265,6 +1271,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Route billing mail to the Billing team",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "mailbox_id", op: "equals", value: billing.id }],
       actions: [{ type: "assign_team", value: teamId("Billing")! }, { type: "add_tag", value: tagName("Billing") }],
@@ -1275,6 +1282,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Escalate SSO outages",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "subject", op: "contains", value: "SSO" }, { field: "body", op: "contains", value: "can't sign in" }],
       actions: [{ type: "set_priority", value: "urgent" }, { type: "add_tag", value: "SSO" }, { type: "assign_user", value: uid("jonas") }],
@@ -1285,6 +1293,7 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Reopen on customer reply",
+      match: "all",
       trigger: "customer_replied",
       conditions: [{ field: "status", op: "equals", value: "pending" }],
       actions: [{ type: "set_status", value: "open" }],
@@ -1295,12 +1304,24 @@ function seedMargin(): WsData {
     {
       id: uuid(),
       name: "Mark gift card mail as spam",
+      match: "all",
       trigger: "ticket_created",
       conditions: [{ field: "subject", op: "contains", value: "gift card" }],
       actions: [{ type: "mark_spam", value: "true" }],
       enabled: false,
       position: 3,
       run_count: 8,
+    },
+    {
+      id: uuid(),
+      name: "Reopen pending tickets after 3 quiet days",
+      trigger: "time",
+      match: "all",
+      conditions: [{ field: "status", op: "equals", value: "pending" }, { field: "hours_since_update", op: "gt", value: "72" }],
+      actions: [{ type: "set_status", value: "open" }, { type: "assign_user", value: "none" }],
+      enabled: true,
+      position: 4,
+      run_count: 23,
     },
   ];
   ws.automations = autos;
@@ -1517,7 +1538,55 @@ function seedMargin(): WsData {
   seedMarginFields(ws, { maya: uid("maya"), jonas: uid("jonas"), lea: uid("lea"), priya: uid("priya") });
   seedPhone(ws, userRef(uid("jonas"))!);
   seedWhatsApp(ws, userRef(uid("jonas"))!);
+  seedProcedureRun(ws);
   return ws;
+}
+
+/** An automation ran the double-charge procedure on a new ticket: Ollie raised the priority, replied and set it to pending. */
+function seedProcedureRun(ws: WsData) {
+  const t = ws.tickets.find((x) => x.subject === "Refund for a paid subscriber");
+  const p = { id: DOUBLE_CHARGE_ID, name: DOUBLE_CHARGE };
+  if (!t) return;
+  const at = (n: number) => iso(Date.parse(t.created_at) + n * 1000);
+  const via = { via: "procedure", procedure_id: p.id, procedure_name: p.name, automation_id: uuid() };
+  const ai = (type: string, data: Record<string, unknown>, n: number) => {
+    addActivity(ws, t, type, data, null, at(n), false).actor = { type: "ai", user: null };
+  };
+  ai("priority_changed", { from: t.priority, to: "high", ...via }, 20);
+  t.priority = "high";
+  const reply = addMessage(
+    ws,
+    t,
+    {
+      kind: "reply",
+      direction: "outbound",
+      html: "<p>Hi, thanks for letting us know. We see one of your readers was charged twice for an annual subscription. Our billing team will look at both charges and get back to you within one business day.</p>",
+      bot: "Ollie",
+      at: at(24),
+    },
+    { publish: false },
+  );
+  ai("ai_answered", { message_id: reply.id, sources: [], tools: ["set_priority"], procedures: [{ id: p.id, name: p.name }], channel: "email", ...via }, 24);
+  ai("status_changed", { from: t.status, to: "pending", ...via }, 26);
+  t.status = "pending";
+  ai(
+    "ai_procedure_ran",
+    {
+      procedure_id: p.id,
+      name: p.name,
+      automation_id: via.automation_id,
+      automation_name: "Billing on new tickets",
+      tools: ["set_priority", "reply_to_customer", "set_status"],
+      writes: 3,
+      outcome: "done",
+      steps: [
+        { tool: "set_priority", outcome: "done", detail: "high" },
+        { tool: "reply_to_customer", outcome: "done" },
+        { tool: "set_status", outcome: "done", detail: "pending" },
+      ],
+    },
+    27,
+  );
 }
 
 const byNumber = (ws: WsData, n: number) => ws.tickets.find((t) => t.number === n);

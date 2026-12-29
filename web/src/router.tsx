@@ -263,6 +263,10 @@ const appLayout = createRoute({
     throw redirect({ href: stripWorkspaceParam(location.href), replace: true });
   },
   loader: ({ context }) => {
+    // A workspace that is suspended, or waiting for this member's second factor, answers
+    // 403 on its routes: the shell shows why instead (AppLayout), with nothing to load.
+    const m = currentMembership();
+    if (m?.suspended || m?.two_factor_required) return;
     // The shell's own data: counts and views for the sidebar, members/tags/teams
     // for pickers everywhere. Started together, awaited for the sidebar only.
     const qc = context.queryClient;
@@ -372,6 +376,26 @@ async function requireCollab(qc: QueryClient) {
   const status = await qc.ensureQueryData(q.collabStatus());
   if (!status?.enabled) throw await productHome(qc);
 }
+
+const teamMailRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: "/teams/$teamId/mail/{-$threadId}",
+  validateSearch: (raw: Record<string, unknown>): { q?: string } => ({ q: parseMailSearch(raw).q }),
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context, params, deps }) => {
+    const qc = context.queryClient;
+    await requireCollab(qc);
+    if (params.threadId) void qc.prefetchQuery(q.mailThread(params.threadId));
+    await Promise.all([
+      qc.ensureQueryData(q.teams()),
+      qc.ensureQueryData(q.mailAccounts()),
+      qc.ensureQueryData(q.mailCounts()),
+      qc.ensureInfiniteQueryData(q.mailThreads(mailListQuery("inbox", deps, params.teamId))),
+    ]);
+  },
+  component: page(() => import("./pages/inbox/TeamMail")),
+  staticData: { title: "mail" },
+});
 
 const mailIndexRoute = createRoute({
   getParentRoute: () => appLayout,
@@ -1197,6 +1221,7 @@ const routeTree = rootRoute.addChildren([
     inboxRoute,
     everywhereRoute,
     viewRoute,
+    teamMailRoute,
     teamRoute,
     newTicketRoute,
     mailIndexRoute,

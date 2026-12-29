@@ -43,9 +43,16 @@ type Ticket = {
   assignee: UserRef | null;
   team_id: string | null;
   tags: { id: string; name: string; color: LabelColor; group_id: string | null }[];
-  sla: { policy_id: string; first_response_due_at: string | null; resolution_due_at: string | null; breached: boolean } | null;
+  sla: {
+    policy_id: string;
+    first_response_due_at: string | null;
+    resolution_due_at: string | null;
+    breached: boolean;
+    paused_at: string | null; // set while the clock is paused, waiting on the customer
+    paused_seconds: number; // time paused before the current pause; the due dates already moved by it
+  } | null;
   first_responded_at: string | null;
-  solved_at: string | null;
+  solved_at: string | null; // current solve or direct close, cleared on reopen
   snoozed_until: string | null;
   last_message_at: string;
   last_customer_message_at: string | null;
@@ -64,6 +71,15 @@ type Ticket = {
   csat: { score: number; comment: string } | null;
   custom: Record<string, unknown>;
   fields: Record<string, FieldValue>; // custom fields, by key
+  // What a bot is doing on the ticket right now, or null. Cleared when the run ends;
+  // one started more than six minutes ago reads as null.
+  ai_activity: {
+    run_id: string;
+    kind: "triage" | "reply" | "action" | "procedure" | "summary";
+    label: string; // the procedure's name or the action's title, else ""
+    bot: { id: string; name: string; avatar_url: string; look: BotLook } | null; // null for Ollie
+    started_at: string;
+  } | null;
   created_at: string;
   updated_at: string;
 };

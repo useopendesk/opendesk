@@ -283,7 +283,10 @@
     "businessHoursHint": "在工作时间之外和节假日，计时会暂停。",
     "businessHoursOff": "工作时间尚未启用，因此在启用前每一分钟都计时。",
     "businessHoursLink": "设置工作时间",
-    "businessHoursBadge": "工作时间"
+    "businessHoursBadge": "工作时间",
+    "pauseWhileWaiting": "等待客户时暂停",
+    "pauseWhileWaitingHint": "工单处于等待中或挂起时，计时停止。重新计时后，到期时间会按等待的时长顺延。",
+    "pausesBadge": "等待时暂停"
   },
   "automations": {
     "reorderAria": "重新排序 {{name}}。按住 Alt 再按方向键移动。",
@@ -335,7 +338,11 @@
     "enabled": "自动化已启用",
     "when": "当",
     "trigger": "触发条件",
-    "ifAll": "如果以下条件全部满足",
+    "matchBefore": "如果以下条件",
+    "matchAll": "全部",
+    "matchAny": "任一",
+    "matchAfter": "满足",
+    "matchLabel": "条件的组合方式",
     "everyTicket": "对每张工单",
     "noConditions": "没有条件：每次都会执行操作。",
     "then": "则",
@@ -345,6 +352,7 @@
     "removeAction": "移除操作",
     "if": "如果",
     "and": "并且",
+    "or": "或者",
     "do": "执行",
     "field": "字段",
     "operator": "运算符",
@@ -378,7 +386,10 @@
       "phrases": "短语列表需要 1 到 100 条短语，每行一条，每条最多 500 个字符。",
       "mergeTrigger": "“合并到联系人的待处理工单”只在创建工单时运行。",
       "procedureTrigger": "工单更新时 Ollie 无法运行流程。请选择其他触发条件。",
-      "callTrigger": "通话条件需要配合触发条件“通话结束时”。"
+      "callTrigger": "通话条件需要配合触发条件“通话结束时”。",
+      "durationTrigger": "时间条件需要触发器“经过一段时间”。",
+      "timeWait": "定时自动化需要一个“超过”条件，例如 距上次更新 超过 3 天。",
+      "timeDecide": "向 Ollie 提问的是非问题不在“经过一段时间”触发器上运行。"
     },
     "chooseSeverity": "选择严重程度",
     "noSeverity": "无严重程度",
@@ -387,24 +398,38 @@
     "chooseLine": "选择线路",
     "chooseWebhook": "选择 Webhook",
     "sendWebhookHint": "每次运行将此工单发送到该 Webhook 一次，无论它订阅了哪些事件。",
+    "forwardTo": "收件人",
+    "forwardFiles": "附带其文件",
+    "forwardNote": "邮件上方的备注",
+    "forwardNotePlaceholder": "转发邮件上方的备注（可选）",
+    "forwardHint": "从工单的地址在侧边会话中转发客户的邮件。回复会回到该会话，客户看不到任何内容。邮件及其文件会发送到工作区以外的这些地址。",
     "webhookOff": "已关闭",
     "webhookUnverified": "未验证",
     "manageWebhooks": "管理 Webhook",
-    "newWebhook": "新建 Webhook"
+    "newWebhook": "新建 Webhook",
+    "timeHint": "每隔几分钟检查一次。每个工单只运行一次，直到工单再次变化。",
+    "assignNobody": "无人（取消分配）",
+    "durationUnit": {
+      "hours_other": "小时",
+      "days_other": "天"
+    },
+    "durationUnitLabel": "单位"
   },
   "triggers": {
     "ticket_created": "工单创建时",
     "customer_replied": "客户回复时",
     "agent_replied": "客服回复时",
     "ticket_updated": "工单更新时",
-    "call_ended": "通话结束时"
+    "call_ended": "通话结束时",
+    "time": "经过一段时间"
   },
   "triggersShort": {
     "ticket_created": "工单已创建",
     "customer_replied": "客户已回复",
     "agent_replied": "客服已回复",
     "ticket_updated": "工单已更新",
-    "call_ended": "通话已结束"
+    "call_ended": "通话已结束",
+    "time": "时间已到"
   },
   "fields": {
     "subject": "主题",
@@ -427,7 +452,11 @@
     "call_missed_reason": "未接来电原因",
     "call_line": "通话线路",
     "call_tag": "通话标签",
-    "time": "工作时间"
+    "time": "工作时间",
+    "hours_since_update": "距上次更新",
+    "hours_since_status": "处于当前状态",
+    "hours_since_customer_reply": "距客户回复",
+    "hours_since_agent_reply": "距客服回复"
   },
   "ops": {
     "contains": "包含",
@@ -439,6 +468,10 @@
     "lt": "低于",
     "any": "包含以下任一项",
     "none": "不包含以下任何一项"
+  },
+  "durationOps": {
+    "gt": "超过",
+    "lt": "少于"
   },
   "actionTypes": {
     "set_status": "把状态设为",
@@ -456,7 +489,8 @@
     "merge_into_open_ticket": "合并到联系人的待处理工单",
     "set_field": "设置字段",
     "set_reply_address": "设置回复地址",
-    "send_webhook": "发送 Webhook"
+    "send_webhook": "发送 Webhook",
+    "forward_email": "将邮件转发至"
   },
   "unsaved": {
     "title": "不保存就离开？",

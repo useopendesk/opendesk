@@ -29,6 +29,7 @@ func (r Role) Valid() bool { _, ok := roleRank[r]; return ok }
 const (
 	ScopeTicketsRead    = "tickets:read"
 	ScopeTicketsWrite   = "tickets:write"
+	ScopeTicketsNotes   = "tickets:notes"
 	ScopeContactsRead   = "contacts:read"
 	ScopeContactsWrite  = "contacts:write"
 	ScopeKBRead         = "kb:read"
@@ -39,7 +40,10 @@ const (
 	ScopeWikiWrite      = "wiki:write"
 	ScopeSettingsRead   = "settings:read"
 	ScopeSettingsWrite  = "settings:write"
-	ScopeRealtime       = "realtime"
+	// ScopeMembersWrite lets an API key manage agents and viewers: add or invite them, change their
+	// role and remove them. Never owners or admins, and never through settings:write.
+	ScopeMembersWrite = "members:write"
+	ScopeRealtime     = "realtime"
 	// ScopeCollabDraft lets an API key read the Collab conversations of the member who
 	// created it and save reply drafts there, never send them or change any mail's state
 	// (contracts/collab.md "AI drafts"). The key acts as that member while they are an
@@ -47,10 +51,12 @@ const (
 	ScopeCollabDraft = "collab:draft"
 	// ScopeCollabOrganize lets a key archive and move conversations on its selected mail accounts.
 	ScopeCollabOrganize = "collab:organize"
+	// ScopeCollabNotes lets a key post internal notes on selected accounts.
+	ScopeCollabNotes = "collab:notes"
 )
 
-var AllScopes = []string{ScopeTicketsRead, ScopeTicketsWrite, ScopeContactsRead, ScopeContactsWrite,
-	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize}
+var AllScopes = []string{ScopeTicketsRead, ScopeTicketsWrite, ScopeTicketsNotes, ScopeContactsRead, ScopeContactsWrite,
+	ScopeKBRead, ScopeKBWrite, ScopeChangelogRead, ScopeChangelogWrite, ScopeWikiRead, ScopeWikiWrite, ScopeSettingsRead, ScopeSettingsWrite, ScopeMembersWrite, ScopeRealtime, ScopeCollabDraft, ScopeCollabOrganize, ScopeCollabNotes}
 
 type Kind string
 
@@ -76,9 +82,13 @@ type Principal struct {
 	Role        Role      // users, once the workspace is resolved
 	// WorkspaceSuspended: the resolved workspace is suspended; Require* refuse it.
 	WorkspaceSuspended bool
-	Verified           bool // visitors: identity signed by the customer's backend
-	IP                 string
-	UserAgent          string
+	// TwoFactorRequired: the resolved workspace requires two-factor authentication and
+	// this person has none yet; RequireWorkspace refuses them. Only a person's own
+	// sign-in carries it (a session or an OAuth grant), never an API key or a visitor.
+	TwoFactorRequired bool
+	Verified          bool // visitors: identity signed by the customer's backend
+	IP                string
+	UserAgent         string
 	// Assistant marks a request the assistant makes for this user after they approved
 	// it: it runs with the user's own role and checks, and is attributed to ai on
 	// behalf of the user.

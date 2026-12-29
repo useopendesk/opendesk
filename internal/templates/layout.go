@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/microcosm-cc/bluemonday"
+
+	"github.com/useopendesk/opendesk/internal/textdir"
 )
 
 // HistoryItem is an earlier public reply quoted under a new one.
@@ -26,6 +28,8 @@ type Email struct {
 
 // Parts are what goes into a layout. Content and Signature are sanitized HTML.
 type Parts struct {
+	// Preheader is the preview line mail clients show after the subject; hidden in the email.
+	Preheader   string
 	Content     string
 	ContentText string
 	Signature   string
@@ -72,6 +76,7 @@ var historyPolicy = func() *bluemonday.Policy {
 // RenderEmail puts parts into the brand's layout.
 func (c *Context) RenderEmail(d Design, p Parts) Email {
 	o := d.Layout.normalized()
+	p.Content, p.Signature = textdir.Mark(p.Content), textdir.Mark(p.Signature)
 	accent := o.Accent
 	if accent == "" {
 		accent = c.BrandColor
@@ -136,9 +141,13 @@ func (c *Context) RenderEmail(d Design, p Parts) Email {
 	if inset {
 		bodyPad = "8px"
 	}
+	css := baseCSS(accent, font, bodyPad, plain)
+	if strings.Contains(body, `dir="rtl"`) {
+		css += rtlCSS
+	}
 	doc := `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-		scheme + `<style>` + baseCSS(accent, font, bodyPad, plain) + `</style></head>` +
-		`<body style="margin:0;padding:` + bodyPad + `;-webkit-text-size-adjust:100%">` + body + `</body></html>`
+		scheme + `<style>` + css + `</style></head>` +
+		`<body style="margin:0;padding:` + bodyPad + `;-webkit-text-size-adjust:100%">` + preheader(p.Preheader) + body + `</body></html>`
 
 	var text strings.Builder
 	text.WriteString(strings.TrimSpace(p.ContentText))
@@ -152,6 +161,20 @@ func (c *Context) RenderEmail(d Design, p Parts) Email {
 		text.WriteString("\n\n" + historyText)
 	}
 	return Email{HTML: doc, Text: strings.TrimSpace(text.String()) + "\n"}
+}
+
+// rtlCSS puts a right-to-left list's markers and a quote's bar on the right.
+const rtlCSS = `.od-body ul[dir=rtl],.od-body ol[dir=rtl]{padding-left:0;padding-right:22px}` +
+	`.od-body blockquote[dir=rtl]{padding-left:0;border-left:0;padding-right:12px;border-right:3px solid #E5E5E5}`
+
+// preheader hides the preview line at the top of the email, padded so the client shows no
+// body text after it.
+func preheader(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	return `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">` +
+		html.EscapeString(s) + strings.Repeat("&#8199;&#847;", 20) + `</div>`
 }
 
 // fillWithSlots fills a custom layout: variables, then the slots in place of placeholders.
@@ -278,7 +301,7 @@ func (c *Context) renderHistory(o LayoutOptions, items []HistoryItem) (string, s
 			quote = "#737373"
 		}
 		h.WriteString(`<blockquote style="margin:0 0 16px;padding:0 0 0 12px;border-left:2px solid #D4D4D4;color:` + quote + `">` +
-			strings.TrimSpace(historyPolicy.Sanitize(it.HTML)) + `</blockquote>`)
+			textdir.Mark(strings.TrimSpace(historyPolicy.Sanitize(it.HTML))) + `</blockquote>`)
 		body := it.Text
 		if strings.TrimSpace(body) == "" {
 			body = TextOf(it.HTML)
@@ -328,19 +351,55 @@ func (c *Context) renderForwarded(f Forwarded) (string, string) {
 	return h.String(), strings.TrimSpace(txt.String())
 }
 
-// SurveyButtons are the five score links of a satisfaction email.
-func SurveyButtons(baseURL, accent string) (string, string) {
+// Survey is how a satisfaction email's score buttons look and read.
+type Survey struct {
+	Rating string    // RatingNumbers (also when empty), RatingEmoji or RatingEmoji3
+	Labels [6]string // the words of scores 1 to 5 in the customer's language; empty ones read in English
+}
+
+// SurveyLabels are the English words of scores 1 to 5.
+var SurveyLabels = [6]string{"", "Very poor", "Poor", "Okay", "Good", "Great"}
+
+// SurveyFaces are the faces of scores 1 to 5.
+var SurveyFaces = [6]string{"", "😞", "🙁", "😐", "🙂", "😍"}
+
+// Scores are the scores a rating style offers, worst first.
+func (s Survey) Scores() []int {
+	if s.Rating == RatingEmoji3 {
+		return []int{1, 3, 5}
+	}
+	return []int{1, 2, 3, 4, 5}
+}
+
+// SurveyButtons are the score links of a satisfaction email, in HTML and as text. Each
+// link records its score on one click, whatever the style: faces are plain text in a table
+// cell with the score's words under them, so they show without images.
+func SurveyButtons(baseURL, accent string, s Survey) (string, string) {
 	if !ValidColor(accent) {
 		accent = "#0A0A0A"
 	}
-	labels := [6]string{"", "Very poor", "Poor", "Okay", "Good", "Great"}
+	label := func(n int) string {
+		if l := strings.TrimSpace(s.Labels[n]); l != "" {
+			return l
+		}
+		return SurveyLabels[n]
+	}
+	faces := s.Rating == RatingEmoji || s.Rating == RatingEmoji3
 	var h, t strings.Builder
 	h.WriteString(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:4px 0 16px"><tr>`)
-	for n := 1; n <= 5; n++ {
+	for _, n := range s.Scores() {
 		u := html.EscapeString(baseURL + strconv.Itoa(n))
-		h.WriteString(`<td style="padding:0 6px 0 0"><a href="` + u + `" title="` + labels[n] + `" style="display:inline-block;width:44px;height:44px;line-height:42px;border:2px solid ` +
-			accent + `;border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;font-weight:600;font-size:16px;text-align:center">` + strconv.Itoa(n) + `</a></td>`)
-		t.WriteString(strconv.Itoa(n) + " (" + labels[n] + "): " + baseURL + strconv.Itoa(n) + "\n")
+		l := html.EscapeString(label(n))
+		if faces {
+			h.WriteString(`<td align="center" valign="top" style="padding:0 6px 0 0"><a href="` + u + `" title="` + l + `" style="display:inline-block;width:58px;padding:8px 0 6px;border:2px solid ` +
+				accent + `;border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;text-align:center">` +
+				`<span style="display:block;font-size:26px;line-height:32px;font-family:'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif">` + SurveyFaces[n] + `</span>` +
+				`<span style="display:block;padding:2px 2px 0;font-size:11px;line-height:14px;color:#525252">` + l + `</span></a></td>`)
+		} else {
+			h.WriteString(`<td style="padding:0 6px 0 0"><a href="` + u + `" title="` + l + `" style="display:inline-block;width:44px;height:44px;line-height:42px;border:2px solid ` +
+				accent + `;border-radius:8px;background-color:#FFFFFF;color:#0A0A0A;text-decoration:none;font-weight:600;font-size:16px;text-align:center">` + strconv.Itoa(n) + `</a></td>`)
+		}
+		t.WriteString(strconv.Itoa(n) + " (" + label(n) + "): " + baseURL + strconv.Itoa(n) + "\n")
 	}
 	h.WriteString(`</tr></table>`)
 	return h.String(), t.String()

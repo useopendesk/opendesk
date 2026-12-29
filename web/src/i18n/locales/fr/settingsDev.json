@@ -164,10 +164,11 @@
       "save": "Enregistrer",
       "error": "Impossible de changer le bot de la clé"
     },
+    "notes": "Ajouter des notes",
     "organize": {
       "label": "Trier les e-mails",
       "accounts": "Comptes de messagerie",
-      "hint": "Choisissez les comptes dans lesquels cette clé peut archiver les conversations et les déplacer vers des dossiers existants.",
+      "hint": "Choisissez les comptes où la clé peut ajouter des notes ou trier les e-mails. Le droit d’ajouter des notes seul ne permet ni de lire ni d’envoyer des e-mails.",
       "required": "Choisissez au moins un compte de messagerie.",
       "noAccounts": "Aucun compte de messagerie disponible.",
       "loadError": "Impossible de charger les comptes de messagerie.",
@@ -189,6 +190,7 @@
         "changelog": "Changelog",
         "wiki": "Wiki",
         "settings": "Réglages",
+        "members": "Membres",
         "realtime": "Temps réel",
         "collab": "Collab"
       },
@@ -200,12 +202,14 @@
         "subscribe": "événements en direct (abonnement)",
         "draft": "brouillons en votre nom",
         "organize": "trie les e-mails",
+        "notes": "ajoute des notes internes",
         "draftOrganize": "rédige des brouillons et trie les e-mails"
       },
       "word": {
         "subscribe": "abonnement",
         "draft": "brouillons",
         "organize": "tri",
+        "notes": "ajout de notes",
         "draftOrganize": "brouillons et tri"
       },
       "full": "Accès complet",
@@ -535,7 +539,24 @@
     "introHint": "Sous le message d’accueil lorsqu’un visiteur démarre un chat. Laissez ce champ vide pour utiliser le texte traduit par défaut.",
     "introPlaceholder": "Posez-nous vos questions. Nous vous répondrons ici et par e-mail si vous laissez une adresse.",
     "chatWelcome": "Texte d’accueil dans un nouveau chat",
-    "chatWelcomeHint": "Afficher le message d’accueil et l’introduction en haut d’un nouveau chat. Sinon, le chat s’ouvre vide."
+    "chatWelcomeHint": "Afficher le message d’accueil et l’introduction en haut d’un nouveau chat. Sinon, le chat s’ouvre vide.",
+    "languages": "Langues",
+    "languagesHint": "Écrivez les textes du widget dans d’autres langues. Chaque visiteur voit les textes dans sa langue, et les textes par défaut dans toute autre langue.",
+    "languageDefault": "Par défaut",
+    "languageAdd": "Ajouter une langue",
+    "languageSearch": "Rechercher une langue",
+    "languageRemove": "Retirer {{name}}",
+    "languageEditing": "Langue des textes",
+    "languageProblem": "Un texte de cette langue est à corriger",
+    "languageNone": "Seulement les textes par défaut. Ajoutez une langue pour y écrire les textes.",
+    "languageDefaultHint": "Les textes par défaut s’affichent dans chaque langue qui n’a pas les siens.",
+    "languageFallback": "Modification des textes en {{name}}. Un champ vide affiche le texte par défaut.",
+    "suggestionsLanguageHint": "Suggestions en {{name}}. Sans suggestion, celles par défaut s’affichent.",
+    "topicLabelIn": "Nom de {{topic}}",
+    "topicLabelsHint": "Un nom laissé vide affiche celui par défaut.",
+    "topicLabelsNone": "Aucun sujet pour l’instant. Ajoutez-les d’abord dans la langue par défaut.",
+    "topicLabelsSaveFirst": "Enregistrez les nouveaux sujets pour écrire leurs noms dans cette langue.",
+    "suggestionsLanguageEmpty": "Aucune suggestion propre. Celles par défaut s’affichent."
   },
   "integrations": {
     "title": "Intégrations",
@@ -626,6 +647,16 @@
       "oauthHint": "Vous vous connecterez à {{name}}, puis reviendrez ici. La connexion est partagée par l’espace de travail.",
       "leaving": "Ouverture de {{name}}…",
       "approval": "Ollie recherche uniquement des informations de sa propre initiative. Toute création ou modification attend l’approbation de la personne qui l’a demandée."
+    },
+    "actor": {
+      "label": "Au nom de qui Ollie agit",
+      "app": "Agir en tant qu’application",
+      "appHint": "Ce qu’Ollie crée dans {{name}} apparaît au nom d’Ollie, pas au vôtre, et continue de fonctionner si vous quittez l’équipe.",
+      "user": "Agir en mon nom",
+      "userHint": "Ce qu’Ollie fait dans {{name}} porte votre nom.",
+      "badge": "Agit en tant qu’application",
+      "switchToApp": "Agir plutôt en tant qu’application",
+      "switchToUser": "Agir plutôt en mon nom"
     },
     "custom": {
       "add": "Ajouter par URL",

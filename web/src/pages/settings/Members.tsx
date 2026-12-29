@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { SettingsPage, Section, ListRow } from "@/components/layout";
 import { ListSkeleton, RolePill, roleTone, StatePill, SummaryStrip } from "@/components/settings2/bits";
 import { MemberProfileFields, profileChanges, profileDirty, profileOf, useSaveProfile } from "@/components/settings2/MemberProfileFields";
+import { InvitationSetupField, reviewedSetup, type SetupChoice } from "@/components/settings2/InvitationSetup";
 import { MemberTeams } from "@/components/settings2/memberTeams";
 import { MemberFilterBar, useMemberFilters } from "@/components/settings2/MemberFilterBar";
 import { useTeams } from "@/components/settings2/teams";
@@ -14,6 +15,8 @@ import { EmptyState } from "@/components/ui/empty";
 import { SettingsEmpty } from "@/components/settings2/SettingsEmpty";
 import { tone as tones } from "@/lib/tones";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/components/ui/copy-button";
 import { useConfirm } from "@/components/ui/confirm";
@@ -235,6 +238,14 @@ function MembersList({ onInvite }: { onInvite?: () => void }) {
                         {m.user.id === meId && (
                           <span className="rounded-sm bg-hover px-1.5 py-px text-[10.5px] font-medium text-fg-3">{t("members.you")}</span>
                         )}
+                        {/* Only an admin's or owner's list says who has two-factor sign-in. */}
+                        {m.two_factor !== undefined && (
+                          <Tooltip content={m.two_factor ? t("members.twoFactorOnHint") : t("members.twoFactorOffHint")}>
+                            <span className="inline-flex">
+                              <Badge tone={m.two_factor ? "ok" : "warn"}>{m.two_factor ? t("members.twoFactorOn") : t("members.twoFactorOff")}</Badge>
+                            </span>
+                          </Tooltip>
+                        )}
                       </div>
                       <div className="mono truncate text-xs text-fg-3">{m.user.email}</div>
                       {m.role === "agent" && m.message_delete && (
@@ -422,6 +433,7 @@ function MemberSummary() {
         { label: t("members.summary.agents"), value: n(["agent"]), tone: roleTone.agent },
         { label: t("members.summary.viewers"), value: n(["viewer"]), tone: roleTone.viewer },
         ...(atLeast(role, "admin") ? [{ label: t("members.summary.invited"), value: invites?.length ?? 0, tone: "amber" as const }] : []),
+        ...(data.some((m) => m.two_factor !== undefined) ? [{ label: t("members.summary.noTwoFactor"), value: data.filter((m) => m.two_factor === false).length, tone: "red" as const }] : []),
       ]}
     />
   );
@@ -534,6 +546,9 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const role = useRole();
   const options = grantable(role);
+  const { data: members = [] } = useQuery(q.members());
+  const { data: teams } = useQuery(q.teams());
+  const [choice, setChoice] = useState<SetupChoice>();
   const [emails, setEmails] = useState<string[]>([]);
   const [text, setText] = useState("");
   const [inviteRole, setInviteRole] = useState<Exclude<Role, "owner">>("agent");
@@ -554,11 +569,12 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
     if (!pending.length) return setError("Add at least one email address.");
     setBusy(true);
     setError(null);
+    const setup = reviewedSetup(choice, members, teams ?? [], inviteRole);
     const failed: string[] = [];
     let lastError: unknown = null;
     for (const email of pending) {
       try {
-        await api.invitations.create({ email, role: inviteRole });
+        await api.invitations.create({ email, role: inviteRole, setup });
       } catch (e) {
         failed.push(email);
         lastError = e;
@@ -672,6 +688,9 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
+        {teams && members.length > 0 && (
+          <InvitationSetupField members={members} teams={teams} role={inviteRole} value={choice} onChange={setChoice} />
+        )}
       </div>
     </Dialog>
   );

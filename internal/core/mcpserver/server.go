@@ -197,6 +197,10 @@ func (h *Handler) run(t *tool, p *auth.Principal, clientKey string) mcp.ToolHand
 		if err != nil {
 			return errorResult(h.d, t.Name, err), nil
 		}
+		// A tool with more than JSON to say (an image) builds its own result.
+		if res, ok := out.(*mcp.CallToolResult); ok {
+			return res, nil
+		}
 		return textResult(out), nil
 	}
 }
@@ -254,7 +258,7 @@ func (h *Handler) oauthPrincipal(r *http.Request) *auth.Principal {
 	if len(ua) > 400 {
 		ua = ua[:400]
 	}
-	return &auth.Principal{Kind: auth.KindUser, UserID: uid, WorkspaceID: wid, Role: role, GrantID: gid,
+	return &auth.Principal{Kind: auth.KindUser, UserID: uid, WorkspaceID: wid, Role: role, GrantID: gid, TwoFactorRequired: g.TwoFactorRequired,
 		Scopes: oauthgrant.Effective(granted, role), IP: h.clientIP(r), UserAgent: ua}
 }
 

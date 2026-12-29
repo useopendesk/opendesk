@@ -33,6 +33,7 @@ type SlaPolicy struct {
 	FirstResponseMinutes int       `json:"first_response_minutes"`
 	ResolutionMinutes    int       `json:"resolution_minutes"`
 	BusinessHours        bool      `json:"business_hours" doc:"Count only open business hours: the team's own, else the workspace's"`
+	PauseWhileWaiting    bool      `json:"pause_while_waiting" doc:"Stop the clock while a ticket is pending or on hold, and move its open due dates later by the paused time"`
 	Enabled              bool      `json:"enabled"`
 	Position             int       `json:"position"`
 	// TeamID limits the policy to the tickets of one team; nil applies to any team.
@@ -45,6 +46,7 @@ type slaPolicyWriteBody struct {
 	FirstResponseMinutes *int             `json:"first_response_minutes,omitempty" minimum:"1" maximum:"525600"`
 	ResolutionMinutes    *int             `json:"resolution_minutes,omitempty" minimum:"1" maximum:"525600"`
 	BusinessHours        *bool            `json:"business_hours,omitempty"`
+	PauseWhileWaiting    *bool            `json:"pause_while_waiting,omitempty"`
 	Enabled              *bool            `json:"enabled,omitempty"`
 	Position             *int             `json:"position,omitempty" minimum:"0" maximum:"100000"`
 	TeamID               Nullable[string] `json:"team_id,omitempty" doc:"A team id, or null for any team"`
@@ -98,6 +100,9 @@ func (b *slaPolicyWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.U
 	if b.BusinessHours != nil {
 		s.BusinessHours = *b.BusinessHours
 	}
+	if b.PauseWhileWaiting != nil {
+		s.PauseWhileWaiting = *b.PauseWhileWaiting
+	}
 	if b.Enabled != nil {
 		s.Enabled = *b.Enabled
 	}
@@ -107,11 +112,11 @@ func (b *slaPolicyWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.U
 	return nil
 }
 
-const slaSelect = `SELECT id, name, priority, first_response_minutes, resolution_minutes, business_hours, enabled, position, team_id FROM sla_policies`
+const slaSelect = `SELECT id, name, priority, first_response_minutes, resolution_minutes, business_hours, pause_while_waiting, enabled, position, team_id FROM sla_policies`
 
 func scanSLA(r pgx.Row) (SlaPolicy, error) {
 	var s SlaPolicy
-	err := r.Scan(&s.ID, &s.Name, &s.Priority, &s.FirstResponseMinutes, &s.ResolutionMinutes, &s.BusinessHours, &s.Enabled, &s.Position, &s.TeamID)
+	err := r.Scan(&s.ID, &s.Name, &s.Priority, &s.FirstResponseMinutes, &s.ResolutionMinutes, &s.BusinessHours, &s.PauseWhileWaiting, &s.Enabled, &s.Position, &s.TeamID)
 	return s, err
 }
 
@@ -119,7 +124,8 @@ func scanSLA(r pgx.Row) (SlaPolicy, error) {
 type Automation struct {
 	ID         uuid.UUID      `json:"id"`
 	Name       string         `json:"name"`
-	Trigger    string         `json:"trigger" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Trigger    string         `json:"trigger" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended,time"`
+	Match      string         `json:"match" enum:"all,any" doc:"all: every condition must hold; any: one is enough"`
 	Conditions []hd.Condition `json:"conditions"`
 	Actions    []hd.Action    `json:"actions"`
 	Enabled    bool           `json:"enabled"`
@@ -129,7 +135,8 @@ type Automation struct {
 
 type automationWriteBody struct {
 	Name       *string         `json:"name,omitempty" maxLength:"200"`
-	Trigger    *string         `json:"trigger,omitempty" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended"`
+	Trigger    *string         `json:"trigger,omitempty" enum:"ticket_created,customer_replied,agent_replied,ticket_updated,call_ended,time"`
+	Match      *string         `json:"match,omitempty" enum:"all,any" doc:"all (default): every condition must hold; any: one is enough"`
 	Conditions *[]hd.Condition `json:"conditions,omitempty"`
 	Actions    *[]hd.Action    `json:"actions,omitempty"`
 	Enabled    *bool           `json:"enabled,omitempty"`
@@ -153,6 +160,15 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	if !slices.Contains(hd.AutomationTriggers, a.Trigger) {
 		return httpx.Validation("trigger must be one of " + strings.Join(hd.AutomationTriggers, ", "))
 	}
+	if b.Match != nil {
+		a.Match = *b.Match
+	}
+	if !slices.Contains(hd.AutomationMatches, a.Match) {
+		return httpx.Validation("match must be all or any")
+	}
+	if a.Trigger == jobs.TriggerTime && a.Match != hd.MatchAll {
+		return httpx.Validation("a time automation needs every condition to hold: match must be all")
+	}
 	var err error
 	if b.Conditions != nil {
 		if a.Conditions, err = hd.ValidateConditions(ctx, q, wid, *b.Conditions); err != nil {
@@ -174,6 +190,9 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	if a.Trigger != jobs.TriggerCallEnded && hd.UsesCallFields(a.Conditions) {
 		return httpx.Validation("call conditions need the call_ended trigger")
 	}
+	if err := hd.ValidateTimeTrigger(a.Trigger, a.Conditions); err != nil {
+		return err
+	}
 	if b.Enabled != nil {
 		a.Enabled = *b.Enabled
 	}
@@ -183,12 +202,12 @@ func (b *automationWriteBody) apply(ctx context.Context, q db.Querier, wid uuid.
 	return nil
 }
 
-const automationSelect = `SELECT id, name, trigger, conditions, actions, enabled, position, run_count FROM automations`
+const automationSelect = `SELECT id, name, trigger, match, conditions, actions, enabled, position, run_count FROM automations`
 
 func scanAutomation(r pgx.Row) (Automation, error) {
 	var a Automation
 	var conds, acts []byte
-	if err := r.Scan(&a.ID, &a.Name, &a.Trigger, &conds, &acts, &a.Enabled, &a.Position, &a.RunCount); err != nil {
+	if err := r.Scan(&a.ID, &a.Name, &a.Trigger, &a.Match, &conds, &acts, &a.Enabled, &a.Position, &a.RunCount); err != nil {
 		return a, err
 	}
 	_ = json.Unmarshal(conds, &a.Conditions)
@@ -248,8 +267,8 @@ func registerSLA(d *deps.Deps, api huma.API) {
 					}
 				}
 				if _, err := tx.Exec(ctx, `INSERT INTO sla_policies (id, workspace_id, name, priority, first_response_minutes,
-					resolution_minutes, enabled, position, business_hours, team_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, s.ID, p.WorkspaceID, s.Name, s.Priority,
-					s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID); err != nil {
+					resolution_minutes, enabled, position, business_hours, team_id, pause_while_waiting) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, s.ID, p.WorkspaceID, s.Name, s.Priority,
+					s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID, s.PauseWhileWaiting); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "sla_policy", "created", s.ID, map[string]any{"sla_policy": s}, slaAudit(s))
@@ -307,9 +326,9 @@ func registerSLA(d *deps.Deps, api huma.API) {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `UPDATE sla_policies SET name = $3, priority = $4, first_response_minutes = $5,
-					resolution_minutes = $6, enabled = $7, position = $8, business_hours = $9, team_id = $10, updated_at = now()
+					resolution_minutes = $6, enabled = $7, position = $8, business_hours = $9, team_id = $10, pause_while_waiting = $11, updated_at = now()
 					WHERE workspace_id = $1 AND id = $2`,
-					p.WorkspaceID, id, s.Name, s.Priority, s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID); err != nil {
+					p.WorkspaceID, id, s.Name, s.Priority, s.FirstResponseMinutes, s.ResolutionMinutes, s.Enabled, s.Position, s.BusinessHours, s.TeamID, s.PauseWhileWaiting); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "sla_policy", "updated", s.ID, map[string]any{"sla_policy": s}, slaAudit(s))
@@ -328,7 +347,7 @@ func registerSLA(d *deps.Deps, api huma.API) {
 
 func slaAudit(s SlaPolicy) map[string]any {
 	return map[string]any{"name": s.Name, "priority": s.Priority, "first_response_minutes": s.FirstResponseMinutes,
-		"resolution_minutes": s.ResolutionMinutes, "enabled": s.Enabled, "team_id": s.TeamID}
+		"resolution_minutes": s.ResolutionMinutes, "enabled": s.Enabled, "team_id": s.TeamID, "pause_while_waiting": s.PauseWhileWaiting}
 }
 
 // settingsChanged publishes <kind>.<verb> and writes the audit entry in tx.
@@ -390,7 +409,7 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			a := Automation{ID: ids.New(), Enabled: true, Position: -1}
+			a := Automation{ID: ids.New(), Match: hd.MatchAll, Enabled: true, Position: -1}
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
 				if err := in.Body.apply(ctx, tx, p.WorkspaceID, &a); err != nil {
 					return err
@@ -400,8 +419,8 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 						return err
 					}
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO automations (id, workspace_id, name, trigger, conditions, actions, enabled, position)
-					VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, a.ID, p.WorkspaceID, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO automations (id, workspace_id, name, trigger, conditions, actions, enabled, position, match)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, a.ID, p.WorkspaceID, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position, a.Match); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "automation", "created", a.ID, map[string]any{"automation": a}, automationAudit(a))
@@ -459,8 +478,8 @@ func registerAutomations(d *deps.Deps, api huma.API) {
 					return err
 				}
 				if _, err := tx.Exec(ctx, `UPDATE automations SET name = $3, trigger = $4, conditions = $5, actions = $6, enabled = $7,
-					position = $8, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
-					p.WorkspaceID, id, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position); err != nil {
+					position = $8, match = $9, updated_at = now() WHERE workspace_id = $1 AND id = $2`,
+					p.WorkspaceID, id, a.Name, a.Trigger, a.Conditions, a.Actions, a.Enabled, a.Position, a.Match); err != nil {
 					return err
 				}
 				return settingsChanged(ctx, tx, p, "automation", "updated", a.ID, map[string]any{"automation": a}, automationAudit(a))
@@ -483,6 +502,6 @@ func automationAudit(a Automation) map[string]any {
 	for _, x := range a.Actions {
 		types = append(types, x.Type)
 	}
-	return map[string]any{"name": a.Name, "trigger": a.Trigger, "enabled": a.Enabled,
+	return map[string]any{"name": a.Name, "trigger": a.Trigger, "enabled": a.Enabled, "match": a.Match,
 		"condition_count": len(a.Conditions), "action_types": types}
 }

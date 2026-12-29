@@ -292,7 +292,10 @@
     "businessHoursHint": "Mimo pracovní dobu a o svátcích se čas nepočítá.",
     "businessHoursOff": "Pracovní doba je vypnutá. Dokud ji nezapnete, počítá se každá minuta.",
     "businessHoursLink": "Nastavit pracovní dobu",
-    "businessHoursBadge": "Pracovní doba"
+    "businessHoursBadge": "Pracovní doba",
+    "pauseWhileWaiting": "Pozastavit při čekání na zákazníka",
+    "pauseWhileWaitingHint": "Když je tiket čekající nebo pozastavený, čas se zastaví. Až se znovu rozběhne, termíny se posunou o dobu čekání.",
+    "pausesBadge": "Pozastaví se při čekání"
   },
   "automations": {
     "reorderAria": "Změnit pořadí automatizace {{name}}. Podržte Alt a přesuňte ji šipkami.",
@@ -350,7 +353,11 @@
     "enabled": "Automatizace zapnuta",
     "when": "Když",
     "trigger": "Spouštěč",
-    "ifAll": "Pokud platí všechny podmínky",
+    "matchBefore": "Pokud platí",
+    "matchAll": "všechny",
+    "matchAny": "kterákoli",
+    "matchAfter": "z těchto podmínek",
+    "matchLabel": "Jak se podmínky spojují",
     "everyTicket": "Pro každý tiket",
     "noConditions": "Bez podmínek: akce se provedou pokaždé.",
     "then": "Pak",
@@ -360,6 +367,7 @@
     "removeAction": "Odebrat akci",
     "if": "Pokud",
     "and": "a",
+    "or": "nebo",
     "do": "Provést",
     "field": "Pole",
     "operator": "Operátor",
@@ -399,7 +407,10 @@
       "phrases": "Seznam musí obsahovat 1 až 100 frází, každou na samostatném řádku a nejvýše s 500 znaky.",
       "mergeTrigger": "Sloučení s otevřeným tiketem kontaktu funguje pouze při vytvoření tiketu.",
       "procedureTrigger": "Ollie nemůže spustit postup při aktualizaci tiketu. Vyberte jiný spouštěč.",
-      "callTrigger": "Podmínky hovorů vyžadují spouštěč „Hovor skončí“."
+      "callTrigger": "Podmínky hovorů vyžadují spouštěč „Hovor skončí“.",
+      "durationTrigger": "Časové podmínky potřebují spouštěč Uplyne čas.",
+      "timeWait": "Časová automatizace potřebuje podmínku s je více než, například Čas od poslední změny je více než 3 dny.",
+      "timeDecide": "Otázky ano/ne pro Ollieho se u spouštěče Uplyne čas nespouštějí."
     },
     "chooseSeverity": "Vyberte závažnost",
     "noSeverity": "Bez závažnosti",
@@ -408,24 +419,44 @@
     "chooseLine": "Vyberte linku",
     "chooseWebhook": "Vyberte webhook",
     "sendWebhookHint": "Odešle tento tiket webhooku jednou za běh, bez ohledu na události, které odebírá.",
+    "forwardTo": "Komu",
+    "forwardFiles": "Poslat i jeho soubory",
+    "forwardNote": "Poznámka nad e-mailem",
+    "forwardNotePlaceholder": "Poznámka nad přeposlaným e-mailem (volitelná)",
+    "forwardHint": "Přepošle e-mail zákazníka ve vedlejší konverzaci z adresy tiketu. Odpovědi se vrací do ní a zákazník nic nevidí. E-mail a jeho soubory odejdou na tyto adresy mimo váš pracovní prostor.",
     "webhookOff": "Vypnuto",
     "webhookUnverified": "Neověřeno",
     "manageWebhooks": "Spravovat webhooky",
-    "newWebhook": "Nový webhook"
+    "newWebhook": "Nový webhook",
+    "timeHint": "Kontroluje se každých pár minut. U každého tiketu proběhne jednou, dokud se tiket znovu nezmění.",
+    "assignNobody": "Nikdo (zrušit přiřazení)",
+    "durationUnit": {
+      "hours_one": "hodina",
+      "hours_few": "hodiny",
+      "hours_many": "hodin",
+      "hours_other": "hodin",
+      "days_one": "den",
+      "days_few": "dny",
+      "days_many": "dní",
+      "days_other": "dní"
+    },
+    "durationUnitLabel": "Jednotka"
   },
   "triggers": {
     "ticket_created": "Tiket je vytvořen",
     "customer_replied": "Zákazník odpoví",
     "agent_replied": "Agent odpoví",
     "ticket_updated": "Tiket je aktualizován",
-    "call_ended": "Hovor skončí"
+    "call_ended": "Hovor skončí",
+    "time": "Uplyne čas"
   },
   "triggersShort": {
     "ticket_created": "Tiket vytvořen",
     "customer_replied": "Odpověď zákazníka",
     "agent_replied": "Odpověď agenta",
     "ticket_updated": "Tiket aktualizován",
-    "call_ended": "Hovor skončil"
+    "call_ended": "Hovor skončil",
+    "time": "Uplynul čas"
   },
   "fields": {
     "subject": "Předmět",
@@ -448,7 +479,11 @@
     "call_missed_reason": "Důvod zmeškání hovoru",
     "call_line": "Linka hovoru",
     "call_tag": "Štítek hovoru",
-    "time": "Pracovní doba"
+    "time": "Pracovní doba",
+    "hours_since_update": "Čas od poslední změny",
+    "hours_since_status": "Čas v aktuálním stavu",
+    "hours_since_customer_reply": "Čas od odpovědi zákazníka",
+    "hours_since_agent_reply": "Čas od odpovědi agenta"
   },
   "ops": {
     "contains": "obsahuje",
@@ -460,6 +495,10 @@
     "lt": "je menší než",
     "any": "obsahuje některé z",
     "none": "neobsahuje žádné z"
+  },
+  "durationOps": {
+    "gt": "je více než",
+    "lt": "je méně než"
   },
   "actionTypes": {
     "set_status": "Nastavit stav na",
@@ -477,7 +516,8 @@
     "merge_into_open_ticket": "Sloučit s otevřeným tiketem kontaktu",
     "set_field": "Nastavit pole",
     "set_reply_address": "Nastavit adresu pro odpověď",
-    "send_webhook": "Odeslat webhook"
+    "send_webhook": "Odeslat webhook",
+    "forward_email": "Přeposlat e-mail na"
   },
   "unsaved": {
     "title": "Odejít bez uložení?",

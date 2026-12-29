@@ -24,6 +24,7 @@ export function phoneConnection(over: Partial<PhoneConnection> = {}): PhoneConne
     health_detail: "Calls are sent to opendesk.",
     health_checked_at: new Date(Date.now() - 2 * HOUR).toISOString(),
     reuse_days: 7,
+    outbound_tickets: "new",
     assign_answered: true,
     insight_cards: true,
     last_event_at: new Date(Date.now() - 40 * 60_000).toISOString(),
@@ -194,6 +195,7 @@ export function seedPhone(ws: WsData, agent: UserRef) {
     id: uuid(),
     name: "Missed call outside opening hours",
     trigger: "call_ended",
+    match: "all",
     conditions: [
       { field: "call_direction", op: "equals", value: "inbound" },
       { field: "call_outcome", op: "equals", value: "missed" },

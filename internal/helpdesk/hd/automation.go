@@ -3,6 +3,7 @@ package hd
 import (
 	"context"
 	"fmt"
+	"net/mail"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/useopendesk/opendesk/internal/db"
 	"github.com/useopendesk/opendesk/internal/domain"
@@ -20,10 +22,15 @@ import (
 
 // Automation enums (contracts/api.md).
 var (
-	AutomationTriggers = []string{jobs.TriggerTicketCreated, jobs.TriggerCustomerReplied, jobs.TriggerAgentReplied, jobs.TriggerTicketUpdated, jobs.TriggerCallEnded}
+	AutomationTriggers = []string{jobs.TriggerTicketCreated, jobs.TriggerCustomerReplied, jobs.TriggerAgentReplied, jobs.TriggerTicketUpdated, jobs.TriggerCallEnded, jobs.TriggerTime}
 	ConditionFields    = []string{"subject", "body", "from_email", "channel", "mailbox_id", "priority", "severity", "status", "tag", "sentiment", "ai_decide",
 		"assignee_id", "team_id", "brand_id", "widget_id", "received_at",
-		"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag"}
+		"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag",
+		"hours_since_update", "hours_since_status", "hours_since_customer_reply", "hours_since_agent_reply"}
+	// DurationFields are the hours since something happened on the ticket, which time
+	// automations compare with gt or lt (contracts/api.md "Time automations"); only that
+	// trigger takes them.
+	DurationFields = []string{"hours_since_update", "hours_since_status", "hours_since_customer_reply", "hours_since_agent_reply"}
 	// CallFields are the facts of the call a call_ended automation runs for
 	// (contracts/phone.md "Automations"); only that trigger takes them.
 	CallFields     = []string{"call_outcome", "call_direction", "call_missed_reason", "call_time", "call_line", "call_tag"}
@@ -33,9 +40,16 @@ var (
 	ConditionOps   = []string{"contains", "not_contains", "equals", "not_equals", "any", "none"}
 	// PhraseFields take the phrase ops any and none: a list of phrases, one per line.
 	PhraseFields = []string{"subject", "body", "from_email", "received_at", "tag"}
-	ActionTypes  = []string{"set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "add_tag", "remove_tag", "send_reply", "add_note", "mark_spam", "delete_ticket", "merge_into_open_ticket", "ai_triage", "set_field", "set_reply_address", "run_procedure", "send_webhook"}
+	ActionTypes  = []string{"set_status", "set_priority", "set_severity", "assign_user", "assign_replier", "assign_team", "add_tag", "remove_tag", "send_reply", "add_note", "mark_spam", "delete_ticket", "merge_into_open_ticket", "ai_triage", "set_field", "set_reply_address", "run_procedure", "send_webhook", "forward_email"}
+	// AutomationMatches say how an automation joins its conditions: all must hold, or any one.
+	AutomationMatches = []string{MatchAll, MatchAny}
 	// Sentiments are the values triage writes to custom.ai_sentiment (contracts/ai.md).
 	Sentiments = []string{"positive", "neutral", "negative", "frustrated"}
+)
+
+const (
+	MatchAll = "all"
+	MatchAny = "any"
 )
 
 const (
@@ -52,24 +66,79 @@ const (
 	// merge_into_open_ticket action merges into must be (its value, in days).
 	DefaultMergeWindowDays = 7
 	MaxMergeWindowDays     = 30
+	// MaxDurationHours bounds a duration condition: a year.
+	MaxDurationHours = 8760
 )
 
 type Condition struct {
-	Field string `json:"field" maxLength:"60" doc:"subject, body, from_email, channel, mailbox_id, priority, severity, status, tag, sentiment, ai_decide, assignee_id, team_id, brand_id, widget_id, received_at, field.<key> (ticket custom field), contact.field.<key>, or on call_ended: call_outcome, call_direction, call_missed_reason, call_time, call_line, call_tag"`
+	Field string `json:"field" maxLength:"60" doc:"subject, body, from_email, channel, mailbox_id, priority, severity, status, tag, sentiment, ai_decide, assignee_id, team_id, brand_id, widget_id, received_at, field.<key> (ticket custom field), contact.field.<key>; on call_ended: call_outcome, call_direction, call_missed_reason, call_time, call_line, call_tag; on time: hours_since_update, hours_since_status, hours_since_customer_reply, hours_since_agent_reply"`
 	Op    string `json:"op" enum:"contains,not_contains,equals,not_equals,eq,ne,gt,gte,lt,lte,any,all,none,set,not_set" doc:"eq is an alias of equals, ne of not_equals; custom fields take the ops of their type"`
-	Value string `json:"value" maxLength:"5000" doc:"up to 500 characters; any and none on subject, body, from_email, received_at and tag: up to 100 phrases, one per line"`
+	Value string `json:"value" maxLength:"5000" doc:"up to 500 characters; any and none on subject, body, from_email, received_at and tag: up to 100 phrases, one per line; duration fields: whole hours, 1 to 8760"`
 	// Question is the yes/no question of an ai_decide condition (contracts/ai.md "Automations").
 	Question string `json:"question,omitempty" maxLength:"300" doc:"ai_decide only: a yes/no question about the ticket"`
 }
 
 type Action struct {
-	Type  string `json:"type" enum:"set_status,set_priority,set_severity,assign_user,assign_replier,assign_team,add_tag,remove_tag,send_reply,add_note,mark_spam,delete_ticket,merge_into_open_ticket,ai_triage,set_field,set_reply_address,run_procedure,send_webhook"`
+	Type  string `json:"type" enum:"set_status,set_priority,set_severity,assign_user,assign_replier,assign_team,add_tag,remove_tag,send_reply,add_note,mark_spam,delete_ticket,merge_into_open_ticket,ai_triage,set_field,set_reply_address,run_procedure,send_webhook,forward_email"`
 	Value string `json:"value" maxLength:"20000"`
 	// Field is the ticket custom field key of set_field.
 	Field string `json:"field,omitempty" maxLength:"40"`
 	// SameSubject is merge_into_open_ticket's option: merge only into a ticket with the
 	// same subject, once reply prefixes and ticket tags are dropped. Stored true or false.
 	SameSubject *bool `json:"same_subject,omitempty" doc:"merge_into_open_ticket only: merge only into a ticket with the same subject (reply prefixes and ticket tags dropped, case ignored); default true"`
+	// To and IncludeAttachments are forward_email's: who the email goes to, and whether its
+	// files go along. Its value is the note above the forwarded email.
+	To                 []string `json:"to,omitempty" maxItems:"20" doc:"forward_email only: 1 to 20 addresses, none of them the workspace's own"`
+	IncludeAttachments *bool    `json:"include_attachments,omitempty" doc:"forward_email only: send the email's files along; default true"`
+}
+
+// MaxForwardRecipients bounds the addresses of a forward_email action, as a side conversation's.
+const MaxForwardRecipients = 20
+
+// ForwardAttachments reports whether a forward_email action sends the email's files along.
+func (a Action) ForwardAttachments() bool {
+	return a.IncludeAttachments == nil || *a.IncludeAttachments
+}
+
+// OwnAddresses is every address of the workspace's mailboxes, aliases included, lower case.
+func OwnAddresses(ctx context.Context, q db.Querier, wid uuid.UUID) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT lower(email::text) FROM mailboxes WHERE workspace_id = $1
+		UNION SELECT lower(a) FROM mailboxes mb, unnest(mb.aliases) a WHERE mb.workspace_id = $1 AND a <> ''`, wid)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// forwardRecipients checks a forward_email action's addresses: valid, deduplicated, lower
+// case, 1 to MaxForwardRecipients, and none of the workspace's own, so a forward never
+// comes back in as new mail.
+func forwardRecipients(ctx context.Context, q db.Querier, wid uuid.UUID, in []string) ([]string, error) {
+	out := []string{}
+	for _, raw := range in {
+		s := strings.ToLower(strings.TrimSpace(raw))
+		if s == "" || slices.Contains(out, s) {
+			continue
+		}
+		a, err := mail.ParseAddress(s)
+		if err != nil || a.Address != s || len(s) > 254 {
+			return nil, httpx.Validation(fmt.Sprintf("%q is not a valid email address", Truncate(s, 80)))
+		}
+		out = append(out, s)
+	}
+	if len(out) == 0 || len(out) > MaxForwardRecipients {
+		return nil, httpx.Validation("a forward needs 1 to 20 addresses")
+	}
+	own, err := OwnAddresses(ctx, q, wid)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range out {
+		if slices.Contains(own, s) {
+			return nil, httpx.Validation(fmt.Sprintf("a forward cannot go to %s, an address of this workspace", s))
+		}
+	}
+	return out, nil
 }
 
 // MergeWindowDays is a merge_into_open_ticket action's window, in days.
@@ -137,6 +206,14 @@ func ValidateConditions(ctx context.Context, q db.Querier, wid uuid.UUID, cs []C
 			}
 			c.Op, c.Value = domain.NormalizeOp(c.Op), v
 			out = append(out, c)
+			continue
+		}
+		if slices.Contains(DurationFields, c.Field) {
+			v, err := validDuration(c)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, v)
 			continue
 		}
 		switch c.Op {
@@ -264,6 +341,47 @@ var (
 	lineID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,60}$`)
 )
 
+// validDuration checks a duration condition: gt (more than) or lt (less than) a whole
+// number of hours from 1 to MaxDurationHours.
+func validDuration(c Condition) (Condition, error) {
+	if c.Op != "gt" && c.Op != "lt" {
+		return c, httpx.Validation(c.Field + " conditions use gt or lt")
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(c.Value))
+	if err != nil || n < 1 || n > MaxDurationHours {
+		return c, httpx.Validation(fmt.Sprintf("%s value must be a whole number of hours from 1 to %d", c.Field, MaxDurationHours))
+	}
+	c.Value, c.Question = strconv.Itoa(n), ""
+	return c, nil
+}
+
+// DurationHours is a duration condition's number of hours.
+func (c Condition) DurationHours() int {
+	n, _ := strconv.Atoi(c.Value)
+	return n
+}
+
+// ValidateTimeTrigger checks conditions against the trigger: duration conditions need the
+// time trigger, and a time automation needs at least one "more than" duration, so it acts
+// only on tickets that have been quiet a while. It never asks Ollie (ai_decide), as a scan
+// would ask about every ticket it checks.
+func ValidateTimeTrigger(trigger string, cs []Condition) error {
+	isDuration := func(c Condition) bool { return slices.Contains(DurationFields, c.Field) }
+	if trigger != jobs.TriggerTime {
+		if slices.ContainsFunc(cs, isDuration) {
+			return httpx.Validation("duration conditions need the time trigger")
+		}
+		return nil
+	}
+	if !slices.ContainsFunc(cs, func(c Condition) bool { return isDuration(c) && c.Op == "gt" }) {
+		return httpx.Validation("a time automation needs a duration condition with gt, such as hours_since_update gt 72")
+	}
+	if slices.ContainsFunc(cs, func(c Condition) bool { return c.Field == "ai_decide" }) {
+		return httpx.Validation("ai_decide conditions do not run on the time trigger")
+	}
+	return nil
+}
+
 // UsesCallFields reports whether conditions read the facts of a call.
 func UsesCallFields(cs []Condition) bool {
 	return slices.ContainsFunc(cs, func(c Condition) bool { return slices.Contains(CallFields, c.Field) })
@@ -330,6 +448,10 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 				return nil, httpx.Validation("set_severity value must be one of " + strings.Join(domain.Severities, ", ") + ", or empty to clear")
 			}
 		case "assign_user":
+			// "none" takes the assignee off.
+			if a.Value = strings.TrimSpace(a.Value); a.Value == "none" {
+				break
+			}
 			id, err := ParseRef(a.Value, "assign_user value")
 			if err != nil {
 				return nil, err
@@ -360,6 +482,19 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 			}
 		case "ai_triage", "delete_ticket", "assign_replier":
 			a.Value = ""
+		case "forward_email":
+			// A side conversation forwarding the customer's email to these addresses, under an
+			// optional note (contracts/api.md "Automations").
+			to, err := forwardRecipients(ctx, q, wid, a.To)
+			if err != nil {
+				return nil, err
+			}
+			a.To = to
+			if a.Value = SanitizeRich(a.Value); HTMLToText(a.Value) == "" && !strings.Contains(a.Value, "<img") {
+				a.Value = ""
+			}
+			files := a.ForwardAttachments()
+			a.IncludeAttachments = &files
 		case "set_reply_address":
 			// An address the ticket replies from; skipped on tickets of another brand.
 			id, err := ParseRef(a.Value, "set_reply_address value")
@@ -435,6 +570,9 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 		}
 		if a.Type != "merge_into_open_ticket" {
 			a.SameSubject = nil
+		}
+		if a.Type != "forward_email" {
+			a.To, a.IncludeAttachments = nil, nil
 		}
 		out = append(out, a)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/useopendesk/opendesk/internal/crypto"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
 // mailKey derives a key from AUTH_SECRET for values we write into outgoing mail and
@@ -92,9 +93,11 @@ const (
 const (
 	// viaMailbox: read from the mailbox's own provider or IMAP server.
 	viaMailbox = ""
-	// viaForward: a forwarding address, through the signed inbound endpoint or a relay
-	// listed in INBOUND_SMTP_RELAYS.
+	// viaForward: a forwarding address, through the signed inbound endpoint.
 	viaForward = "forward"
+	// viaRelay: the built-in SMTP receiver, from a relay listed in INBOUND_SMTP_RELAYS.
+	// Trusted like viaForward; recorded apart so the route each copy took stays visible.
+	viaRelay = "relay"
 	// viaDirect: the built-in SMTP receiver, straight from the sending server, which
 	// writes every header the message carries.
 	viaDirect = "direct"
@@ -158,7 +161,8 @@ func (s *service) relayed(addr net.Addr) bool {
 // A fail in that header still passes when the same header shows the original message
 // passed before it was forwarded: Microsoft's composite verdict (compauth=pass), or a
 // valid ARC chain (arc=pass) whose every sealer is trusted and whose first instance
-// passed DMARC for the same From domain (see forwardedPass).
+// passed DMARC for the same From domain (see forwardedPass). A server that does not check
+// ARC says nothing about it: forwardedVerified then verifies the chain.
 func dmarcVerdict(raw []byte, trusted []string) authVerdict {
 	fields := headerFields(raw)
 	v, ok := trustedResults(fields, trusted)
@@ -689,13 +693,4 @@ func keepAutomatic(m *mailboxRow, reason string, pm *parsedMail, null bool) bool
 }
 
 // noReplySender reports an address that never reads a reply.
-func noReplySender(addr string) bool {
-	local, _, _ := strings.Cut(strings.ToLower(addr), "@")
-	local, _, _ = strings.Cut(local, "+")
-	for _, n := range noReplyLocals {
-		if local == n || strings.HasPrefix(local, n+"-") || strings.HasPrefix(local, n+".") {
-			return true
-		}
-	}
-	return strings.Contains(local, "noreply") || strings.Contains(local, "no-reply") || strings.Contains(local, "donotreply")
-}
+func noReplySender(addr string) bool { return hd.NoReplySender(addr) }

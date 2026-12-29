@@ -165,10 +165,11 @@
       "save": "Uložit",
       "error": "Bota klíče se nepodařilo změnit"
     },
+    "notes": "Přidat poznámky",
     "organize": {
       "label": "Třídit poštu",
       "accounts": "Poštovní účty",
-      "hint": "Vyberte účty, ve kterých může tento klíč archivovat konverzace a přesouvat je do stávajících složek.",
+      "hint": "Vyberte účty, kde může klíč přidávat poznámky nebo třídit poštu. Samotné přidávání poznámek neumožňuje číst ani odesílat poštu.",
       "required": "Vyberte alespoň jeden poštovní účet.",
       "noAccounts": "Nejsou k dispozici žádné poštovní účty.",
       "loadError": "Poštovní účty se nepodařilo načíst.",
@@ -190,6 +191,7 @@
         "changelog": "Přehled změn",
         "wiki": "Wiki",
         "settings": "Nastavení",
+        "members": "Členové",
         "realtime": "Události v reálném čase",
         "collab": "Collab"
       },
@@ -201,12 +203,14 @@
         "subscribe": "živé události (odběr)",
         "draft": "připravuje koncepty odpovědí vaším jménem",
         "organize": "třídí poštu",
+        "notes": "přidává interní poznámky",
         "draftOrganize": "připravuje koncepty a třídí poštu"
       },
       "word": {
         "subscribe": "odběr",
         "draft": "připravuje koncepty vaším jménem",
         "organize": "třídění",
+        "notes": "poznámky",
         "draftOrganize": "koncepty a třídění"
       },
       "full": "Plný přístup",
@@ -546,7 +550,24 @@
     "previewLabel": "Živý náhled widgetu",
     "previewFailed": "Náhled se nepodařilo načíst. Nastavení se ukládá jako obvykle.",
     "previewHint": "Toto je skutečný widget s neuloženými změnami. Vyzkoušejte jej: napište zprávu, klepněte na návrh nebo otevřete chat.",
-    "previewHidden": "Widget je na webu skrytý. Pro jeho obnovení zapněte volbu „Zobrazit widget“."
+    "previewHidden": "Widget je na webu skrytý. Pro jeho obnovení zapněte volbu „Zobrazit widget“.",
+    "languages": "Jazyky",
+    "languagesHint": "Napište texty widgetu ve více jazycích. Návštěvník uvidí texty ve svém jazyce a v každém jiném výchozí texty.",
+    "languageDefault": "Výchozí",
+    "languageAdd": "Přidat jazyk",
+    "languageSearch": "Hledat jazyky",
+    "languageRemove": "Odebrat {{name}}",
+    "languageEditing": "Jazyk textů",
+    "languageProblem": "Text v tomto jazyce je potřeba opravit",
+    "languageNone": "Jen výchozí texty. Přidejte jazyk a napište v něm texty.",
+    "languageDefaultHint": "Výchozí texty se zobrazí v každém jazyce bez vlastních textů.",
+    "languageFallback": "Upravujete texty v jazyce {{name}}. Prázdné pole zobrazí výchozí text.",
+    "suggestionsLanguageHint": "Návrhy v jazyce {{name}}. Bez nich se zobrazí výchozí návrhy.",
+    "topicLabelIn": "Název tématu {{topic}}",
+    "topicLabelsHint": "Prázdný název zobrazí výchozí.",
+    "topicLabelsNone": "Zatím žádná témata. Nejdřív je přidejte ve výchozím jazyce.",
+    "topicLabelsSaveFirst": "Uložte nová témata, abyste mohli napsat jejich názvy v tomto jazyce.",
+    "suggestionsLanguageEmpty": "Žádné vlastní. Zobrazí se výchozí návrhy."
   },
   "integrations": {
     "title": "Integrace",
@@ -641,6 +662,16 @@
       "oauthHint": "Přihlásíte se ke službě {{name}} a vrátíte se sem. Přihlášení sdílí celý workspace.",
       "leaving": "Otevírání {{name}}…",
       "approval": "Ollie samostatně pouze vyhledává. Každá akce, která něco vytváří nebo mění, čeká na schválení osoby, která ji zadala."
+    },
+    "actor": {
+      "label": "Za koho Ollie jedná",
+      "app": "Jednat jako aplikace",
+      "appHint": "Co Ollie v {{name}} vytvoří, se zobrazí jako Ollie, ne jako vy, a funguje dál, i když z týmu odejdete.",
+      "user": "Jednat jako já",
+      "userHint": "Co Ollie v {{name}} udělá, ponese vaše jméno.",
+      "badge": "Jedná jako aplikace",
+      "switchToApp": "Raději jednat jako aplikace",
+      "switchToUser": "Raději jednat jako já"
     },
     "custom": {
       "add": "Přidat pomocí URL",

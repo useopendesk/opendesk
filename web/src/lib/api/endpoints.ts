@@ -374,6 +374,8 @@ export const api = {
     update: (b: { name?: string; settings?: T.WorkspaceSettings }) => http.patch<T.Workspace>("/v1/workspace", b),
     delete: (confirm_name: string) => http.del("/v1/workspace", { confirm_name }),
     transfer: (user_id: string) => http.post<void>("/v1/workspace/transfer", { user_id }),
+    /** Owner, with the second factor and a recent sign-in. */
+    security: (b: { require_two_factor?: boolean }) => http.patch<T.Workspace>("/v1/workspace/security", b),
     rotateWidgetSecret: () => http.post<{ secret: string }>("/v1/workspace/widget-secret/rotate"),
     /** `logo` is the workspace avatar_url; the others fill `images`. Admin. */
     uploadImage: (slot: "logo" | T.WorkspaceImageSlot, file: File | Blob) =>
@@ -401,7 +403,7 @@ export const api = {
   },
   emailTemplates: {
     get: (brandId: string) => http.get<T.EmailTemplates>(`/v1/email-templates/${brandId}`),
-    save: (brandId: string, kind: "layout" | "csat", b: { subject?: string; body_html?: string; options?: T.EmailLayoutOptions }) =>
+    save: (brandId: string, kind: "layout" | "csat", b: { subject?: string; body_html?: string; options?: T.EmailLayoutOptions; rating?: T.CsatRating }) =>
       http.put<T.EmailTemplate>(`/v1/email-templates/${brandId}/${kind}`, b),
     reset: (brandId: string, kind: "layout" | "csat") => http.del(`/v1/email-templates/${brandId}/${kind}`),
   },
@@ -425,7 +427,7 @@ export const api = {
   },
   invitations: {
     list: (q?: ListQuery) => http.get<T.Page<T.Invitation>>("/v1/invitations", { query: q }),
-    create: (b: { email: string; role: T.Role }) => http.create<T.Invitation>("/v1/invitations", b),
+    create: (b: { email: string; role: T.Role; setup?: T.InvitationSetup }) => http.create<T.Invitation>("/v1/invitations", b),
     revoke: (id: string) => http.del(`/v1/invitations/${id}`),
     link: (id: string) => http.post<{ url: string; expires_at: string }>(`/v1/invitations/${id}/link`),
     resend: (id: string) => http.post<T.Invitation>(`/v1/invitations/${id}/resend`),
@@ -528,9 +530,11 @@ export const api = {
     catalog: () => http.get<{ data: T.IntegrationProvider[] }>("/v1/integrations/catalog"),
     list: () => http.get<{ data: T.Integration[] }>("/v1/integrations"),
     /** OAuth answers `authorize_url`, to open in this browser (the call sets its cookie). */
-    create: (b: { provider: string; name?: string; url?: string; auth?: "oauth" | "token" | "none"; token?: string }) =>
+    create: (b: { provider: string; name?: string; url?: string; auth?: "oauth" | "token" | "none"; token?: string; actor?: T.IntegrationActor }) =>
       http.create<{ integration: T.Integration; authorize_url?: string }>("/v1/integrations", b),
-    authorize: (id: string) => http.post<{ integration: T.Integration; authorize_url: string }>(`/v1/integrations/${id}/authorize`),
+    /** Signs in again; `actor` switches who it acts as once that sign-in succeeds. */
+    authorize: (id: string, actor?: T.IntegrationActor) =>
+      http.post<{ integration: T.Integration; authorize_url: string }>(`/v1/integrations/${id}/authorize`, actor ? { actor } : {}),
     sync: (id: string) => http.post<T.Integration>(`/v1/integrations/${id}/sync`),
     update: (id: string, b: { name?: string; enabled?: boolean; disabled_tools?: string[]; ask_tools?: string[]; auto_tools?: string[]; token?: string }) =>
       http.patch<T.Integration>(`/v1/integrations/${id}`, b),
@@ -540,7 +544,7 @@ export const api = {
     providers: () => http.get<{ data: T.PhoneProvider[] }>("/v1/phone/providers"),
     connections: () => http.get<{ data: T.PhoneConnection[] }>("/v1/phone/connections"),
     connect: (b: { provider: string; name?: string; credentials: Record<string, string> }) => http.create<T.PhoneConnection>("/v1/phone/connections", b),
-    update: (id: string, b: { name?: string; reuse_days?: number; assign_answered?: boolean; insight_cards?: boolean; credentials?: Record<string, string> }) =>
+    update: (id: string, b: { name?: string; reuse_days?: number; outbound_tickets?: T.PhoneOutboundTickets; assign_answered?: boolean; insight_cards?: boolean; credentials?: Record<string, string> }) =>
       http.patch<T.PhoneConnection>(`/v1/phone/connections/${id}`, b),
     test: (id: string) => http.post<T.PhoneConnection>(`/v1/phone/connections/${id}/test`),
     rotateWebhook: (id: string) => http.post<T.PhoneConnection>(`/v1/phone/connections/${id}/rotate-webhook`),
@@ -696,7 +700,7 @@ export const api = {
     merge: (id: string, into_id: string) => http.post<T.Ticket>(`/v1/tickets/${id}/merge`, { into_id }),
     messages: (id: string) => http.get<T.Page<T.Message>>(`/v1/tickets/${id}/messages`),
     /** `opts` pins the account and workspace a held reply started in, and lets it outlive the page. */
-    send: (id: string, b: SendMessageBody, opts?: { keepalive?: boolean; as?: string; workspace?: string }) =>
+    send: (id: string, b: SendMessageBody | { kind: "note"; body_markdown: string }, opts?: { keepalive?: boolean; as?: string; workspace?: string }) =>
       http.create<T.Message>(`/v1/tickets/${id}/messages`, b, opts),
     editMessage: (id: string, messageId: string, b: { body_html: string }) => http.patch<T.Message>(`/v1/tickets/${id}/messages/${messageId}`, b),
     deleteMessage: (id: string, messageId: string) => http.del(`/v1/tickets/${id}/messages/${messageId}`),
@@ -714,6 +718,8 @@ export const api = {
     /** The ticket's shared draft (contracts/api.md "Drafts"): staged for the team, sent by whoever picks it up. */
     draft: {
       get: (id: string) => http.get<{ draft: T.TicketDraft | null }>(`/v1/tickets/${id}/draft`),
+      /** Saves the reply box as the shared draft; `version` is the one it started from (0: a new draft), 409 draft_changed when someone saved since. */
+      save: (id: string, b: { body_html: string; attachment_ids?: string[]; version?: number }) => http.put<T.TicketDraft>(`/v1/tickets/${id}/draft`, b),
       discard: (id: string) => http.del(`/v1/tickets/${id}/draft`),
     },
     /** My own unsent reply on the ticket, saved as I type (contracts/api.md "Reply drafts"). */
@@ -837,7 +843,7 @@ export const api = {
     update: (b: { section: string; name?: string; icon?: T.ViewIcon | null }) => http.patch<T.ViewSection>("/v1/view-sections", b),
   },
   slaPolicies: crud<T.SlaPolicy, Omit<T.SlaPolicy, "id" | "business_hours"> & { business_hours?: boolean }>("/v1/sla-policies"),
-  automations: crud<T.Automation, Omit<T.Automation, "id" | "run_count">>("/v1/automations"),
+  automations: crud<T.Automation, Omit<T.Automation, "id" | "run_count" | "match"> & { match?: T.AutomationMatch }>("/v1/automations"),
   kb: {
     collections: crud<T.KbCollection, { name: string; slug?: string; description: string; position?: number; brand_id?: string | null }>("/v1/kb/collections"),
     articles: {
@@ -936,7 +942,7 @@ export const api = {
     update: (b: Partial<T.WidgetSettings>) => http.patch<T.WidgetSettings>("/v1/widget/settings", b),
   },
   mailboxes: {
-    ...crud<T.Mailbox, Partial<CreateMailboxBody> & Partial<Pick<T.Mailbox, "signature_html" | "auto_reply_enabled" | "auto_reply_subject" | "auto_reply_html" | "status" | "ai_answers" | "ai_answers_mode" | "ai_answers_outside_hours" | "trusted_form_senders" | "keep_automatic_mail" | "personal_replies" | "imap_folders" | "imap_sent_folder">> & { bot_id?: string | null; alias_settings?: Record<string, T.AliasSettingsInput> }>("/v1/mailboxes"),
+    ...crud<T.Mailbox, Partial<CreateMailboxBody> & Partial<Pick<T.Mailbox, "signature_html" | "auto_reply_enabled" | "auto_reply_subject" | "auto_reply_html" | "status" | "ai_answers" | "ai_answers_mode" | "ai_answers_outside_hours" | "trusted_form_senders" | "keep_automatic_mail" | "reply_all" | "personal_replies" | "imap_folders" | "imap_sent_folder">> & { bot_id?: string | null; alias_settings?: Record<string, T.AliasSettingsInput> }>("/v1/mailboxes"),
     create: (b: CreateMailboxBody) => http.create<T.Mailbox>("/v1/mailboxes", b),
     test: (id: string) => http.post<T.MailboxTest>(`/v1/mailboxes/${id}/test`),
     usage: (id: string) => http.get<T.MailboxUsage>(`/v1/mailboxes/${id}/usage`),
@@ -1017,6 +1023,7 @@ export const api = {
       /** Streams the agent's reply: `delta`, `tool`, `sources`, then `done`. An `error` event throws. */
       playground: (b: T.PlaygroundBody, onEvent: (e: T.PlaygroundEvent) => void, signal?: AbortSignal) =>
         streamEvents("/v1/ai/agent/playground", b, (event, data) => onEvent({ event, data } as T.PlaygroundEvent), signal),
+      playgroundEmail: (b: T.PlaygroundEmailBody) => http.post<T.PlaygroundEmailResult>("/v1/ai/agent/playground/email", b),
       /** Saved test conversations (contracts/agent.md "Tests"). */
       tests: {
         list: () => http.get<{ data: T.AgentTest[] }>("/v1/ai/agent/tests"),
@@ -1124,13 +1131,14 @@ export const api = {
     },
     threads: {
       list: (q: CollabThreadQuery) => http.get<T.Page<T.MailThread>>("/v1/collab/threads", { query: q }),
+      typing: (id: string, active: boolean) => http.post<void>(`/v1/collab/threads/${id}/typing`, { active }),
       get: (id: string) => http.get<T.MailThreadDetail>(`/v1/collab/threads/${id}`),
       /** All or nothing: a thread the caller cannot act on is 404. */
       action: (b: { thread_ids: string[]; action: T.MailThreadAction; folder_id?: string; category?: string; until?: string }) =>
         http.post<{ threads: T.MailThread[] }>("/v1/collab/threads/actions", b),
       share: (id: string, shares: T.MailAudience) => http.put<T.MailThreadDetail>(`/v1/collab/threads/${id}/shares`, { shares }),
       assign: (id: string, user_ids: string[]) => http.put<T.MailThreadDetail>(`/v1/collab/threads/${id}/assignees`, { user_ids }),
-      comment: (id: string, b: { body_html: string; mentions?: string[]; reply_to?: string }) => http.create<T.MailComment>(`/v1/collab/threads/${id}/comments`, b),
+      comment: (id: string, b: ({ body_html: string } | { body_markdown: string }) & { mentions?: string[]; reply_to?: string }) => http.create<T.MailComment>(`/v1/collab/threads/${id}/comments`, b),
       /** In or out of your Mentions box (contracts/collab.md "Mentions"). */
       follow: (id: string) => http.put<void>(`/v1/collab/threads/${id}/follow`),
       unfollow: (id: string) => http.del(`/v1/collab/threads/${id}/follow`),
@@ -1176,8 +1184,8 @@ export const api = {
     drafts: {
       create: (b: CollabSendBody) => http.create<T.MailMessage>("/v1/collab/drafts", b),
       /** Saves again under the same id; 404 when it is no longer a draft. */
-      update: (id: string, b: CollabDraftBody) => http.put<T.MailMessage>(`/v1/collab/drafts/${id}`, b),
-      remove: (id: string) => http.del(`/v1/collab/drafts/${id}`),
+      update: (id: string, b: CollabDraftBody, version?: string) => http.put<T.MailMessage>(`/v1/collab/drafts/${id}`, b, { query: { draft_version: version } }),
+      remove: (id: string, version?: string) => http.del(`/v1/collab/drafts/${id}`, undefined, { query: { draft_version: version } }),
       /** With a body the draft is saved with it first. `opts` pins the account and workspace a
        * held send started in (components/collab/outbox.ts), and lets it outlive the page. */
       send: (id: string, b?: CollabDraftBody, opts?: { keepalive?: boolean; as?: string; workspace?: string; query?: CollabSendQuery }) =>
@@ -1222,6 +1230,8 @@ export function rows<R>(r: R[] | T.Page<R> | { data: R[] } | undefined | null): 
 export type CollabThreadQuery = {
   box?: T.MailBox;
   account_id?: string;
+  /** Accounts shared with this team, or "mine" for my teams. */
+  team_id?: string;
   /** Replaces box. */
   folder_id?: string;
   q?: string;
@@ -1310,6 +1320,8 @@ export type CollabDraftBody = {
 
 /** What a send asks of its conversation besides sending (contracts/collab.md "Snooze", "Follow-ups"). */
 export type CollabSendQuery = {
+  draft_version?: string;
+  reply_after?: string;
   /** Send and snooze: RFC3339, a shared account with Handling on. */
   snooze_until?: string;
   /** Send my follow-up text this many hours later when nobody has written since. */

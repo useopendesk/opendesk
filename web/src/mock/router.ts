@@ -1,7 +1,7 @@
 // Request routing for the mock transport.
 
 import { db, userFromToken, wsById, type WsData } from "./db";
-import { isRecord } from "./util";
+import { isRecord, markdownToHtml } from "./util";
 
 export class HttpError extends Error {
   constructor(
@@ -119,6 +119,13 @@ export async function dispatch(input: string, init: RequestInit): Promise<Respon
 
   const wid = headers.get("OD-Workspace");
   const ws = wsById(wid) ?? db.workspaces[0];
+  // Like the API: a workspace that requires two-factor authentication refuses a member without it
+  // on its routes; account routes keep answering so they can set it up (contracts/api.md "Workspace security").
+  if (wid && ws.workspace.require_two_factor && !pathPart.startsWith("/v1/me") && !pathPart.startsWith("/v1/auth/")) {
+    const member = ws.members.some((m) => m.user_id === db.meId);
+    if (member && !db.users.find((u) => u.id === db.meId)?.totp_enabled)
+      return problem(new HttpError(403, "two_factor_required", "This workspace requires two-factor authentication. Turn on an authenticator app or add a passkey in your account security settings to continue."));
+  }
 
   try {
     const out = await hit.r.handler({ method, path: pathPart, params: hit.params, query: new URLSearchParams(qs), body, form, headers, ws });
@@ -145,6 +152,13 @@ export function required(ctx: Ctx, key: string): string {
   const v = s(ctx, key)?.trim();
   if (!v) throw invalid(`${key} is required`);
   return v;
+}
+export function noteHtml(ctx: Ctx): string {
+  if (ctx.body.body_markdown === undefined) return required(ctx, "body_html");
+  if (ctx.body.body_html) throw invalid("Provide either body_html or body_markdown.");
+  const markdown = required(ctx, "body_markdown");
+  if (markdown.length > 20000) throw invalid("Use at most 20000 characters.");
+  return markdownToHtml(markdown, true);
 }
 export function strArr(v: unknown): string[] | undefined {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined;

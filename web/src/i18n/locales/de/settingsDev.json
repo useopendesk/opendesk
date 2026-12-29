@@ -163,10 +163,11 @@
       "save": "Speichern",
       "error": "Der Bot des Schlüssels konnte nicht geändert werden"
     },
+    "notes": "Notizen hinzufügen",
     "organize": {
       "label": "E-Mails sortieren",
       "accounts": "Mailkonten",
-      "hint": "Wähle die Postfächer aus, in denen dieser Schlüssel Unterhaltungen archivieren und in vorhandene Ordner verschieben darf.",
+      "hint": "Wähle die Konten für Notizen oder zum Sortieren von E-Mails aus. Die Berechtigung für Notizen allein erlaubt weder das Lesen noch das Senden von E-Mails.",
       "required": "Wähle mindestens ein Mailkonto aus.",
       "noAccounts": "Es sind keine Mailkonten verfügbar.",
       "loadError": "Mailkonten konnten nicht geladen werden.",
@@ -188,6 +189,7 @@
         "changelog": "Changelog",
         "wiki": "Wiki",
         "settings": "Einstellungen",
+        "members": "Mitglieder",
         "realtime": "Echtzeit",
         "collab": "Collab"
       },
@@ -199,12 +201,14 @@
         "subscribe": "Live-Ereignisse (abonnieren)",
         "draft": "entwirft Antworten in Ihrem Namen",
         "organize": "sortiert E-Mails",
+        "notes": "fügt interne Notizen hinzu",
         "draftOrganize": "entwirft Antworten und sortiert E-Mails"
       },
       "word": {
         "subscribe": "abonnieren",
         "draft": "Entwürfe",
         "organize": "Sortieren",
+        "notes": "Notizen",
         "draftOrganize": "Entwürfe und Sortieren"
       },
       "full": "Vollzugriff",
@@ -529,7 +533,24 @@
     "previewLabel": "Live-Vorschau des Widgets",
     "previewFailed": "Die Vorschau konnte nicht geladen werden. Deine Einstellungen werden trotzdem wie gewohnt gespeichert.",
     "previewHint": "Das ist das echte Widget mit deinen ungespeicherten Änderungen. Probier es aus: Tippe etwas, wähle einen Vorschlag, öffne einen Chat.",
-    "previewHidden": "Das Widget ist auf deiner Website ausgeblendet. Schalte Widget anzeigen ein, um es zurückzuholen."
+    "previewHidden": "Das Widget ist auf deiner Website ausgeblendet. Schalte Widget anzeigen ein, um es zurückzuholen.",
+    "languages": "Sprachen",
+    "languagesHint": "Schreiben Sie die Texte des Widgets in weiteren Sprachen. Besucher sehen die Texte in ihrer Sprache und in jeder anderen die Standardtexte.",
+    "languageDefault": "Standard",
+    "languageAdd": "Sprache hinzufügen",
+    "languageSearch": "Sprachen suchen",
+    "languageRemove": "{{name}} entfernen",
+    "languageEditing": "Sprache der Texte",
+    "languageProblem": "Ein Text in dieser Sprache muss korrigiert werden",
+    "languageNone": "Nur die Standardtexte. Fügen Sie eine Sprache hinzu, um die Texte darin zu schreiben.",
+    "languageDefaultHint": "Die Standardtexte erscheinen in jeder Sprache ohne eigene Texte.",
+    "languageFallback": "Sie bearbeiten die Texte auf {{name}}. Ein leeres Feld zeigt den Standardtext.",
+    "suggestionsLanguageHint": "Vorschläge auf {{name}}. Ohne eigene erscheinen die Standardvorschläge.",
+    "topicLabelIn": "Name von {{topic}}",
+    "topicLabelsHint": "Ein leerer Name zeigt den Standardnamen.",
+    "topicLabelsNone": "Noch keine Themen. Legen Sie sie zuerst in der Standardsprache an.",
+    "topicLabelsSaveFirst": "Speichern Sie neue Themen, um ihre Namen in dieser Sprache zu schreiben.",
+    "suggestionsLanguageEmpty": "Keine eigenen. Die Standardvorschläge erscheinen."
   },
   "integrations": {
     "title": "Integrationen",
@@ -616,6 +637,16 @@
       "oauthHint": "Du meldest dich bei {{name}} an und kommst dann hierher zurück. Die Anmeldung gilt für den ganzen Workspace.",
       "leaving": "{{name}} wird geöffnet…",
       "approval": "Ollie schlägt selbstständig nur nach. Alles, was etwas erstellt oder ändert, wartet auf die Zustimmung der Person, die gefragt hat."
+    },
+    "actor": {
+      "label": "Als wer Ollie handelt",
+      "app": "Als App handeln",
+      "appHint": "Was Ollie in {{name}} erstellt, erscheint als Ollie, nicht als du, und funktioniert weiter, wenn du das Team verlässt.",
+      "user": "Als ich handeln",
+      "userHint": "Was Ollie in {{name}} tut, trägt deinen Namen.",
+      "badge": "Handelt als App",
+      "switchToApp": "Stattdessen als App handeln",
+      "switchToUser": "Stattdessen als ich handeln"
     },
     "custom": {
       "add": "Per URL hinzufügen",

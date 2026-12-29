@@ -115,7 +115,7 @@ export type RowModel = {
   /** The rail's dot: unread mail, or a count above zero. */
   railDot?: "unread" | "count";
   locked?: boolean;
-  /** Beside the label, before the numbers (an account's Away and addresses pills). */
+  /** Beside the label, before the numbers (an account's Away badge and address indicator). */
   tag?: ReactNode;
 };
 
@@ -210,7 +210,7 @@ export type RowContext = {
  */
 export function buildEverywhereRow(list: string, labels: RowLabels, overview: WorkspaceOverview[]): RowModel | null {
   if (!isEverywhereList(list)) return null;
-  const live = overview.filter((o) => !o.suspended);
+  const live = overview.filter((o) => !o.suspended && !o.two_factor_required);
   const sum = (f: (o: WorkspaceOverview) => number | undefined) => (overview.length ? live.reduce((n, o) => n + (f(o) ?? 0), 0) : undefined);
   return {
     key: `everywhere:${list}`,
@@ -331,13 +331,13 @@ export function buildRow(item: { kind: string; id: string }, d: WorkspaceData, c
       const nums =
         box === "inbox"
           ? allInboxNumbers(shownAccounts, d.folders, d.mailCounts)
-          : box === "shared" || box === "assigned" || box === "mentions"
+          : box === "shared" || box === "assigned" || box === "mentions" || box === "drafts"
             ? listBoxNumbers(box, d.mailCounts)
             : isTabBox(box)
               ? boxTabNumbers(box, accounts, d.folders, d.mailCounts, true)
               : {};
-      // Inbox, Unread, Shared, Assigned and Mentions show their count before anyone chooses; the other boxes nothing.
-      const fallback = box === "inbox" || box === "shared" || box === "assigned" || box === "mentions" || box === "unread" ? undefined : "none";
+      // Inbox, Unread, Shared, Assigned, Mentions and Drafts show their count before anyone chooses; the other boxes nothing.
+      const fallback = box === "inbox" || box === "shared" || box === "assigned" || box === "mentions" || box === "drafts" || box === "unread" ? undefined : "none";
       return {
         key,
         label: box === "inbox" ? ctx.labels.allInboxes : ctx.labels.box(box),

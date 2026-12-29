@@ -91,6 +91,10 @@ type TicketSLA struct {
 	FirstResponseDueAt *time.Time `json:"first_response_due_at"`
 	ResolutionDueAt    *time.Time `json:"resolution_due_at"`
 	Breached           bool       `json:"breached"`
+	// PausedAt is set while the clock is paused: the policy pauses while waiting and the
+	// ticket is pending or on hold. The due dates move later by the paused time when it resumes.
+	PausedAt      *time.Time `json:"paused_at" doc:"Set while the SLA clock is paused, waiting on the customer"`
+	PausedSeconds int        `json:"paused_seconds" doc:"Time the clock has been paused before the current pause, which moved the due dates later"`
 }
 
 type CSAT struct {
@@ -175,9 +179,28 @@ type Ticket struct {
 	Spam         bool           `json:"spam"`
 	CSAT         *CSAT          `json:"csat"`
 	Custom       map[string]any `json:"custom"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
+	// AIActivity is what a bot is doing on the ticket right now; nil when nothing runs.
+	AIActivity *AIActivity `json:"ai_activity"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
 }
+
+// AIActivity is a bot's run on a ticket while it lasts (contracts/agent.md "Working on a
+// ticket"): Ollie triaging, summarizing or running a procedure, or the mailbox's or widget's
+// bot answering. It is stored on the ticket when the run starts and cleared when it ends;
+// one older than AIActivityTTL counts as ended, so a run that died never stays on.
+type AIActivity struct {
+	RunID uuid.UUID `json:"run_id"`
+	Kind  string    `json:"kind" enum:"triage,reply,action,procedure,summary"`
+	// Label names what runs when that helps: the procedure's name or the action's title.
+	Label string `json:"label"`
+	// Bot is the bot that runs; null for Ollie.
+	Bot       *BotRef   `json:"bot"`
+	StartedAt time.Time `json:"started_at"`
+}
+
+// AIActivityTTL is how long a stored AIActivity counts, longer than any AI job may run.
+const AIActivityTTL = 6 * time.Minute
 
 // LastNote is the newest internal note a member or an API key wrote on the ticket itself:
 // not a side conversation's message, an automation's or Ollie's note, a deleted note or one

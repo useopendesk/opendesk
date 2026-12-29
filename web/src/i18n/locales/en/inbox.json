@@ -482,7 +482,9 @@
     "met": "Met",
     "missed": "Missed",
     "over": "{{time}} over",
-    "left": "{{time}} left"
+    "left": "{{time}} left",
+    "paused": "Paused",
+    "pausedHint": "Paused while the ticket waits on the customer. The clock starts again when the ticket leaves pending or on hold."
   },
   "snooze": {
     "title": "Snooze",
@@ -567,6 +569,7 @@
     "procedureRan": "<b>{{who}}</b> ran <b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> ran <b>{{name}}</b>: nothing to do",
     "procedureFailed": "<b>{{who}}</b> couldn't finish <b>{{name}}</b>",
+    "viaProcedure": "via {{name}}",
     "aiSuggested": "<b>{{who}}</b> suggested a reply",
     "aiSuggestedSent": "<b>{{who}}</b> sent {{ollie}}'s suggested reply",
     "handoffCustomer": "The customer asked for a person",
@@ -693,6 +696,7 @@
     "chatReplyHere": "In the chat",
     "chatReplyAway": "In the chat · by email if they don't read it",
     "sendLater": "Send later",
+    "saveShared": "Save as shared draft",
     "scheduleHint": "Choose a time between a minute and a year from now ({{zone}}).",
     "scheduleReply": "Schedule reply",
     "sendDate": "Send date",
@@ -719,15 +723,26 @@
   },
   "sharedDraft": {
     "label": "Shared draft",
-    "inComposer": "Draft by {{name}}, {{when}}",
-    "inComposerHint": "Edit it and send as yourself",
+    "inComposer": "Saved by {{name}}, {{when}}",
+    "inComposerHint": "Edit it, then save it again or send it as yourself",
     "waiting": "{{name}} drafted a reply, {{when}}",
+    "newer": "{{name}} saved a newer version, {{when}}",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
     "use": "Use it",
+    "load": "Load it",
     "discard": "Discard",
     "discardFailed": "Couldn't discard the draft",
     "replaceTitle": "Replace what you wrote?",
     "replaceBody": "The draft by {{name}} replaces what you have written.",
-    "replaceConfirm": "Replace"
+    "replaceConfirm": "Replace",
+    "saved": "Saved as the shared draft",
+    "saveFailed": "Couldn't save the shared draft",
+    "replaceSharedTitle": "Replace the shared draft?",
+    "replaceSharedBody": "{{name}} saved a shared draft on this ticket. Yours replaces it.",
+    "changedTitle": "Someone else saved this draft",
+    "changedBody": "{{name}} saved the shared draft after you opened it. Save yours over it, or keep theirs and load it from the bar above the reply box.",
+    "saveMine": "Save mine"
   },
   "whatsappTemplate": {
     "title": "Send a template",
@@ -947,7 +962,9 @@
     "me": "Me",
     "showEmpty_one": "Show {{count}} empty field",
     "showEmpty_other": "Show {{count}} empty fields",
-    "hideEmpty": "Hide empty fields"
+    "hideEmpty": "Hide empty fields",
+    "edit": "Edit",
+    "editName": "Edit {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, pick one",
@@ -970,6 +987,13 @@
     "sure": "{{pct}}% sure",
     "threshold": "threshold {{pct}}%",
     "setThis": "{{name}} set this"
+  },
+  "aiWorking": {
+    "triage": "{{name}} is triaging this ticket",
+    "reply": "{{name}} is writing a reply",
+    "running": "{{name}} is running {{label}}",
+    "busy": "{{name}} is working on this ticket",
+    "summary": "{{name}} is summarizing this ticket"
   },
   "suggest": {
     "title": "{{name}} suggests",
@@ -1300,5 +1324,23 @@
     "loadError": "Couldn't load the original message. Try again.",
     "downloadError": "Couldn't download the message.",
     "truncated": "Only the first part is shown. The download has the whole message ({{size}} KB)."
+  },
+  "procedureLog": {
+    "open_one": "{{count}} change",
+    "open_other": "{{count}} changes",
+    "title": "What {{name}} did",
+    "reply_to_customer": "Replied to the customer",
+    "replyDrafted": "Wrote a suggested reply",
+    "assign_ticket": "Assigned: {{detail}}",
+    "set_status": "Set the status to {{detail}}",
+    "set_priority": "Set the priority to {{detail}}",
+    "add_note": "Left an internal note",
+    "update_ticket": "Updated {{detail}}",
+    "tool": "Used {{detail}}",
+    "outcome": {
+      "drafted": "waits for a teammate",
+      "asked": "asks first, left for a teammate",
+      "refused": "not done"
+    }
   }
 }

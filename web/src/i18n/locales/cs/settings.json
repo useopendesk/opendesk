@@ -180,7 +180,8 @@
       "admins": "Administrátoři",
       "agents": "Agenti",
       "viewers": "Čtenáři",
-      "invited": "Pozvaní"
+      "invited": "Pozvaní",
+      "noTwoFactor": "Bez 2FA"
     },
     "invites": {
       "title": "Nevyřízené pozvánky",
@@ -200,6 +201,12 @@
       "actions": "Akce pro pozvánku na adresu {{email}}"
     },
     "inviteDialog": {
+      "setup": "Nastavit podle kolegy",
+      "defaultSetup": "Použít výchozí nastavení pracovního prostoru",
+      "findTeammate": "Najít kolegu",
+      "sidebar": "Postranní panel a sdílené oblíbené položky",
+      "limit": "Limit přidělených tiketů {{limit}}",
+      "setupHint": "Vybrané týmy zahrnují sdílenou poštu a zobrazení. Soukromé týmy, osobní pošta, podpisy a oprávnění zůstávají původnímu kolegovi.",
       "description": "Pozvaní dostanou e-mail s odkazem pro připojení. Odkaz můžete také zkopírovat z nevyřízených pozvánek. Platnost odkazů vyprší za 7 dní.",
       "send": "Odeslat pozvánky",
       "emails": "E-mailové adresy",
@@ -222,7 +229,11 @@
       "off": "Nemůže mazat zprávy",
       "own": "Může mazat vlastní poznámky",
       "all": "Může mazat poznámky a odpovědi všech agentů"
-    }
+    },
+    "twoFactorOn": "2FA",
+    "twoFactorOff": "Bez 2FA",
+    "twoFactorOnHint": "Přihlašuje se ověřovací aplikací nebo přístupovým klíčem",
+    "twoFactorOffHint": "Zatím nemá ověřovací aplikaci ani přístupový klíč"
   },
   "teams": {
     "title": "Týmy",
@@ -497,6 +508,11 @@
     "undoSendChatHint": "Odpovědi v chatu počkají po tuto dobu, než je zákazník uvidí. Ve výchozím nastavení vypnuto, aby chat probíhal v reálném čase.",
     "undoOff": "Vypnuto",
     "undoSeconds": "{{n}} s",
+    "chatWaitingAlerts": "Čekání v chatu",
+    "chatWaitingAlertsHint": "Vyberte, u kterých chatů se týmu zobrazí doba čekání a okamžitá upozornění. Přiřazování a běžná oznámení o tiketech se nezmění.",
+    "chatWaitingAll": "Všechny chaty",
+    "chatWaitingExceptHandoffs": "Kromě chatů předaných AI",
+    "chatWaitingOff": "Vypnuto",
     "snoozePresets": "Možnosti odložení",
     "snoozePresetsHint": "Časy nabízené v nabídce odložení u tiketů a v Poště, v tomto pořadí, podle místního času každého agenta. Agenti si mohou zvolit i jiný den a čas.",
     "snoozeHides": "Skrýt odložené tikety",
@@ -523,7 +539,16 @@
     "collabReplyTo": "Kam chodí odpovědi",
     "collabReplyToHint": "Adresa Reply-To takové odpovědi, pokud člen nezvolí jinou. Vlastní adresa: odpovědi chodí na adresu, ze které byla zpráva odeslána, a odtud se vracejí do tiketu. Adresa tiketu: odpovědi chodí na adresu týmu jako u běžného e-mailu.",
     "collabReplyToAddress": "Vlastní adresa",
-    "collabReplyToMailbox": "Adresa tiketu"
+    "collabReplyToMailbox": "Adresa tiketu",
+    "security": "Zabezpečení",
+    "securityHint": "Jak se členové musí přihlašovat do tohoto pracovního prostoru.",
+    "requireTwoFactor": "Vyžadovat dvoufázové ověření",
+    "requireTwoFactorHint": "Členové bez ověřovací aplikace nebo přístupového klíče budou požádáni, aby si ho nastavili, než otevřou tento pracovní prostor. Klíčů API a chatovacího widgetu se to netýká.",
+    "requireTwoFactorOwnerOnly": "Změnit to může jen vlastník pracovního prostoru.",
+    "requireTwoFactorOwnerFirst": "Nejdřív zapněte dvoufázové ověření pro svůj vlastní účet.",
+    "requireTwoFactorSetUp": "Nastavit",
+    "requireTwoFactorOn": "Dvoufázové ověření je teď povinné",
+    "requireTwoFactorOff": "Dvoufázové ověření už není povinné"
   },
   "display": {
     "title": "Stavy a priority",

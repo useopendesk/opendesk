@@ -18,17 +18,20 @@ Both are settings: they need an `admin` user, or an API key with `settings:read`
 type Automation = {
   id: string;
   name: string;
-  trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated";
+  trigger: "ticket_created" | "customer_replied" | "agent_replied" | "ticket_updated" | "time";
   conditions: { field: "subject" | "body" | "from_email" | "channel" | "mailbox_id" | "priority" | "severity" | "status" | "tag"
-                     | "sentiment" | "ai_decide" | `field.${string}` | `contact.field.${string}`;
-                op: "contains" | "not_contains" | "equals" | "not_equals" | "any" | "none" | FieldOp;
+                     | "sentiment" | "ai_decide" | `field.${string}` | `contact.field.${string}`
+                     | "hours_since_update" | "hours_since_status" | "hours_since_customer_reply" | "hours_since_agent_reply" /* time only */;
+                op: "contains" | "not_contains" | "equals" | "not_equals" | "any" | "none" | "gt" | "lt" | FieldOp;
                 value: string /* up to 500 characters; any / none: phrases, one per line */;
                 question?: string /* ai_decide only: 3..300 characters of plain text */ }[];
   actions: { type: "set_status" | "set_priority" | "set_severity" | "assign_user" | "assign_replier" | "assign_team" | "add_tag" | "remove_tag"
-                 | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" | "merge_into_open_ticket" | "ai_triage" | "set_field" | "send_webhook";
+                 | "send_reply" | "add_note" | "mark_spam" | "delete_ticket" | "merge_into_open_ticket" | "ai_triage" | "set_field" | "send_webhook" | "forward_email";
                  value: string;
                  field?: string /* set_field: the ticket field key */;
-                 same_subject?: boolean /* merge_into_open_ticket: default true */ }[];
+                 same_subject?: boolean /* merge_into_open_ticket: default true */;
+                 to?: string[] /* forward_email: 1..20 addresses */;
+                 include_attachments?: boolean /* forward_email: default true */ }[];
   enabled: boolean;
   position: number;
   run_count: number;
@@ -38,6 +41,7 @@ type Automation = {
 // severity: equals / not_equals with sev1..sev4 or "none". set_severity: sev1..sev4, or "" to clear.
 // assign_replier (value ""): assigns the agent who wrote the reply the run is about, as on agent_replied;
 // skipped when no agent wrote it (a customer's message, an automation, API or AI reply, or no message).
+// assign_user: a member id, or "none" to take the assignee off.
 // ai_decide: gt / lt with value a probability 0.01..0.99; at most 3 per automation; all of one
 // trigger run are asked in one call (charged once to the AI balance). It does not hold when no decision engine answers.
 
@@ -47,6 +51,8 @@ type SlaPolicy = {
   priority: Priority | null;
   first_response_minutes: number;
   resolution_minutes: number;
+  business_hours: boolean; // count only open business hours
+  pause_while_waiting: boolean; // stop the clock while a ticket is pending or on hold
   enabled: boolean;
   position: number;
 };
@@ -56,7 +62,28 @@ Conditions on `field.<key>` (the ticket's custom field) and `contact.field.<key>
 
 `merge_into_open_ticket` runs on `ticket_created` only (another trigger is `422`). Its `value` is a window in days, `"1"` to `"30"` (`""` stores `"7"`), and `same_subject` (stored, `true` by default) requires the same subject once reply prefixes and ticket tags are dropped. It merges the new ticket into the contact's most recent earlier open, pending or on hold ticket as [`POST /v1/tickets/{id}/merge`](/api/resources/tickets/) does, by actor `automation`; see [Merge follow-ups](/guides/automations/#merge-follow-ups) for which tickets qualify.
 
+The `time` trigger runs every 5 minutes on tickets that are not closed, spam or deleted, once per ticket until the ticket changes again. Its conditions take durations in whole hours, `"1"` to `"8760"`, with `gt` (more than) or `lt` (less than): `hours_since_update`, `hours_since_status`, `hours_since_customer_reply` and `hours_since_agent_reply`. A time automation needs one with `gt` and takes no `ai_decide`; durations on another trigger are `422`. For example, to reopen a pending ticket nobody answered for 3 days:
+
+```json
+{
+  "name": "Reopen quiet pending tickets",
+  "trigger": "time",
+  "conditions": [
+    { "field": "status", "op": "equals", "value": "pending" },
+    { "field": "hours_since_update", "op": "gt", "value": "72" }
+  ],
+  "actions": [
+    { "type": "set_status", "value": "open" },
+    { "type": "assign_user", "value": "none" }
+  ]
+}
+```
+
+See [Act on quiet tickets](/guides/automations/#act-on-quiet-tickets).
+
 `send_webhook` takes a webhook id of the workspace as `value` (another id is `422`) and runs on every trigger. Each run sends one `automation.webhook` delivery to that webhook alone, whatever its events; see [Sent by an automation](/api/webhooks/#sent-by-an-automation).
+
+`forward_email` starts a side conversation that forwards the customer's email to `to` (1 to 20 addresses, none of them an address or alias of the workspace's mailboxes, `422` otherwise), as [`POST /v1/tickets/{id}/threads`](/api/resources/tickets/) with `forward_message_id` does, from the ticket's reply address, by actor `automation`. `value` is an optional note above the email; `include_attachments` (stored, `true` by default) sends the email's files along. It runs on every trigger: the email is the run's message when that is the customer's, else the ticket's latest one, and the action is skipped when there is none. See [Forward the email](/guides/automations/#forward-the-email).
 
 See [Automations](/guides/automations/) and [SLA policies](/guides/sla-policies/) for how they behave.
 
@@ -84,7 +111,9 @@ curl https://api.opendesk.sh/v1/sla-policies \
   -d '{ "name": "Urgent", "priority": "urgent", "first_response_minutes": 30, "resolution_minutes": 240, "enabled": true }'
 ```
 
-`priority: null` applies the policy to any priority.
+`priority: null` applies the policy to any priority. `pause_while_waiting: true` stops a ticket's clock while it is pending or on hold; when it leaves them, the due dates still running move later by the paused time. A paused ticket's `sla.paused_at` is set (see [Tickets](/api/resources/tickets/)).
+
+Every policy excludes time spent solved or closed. When a ticket reopens, unfinished targets resume with their remaining time. [SLA policies](/guides/sla-policies/#when-a-ticket-reopens) explains how this affects a follow-up email.
 
 ## Events
 

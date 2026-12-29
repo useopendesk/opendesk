@@ -4,6 +4,7 @@
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type {
+  AIActivity,
   Activity,
   Billing,
   ContactMessage,
@@ -33,6 +34,7 @@ import { applyAgentQualityEvent } from "../agentTests";
 import { updateWorkspace, useSession } from "../session";
 import { cachedTicket, forgetTicket, patchTicketEverywhere, removeTicketEverywhere, teamsOf } from "../ticketCache";
 import { markHidden, unmarkHidden } from "./store";
+import { setAIActivity } from "../aiActivity";
 import { applyCollabEvent } from "../collab/cache";
 import { applyWikiCommentEvent, applyWikiEvent } from "../wiki/events";
 
@@ -54,7 +56,7 @@ export type ApplyContext = {
   /** The signed-in user was removed from this workspace or changed role. */
   onSelfMembershipChanged?: () => void;
   onNotification?: (n: Notification) => void;
-  /** A ticket arrived (once per ticket, from the workspace channel). */
+  /** A ticket arrived (once per ticket, from whichever channel brought it first). */
   onTicketCreated?: (t: Ticket) => void;
   /** The private teams this connection may see (the ws token's `teams` claim). */
   privateTeams?: () => string[];
@@ -117,6 +119,11 @@ function refreshImported(qc: QueryClient) {
  * finish and the next one starts after it, so the numbers settle on a read after the last event.
  */
 function refreshCounts(qc: QueryClient) {
+  // Report queries can cover a year. Coalesce them separately so a slow report never holds up the inbox.
+  later("reports", 6000, function refetchReports() {
+    if (qc.isFetching({ queryKey: qk.reportsAll })) return later("reports", 6000, refetchReports);
+    void qc.invalidateQueries({ queryKey: qk.reportsAll }, { cancelRefetch: false });
+  });
   later("counts", 2000, function refetch() {
     const keys = [qk.counts, qk.of("tickets", "everywhere"), qk.overview];
     if (keys.some((queryKey) => qc.isFetching({ queryKey }) > 0)) return later("counts", 2000, refetch);
@@ -254,7 +261,8 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
       unmarkHidden(t.id);
       patchTicketEverywhere(qc, t, ctx.me);
       refreshCounts(qc);
-      if (env.type === "ticket.created" && !ctx.viaUser) ctx.onTicketCreated?.(t);
+      // Once per ticket: its copies on the workspace and user channels share an id, applied once.
+      if (env.type === "ticket.created") ctx.onTicketCreated?.(t);
       return;
     }
     case "ticket.deleted": {
@@ -299,6 +307,17 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
         if (s.status === "pending") return s;
         return old && old.id !== s.id ? old : null;
       });
+      return;
+    }
+    case "ai_activity.started":
+    case "ai_activity.finished": {
+      // A bot began or ended a run on the ticket (contracts/agent.md "Working on a ticket").
+      const tid = d.ticket_id as string | undefined;
+      if (!tid) return;
+      if (env.type === "ai_activity.started") {
+        const a = d.ai_activity as AIActivity | undefined;
+        if (a) setAIActivity(qc, tid, a);
+      } else setAIActivity(qc, tid, null, d.run_id as string | undefined);
       return;
     }
     case "reply_draft.updated": {

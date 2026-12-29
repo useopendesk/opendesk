@@ -270,7 +270,10 @@
     "businessHoursHint": "Die Uhr pausiert außerhalb der Geschäftszeiten und an Feiertagen.",
     "businessHoursOff": "Geschäftszeiten sind aus, daher zählt jede Minute, bis du sie einschaltest.",
     "businessHoursLink": "Geschäftszeiten festlegen",
-    "businessHoursBadge": "Geschäftszeiten"
+    "businessHoursBadge": "Geschäftszeiten",
+    "pauseWhileWaiting": "Pausieren, solange auf den Kunden gewartet wird",
+    "pauseWhileWaitingHint": "Die Uhr steht, solange ein Ticket wartend oder angehalten ist. Läuft sie wieder, verschieben sich die Fälligkeiten um die Wartezeit.",
+    "pausesBadge": "Pausiert beim Warten"
   },
   "automations": {
     "reorderAria": "{{name}} neu anordnen. Halte Alt gedrückt und bewege es mit den Pfeiltasten.",
@@ -324,7 +327,11 @@
     "enabled": "Automatisierung aktiv",
     "when": "Wenn",
     "trigger": "Auslöser",
-    "ifAll": "Wenn all das zutrifft",
+    "matchBefore": "Wenn",
+    "matchAll": "jede",
+    "matchAny": "eine",
+    "matchAfter": "dieser Bedingungen zutrifft",
+    "matchLabel": "Wie die Bedingungen verknüpft sind",
     "everyTicket": "Für jedes Ticket",
     "noConditions": "Keine Bedingungen: Die Aktionen laufen jedes Mal.",
     "then": "Dann",
@@ -334,6 +341,7 @@
     "removeAction": "Aktion entfernen",
     "if": "Wenn",
     "and": "und",
+    "or": "oder",
     "do": "Tue",
     "field": "Feld",
     "operator": "Operator",
@@ -369,7 +377,10 @@
       "phrases": "Eine Liste enthält 1 bis 100 Begriffe, einen pro Zeile, mit je höchstens 500 Zeichen.",
       "mergeTrigger": "Das Zusammenführen mit dem offenen Ticket des Kontakts läuft nur, wenn ein Ticket erstellt wird.",
       "procedureTrigger": "Ollie kann keinen Ablauf ausführen, wenn ein Ticket aktualisiert wird. Wähle einen anderen Auslöser.",
-      "callTrigger": "Anrufbedingungen brauchen den Auslöser Ein Anruf endet."
+      "callTrigger": "Anrufbedingungen brauchen den Auslöser Ein Anruf endet.",
+      "durationTrigger": "Zeitbedingungen brauchen den Auslöser Zeit vergeht.",
+      "timeWait": "Eine zeitgesteuerte Automation braucht eine Bedingung mit ist mehr als, etwa Zeit seit letzter Änderung ist mehr als 3 Tage.",
+      "timeDecide": "Ja/Nein-Fragen an Ollie laufen nicht beim Auslöser Zeit vergeht."
     },
     "chooseSeverity": "Schweregrad wählen",
     "noSeverity": "Kein Schweregrad",
@@ -378,24 +389,40 @@
     "chooseLine": "Leitung wählen",
     "chooseWebhook": "Webhook wählen",
     "sendWebhookHint": "Sendet dieses Ticket einmal je Lauf an den Webhook, unabhängig von seinen abonnierten Ereignissen.",
+    "forwardTo": "An",
+    "forwardFiles": "Dateien mitsenden",
+    "forwardNote": "Notiz über der E-Mail",
+    "forwardNotePlaceholder": "Eine Notiz über der weitergeleiteten E-Mail (optional)",
+    "forwardHint": "Leitet die E-Mail des Kunden in einer Nebenunterhaltung von der Adresse des Tickets weiter. Antworten kommen dorthin zurück, der Kunde sieht nichts davon. Die E-Mail und ihre Dateien gehen an diese Adressen außerhalb des Workspace.",
     "webhookOff": "Aus",
     "webhookUnverified": "Nicht bestätigt",
     "manageWebhooks": "Webhooks verwalten",
-    "newWebhook": "Neuer Webhook"
+    "newWebhook": "Neuer Webhook",
+    "timeHint": "Wird alle paar Minuten geprüft. Läuft pro Ticket einmal, bis sich das Ticket wieder ändert.",
+    "assignNobody": "Niemand (Zuweisung aufheben)",
+    "durationUnit": {
+      "hours_one": "Stunde",
+      "hours_other": "Stunden",
+      "days_one": "Tag",
+      "days_other": "Tage"
+    },
+    "durationUnitLabel": "Einheit"
   },
   "triggers": {
     "ticket_created": "Ein Ticket wird erstellt",
     "customer_replied": "Der Kunde antwortet",
     "agent_replied": "Ein Agent antwortet",
     "ticket_updated": "Ein Ticket wird aktualisiert",
-    "call_ended": "Ein Anruf endet"
+    "call_ended": "Ein Anruf endet",
+    "time": "Zeit vergeht"
   },
   "triggersShort": {
     "ticket_created": "Ticket erstellt",
     "customer_replied": "Kunde hat geantwortet",
     "agent_replied": "Agent hat geantwortet",
     "ticket_updated": "Ticket aktualisiert",
-    "call_ended": "Anruf beendet"
+    "call_ended": "Anruf beendet",
+    "time": "Zeit vergangen"
   },
   "fields": {
     "subject": "Betreff",
@@ -418,7 +445,11 @@
     "call_missed_reason": "Grund des verpassten Anrufs",
     "call_line": "Leitung des Anrufs",
     "call_tag": "Label des Anrufs",
-    "time": "Geschäftszeiten"
+    "time": "Geschäftszeiten",
+    "hours_since_update": "Zeit seit letzter Änderung",
+    "hours_since_status": "Zeit im aktuellen Status",
+    "hours_since_customer_reply": "Zeit seit Antwort des Kunden",
+    "hours_since_agent_reply": "Zeit seit Antwort eines Agenten"
   },
   "ops": {
     "contains": "enthält",
@@ -430,6 +461,10 @@
     "lt": "ist unter",
     "any": "enthält eines von",
     "none": "enthält keines von"
+  },
+  "durationOps": {
+    "gt": "ist mehr als",
+    "lt": "ist weniger als"
   },
   "actionTypes": {
     "set_status": "Status setzen auf",
@@ -447,7 +482,8 @@
     "merge_into_open_ticket": "Mit dem offenen Ticket des Kontakts zusammenführen",
     "set_field": "Feld setzen",
     "set_reply_address": "Antwortadresse setzen",
-    "send_webhook": "Webhook senden"
+    "send_webhook": "Webhook senden",
+    "forward_email": "E-Mail weiterleiten an"
   },
   "unsaved": {
     "title": "Ohne Speichern verlassen?",

@@ -73,7 +73,7 @@ Add **Topics** to let visitors say what they need: the widget then asks "What ca
 
 Once a conversation has a team, the widget's header shows the team's name.
 
-To give each new chat to one teammate at once, with a pop-up on their screen, use [Live chats](/guides/triage-and-assignment/#live-chats) on the Assignment page.
+To give each new chat to one teammate at once, use [Live chats](/guides/triage-and-assignment/#live-chats) on the Assignment page.
 
 ## When you're closed
 
@@ -111,6 +111,52 @@ opendesk('on', 'conversation', ({ conversation_id }) => {
 });
 ```
 
+## TypeScript
+
+The widget's types are served next to it, at `https://app.opendesk.sh/widget/v1.d.ts`, or at `/widget/v1.d.ts` on your own domain when self-hosted. They type `window.opendesk` with every command the widget takes, its arguments, the languages and the events, so React, Next.js and other TypeScript projects need no `declare global` of their own.
+
+Save the file into your project, in a folder your `tsconfig.json` includes:
+
+```sh
+curl -o src/types/opendesk.d.ts https://app.opendesk.sh/widget/v1.d.ts
+```
+
+That is all: `window.opendesk` is typed everywhere, and a wrong command, a misspelled field or an unknown event fails the build. The file also exports the types it uses, such as `OpendeskIdentity`, for your own code. Importing one from it is enough to load the file when your `tsconfig.json` does not include its folder.
+
+```tsx
+'use client';
+
+import { useEffect } from 'react';
+import type { OpendeskIdentity } from '@/types/opendesk';
+
+export function SupportButton() {
+  return <button onClick={() => window.opendesk?.('open')}>Contact support</button>;
+}
+
+// identity comes from your server, with user_hash signed there.
+export function SupportIdentity({ identity }: { identity: OpendeskIdentity }) {
+  useEffect(() => {
+    window.opendesk?.('identify', identity);
+  }, [identity]);
+  return null;
+}
+
+export function signOut() {
+  window.opendesk?.('shutdown'); // forget the visitor before the next one uses this browser
+  // ...your own sign-out
+}
+```
+
+Callbacks are typed by event too: in `window.opendesk?.('on', 'conversation', ({ conversation_id }) => …)`, `conversation_id` is a string. Register a callback once, when your app starts, since the widget keeps each one until the page unloads.
+
+Calls made before the widget has loaded do nothing unless they are queued. To queue them, so the widget runs them once it loads, put this line before the snippet:
+
+```html
+<script>window.opendesk = window.opendesk || function () { (opendesk.q = opendesk.q || []).push(arguments) };</script>
+```
+
+The file follows the widget at `v1.js`: download it again when you want the newest commands.
+
 ## Verified and unverified visitors
 
 An email address a visitor types in the chat proves nothing on its own: anyone can type anyone's address. So when a visitor leaves their address in the widget's email form, opendesk emails them a link to confirm it, in their language and your brand's email design, and the chat shows them a note that the email went out. They keep chatting meanwhile. Nothing is blocked while they are unverified.
@@ -133,6 +179,14 @@ An email address a visitor types in the chat proves nothing on its own: anyone c
 - **Home screen**: the greeting and up to four suggested questions. A tap starts a conversation with that question. A returning visitor sees their conversations under them: open ones first, then finished ones, each newest first, six at most. A conversation solved or closed more than 30 days ago leaves the home screen; **See older conversations** opens all of them.
 - **Intro**: the line under the greeting when a visitor starts a new chat. Empty shows a translated default. Turn off **Welcome text in a new chat** to open new chats empty.
 - **Sound for new replies**: a soft chime while the visitor's tab is in the background.
+
+### Texts in more languages
+
+The widget's own words (buttons, hints, the empty-chat line) follow each visitor's language: the page's `data-lang` or `opendesk("locale", "nl")`, else their browser, else the brand's language. The texts you write follow it too once you write them in that language.
+
+Under **Languages**, click **Add language** and pick one. The tabs, and the switch beside each text section, pick the language the fields edit: the launcher label, the title and subtitle, the greeting, the intro, the suggestions, the topic labels and the away message. Each field shows the default text as its hint; a field left empty shows the default text to visitors in that language. A visitor whose language you have not added sees the default texts. The preview shows the language you are editing.
+
+The limits are the same in every language. Remove a language with its **×**; its texts go when you save. A greeting you never changed, and an empty intro, subtitle or away message, already show in the visitor's language without adding one.
 
 ### Change it from your own CSS
 
@@ -170,11 +224,19 @@ Set them on `:root`, or on the widget's host element, `[data-opendesk-widget]`.
 5. Visitors can attach files of up to 25 MB, unless **Let visitors send files** is off for the widget. Any file but programs and scripts is taken, or pick **Only these types**: images, documents, spreadsheets, presentations, audio and video, or ZIP archives. Each file is checked by its contents as well as its name, so a script renamed to `.png` is refused, and programs never get through.
 6. With **Let visitors send voice messages** on, a microphone button sits next to the message field. A visitor records up to the **Longest voice message** you pick (5 seconds to 5 minutes), listens back, then sends the recording or deletes it. Recording stops on its own at that length. Voice messages work with files turned off, and agents play them right in the conversation.
 
-While visitors wait with nobody assigned, a red row on top of **Inbox** in the sidebar says how many wait and for how long, and opens the longest wait. Someone who does not take chats can hide it for themselves: open **Customize sidebar**, then **Inbox**, and hide **Waiting chats**.
-
 If the brand's [help center](/guides/knowledge-base/) is published, the widget links to it so visitors can find answers on their own. Deleting a widget ends its visitor sessions; past conversations stay in the inbox.
 
 </Fold>
+
+## Waiting in chat
+
+If your team answers chats like email, an admin can go to **Settings → General → Conversations**, set **Waiting in chat** to **Off** and save. Chats still arrive as tickets. Assignment, handoffs, regular ticket notifications and replies to visitors work as before.
+
+Choose **Except AI handoffs** to keep live alerts for other chats. Once a bot hands a chat to the team, the chat stays quiet even if the visitor writes again.
+
+**All chats** is the default. Chats with live alerts show a wait timer. When nobody has picked one up, it moves to the top of **Unassigned** and the team sees a red banner and hears reminders. A chat assigned to you gets a **New chat** pop-up. With live alerts off you get the usual assignment notification.
+
+For a personal shortcut to the longest wait, turn on **Waiting chats** under **Customize sidebar → Inbox**. Hiding this row only changes your sidebar.
 
 ## Start a chat yourself
 

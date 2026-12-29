@@ -495,7 +495,9 @@
     "met": "Cumplido",
     "missed": "Incumplido",
     "over": "{{time}} de más",
-    "left": "{{time}} restante"
+    "left": "{{time}} restante",
+    "paused": "En pausa",
+    "pausedHint": "En pausa mientras el ticket espera al cliente. El reloj vuelve a correr cuando el ticket deja de estar pendiente o en espera."
   },
   "snooze": {
     "title": "Posponer",
@@ -574,6 +576,7 @@
     "procedureRan": "<b>{{who}}</b> ejecutó <b>{{name}}</b>",
     "procedureNothing": "<b>{{who}}</b> ejecutó <b>{{name}}</b>: nada que hacer",
     "procedureFailed": "<b>{{who}}</b> no pudo terminar <b>{{name}}</b>",
+    "viaProcedure": "con {{name}}",
     "aiSuggested": "<b>{{who}}</b> sugirió una respuesta",
     "aiSuggestedSent": "<b>{{who}}</b> envió la respuesta sugerida de {{ollie}}",
     "handoffCustomer": "El cliente pidió una persona",
@@ -692,6 +695,7 @@
     "chatReplyHere": "En el chat",
     "chatReplyAway": "En el chat · por correo si no la leen",
     "sendLater": "Enviar más tarde",
+    "saveShared": "Guardar como borrador compartido",
     "scheduleHint": "Elige un momento entre un minuto y un año a partir de ahora ({{zone}}).",
     "scheduleReply": "Programar respuesta",
     "sendDate": "Fecha de envío",
@@ -718,15 +722,27 @@
   },
   "sharedDraft": {
     "label": "Borrador compartido",
-    "inComposer": "Borrador de {{name}}, {{when}}",
-    "inComposerHint": "Edítalo y envíalo en tu nombre",
+    "inComposer": "Guardado por {{name}}, {{when}}",
+    "inComposerHint": "Edítalo y guárdalo de nuevo o envíalo en tu nombre",
     "waiting": "{{name}} dejó un borrador de respuesta, {{when}}",
+    "newer": "{{name}} guardó una versión más reciente, {{when}}",
+    "files_one": "{{count}} archivo",
+    "files_many": "{{count}} archivos",
+    "files_other": "{{count}} archivos",
     "use": "Usarlo",
+    "load": "Cargarla",
     "discard": "Descartar",
     "discardFailed": "No se pudo descartar el borrador",
     "replaceTitle": "¿Reemplazar lo que escribiste?",
     "replaceBody": "El borrador de {{name}} reemplaza lo que escribiste.",
-    "replaceConfirm": "Reemplazar"
+    "replaceConfirm": "Reemplazar",
+    "saved": "Guardado como borrador compartido",
+    "saveFailed": "No se pudo guardar el borrador compartido",
+    "replaceSharedTitle": "¿Reemplazar el borrador compartido?",
+    "replaceSharedBody": "{{name}} guardó un borrador compartido en este ticket. El tuyo lo reemplaza.",
+    "changedTitle": "Otra persona guardó este borrador",
+    "changedBody": "{{name}} guardó el borrador compartido después de que lo abrieras. Guarda el tuyo encima o conserva el suyo y cárgalo desde la barra sobre el cuadro de respuesta.",
+    "saveMine": "Guardar el mío"
   },
   "message": {
     "from": "Mensaje de {{name}}",
@@ -908,7 +924,9 @@
     "showEmpty_one": "Mostrar {{count}} campo vacío",
     "showEmpty_other": "Mostrar {{count}} campos vacíos",
     "showEmpty_many": "Mostrar {{count}} de campos vacíos",
-    "hideEmpty": "Ocultar los campos vacíos"
+    "hideEmpty": "Ocultar los campos vacíos",
+    "edit": "Editar",
+    "editName": "Editar {{name}}"
   },
   "labels": {
     "pickOne": "{{name}}, elige una",
@@ -930,6 +948,13 @@
     "said": "{{name}} respondió",
     "sure": "{{pct}}% seguro",
     "setThis": "{{name}} estableció esto"
+  },
+  "aiWorking": {
+    "triage": "{{name}} está clasificando este ticket",
+    "reply": "{{name}} está escribiendo una respuesta",
+    "running": "{{name}} está ejecutando {{label}}",
+    "busy": "{{name}} está trabajando en este ticket",
+    "summary": "{{name}} está resumiendo este ticket"
   },
   "suggest": {
     "title": "{{name}} sugiere",
@@ -1294,5 +1319,24 @@
     "send": "Enviar plantilla",
     "sent": "Plantilla enviada.",
     "error": "No se pudo enviar esta plantilla"
+  },
+  "procedureLog": {
+    "open_one": "{{count}} cambio",
+    "open_many": "{{count}} cambios",
+    "open_other": "{{count}} cambios",
+    "title": "Lo que hizo {{name}}",
+    "reply_to_customer": "Respondió al cliente",
+    "replyDrafted": "Escribió una respuesta sugerida",
+    "assign_ticket": "Asignado: {{detail}}",
+    "set_status": "Cambió el estado a {{detail}}",
+    "set_priority": "Cambió la prioridad a {{detail}}",
+    "add_note": "Dejó una nota interna",
+    "update_ticket": "Actualizó {{detail}}",
+    "tool": "Usó {{detail}}",
+    "outcome": {
+      "drafted": "espera a un compañero",
+      "asked": "pide permiso, queda para un compañero",
+      "refused": "no se hizo"
+    }
   }
 }

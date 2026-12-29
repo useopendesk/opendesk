@@ -163,10 +163,11 @@
       "save": "Save",
       "error": "Couldn't change the key's bot"
     },
+    "notes": "Add notes",
     "organize": {
       "label": "Organize mail",
       "accounts": "Mail accounts",
-      "hint": "Choose where this key can archive conversations and move them into existing folders.",
+      "hint": "Choose which accounts the key can use for notes or organizing mail. Adding notes alone gives no access to read or send mail.",
       "required": "Choose at least one mail account.",
       "noAccounts": "No mail accounts are available.",
       "loadError": "Mail accounts could not be loaded.",
@@ -188,6 +189,7 @@
         "changelog": "Changelog",
         "wiki": "Wiki",
         "settings": "Settings",
+        "members": "Members",
         "realtime": "Realtime",
         "collab": "Collab"
       },
@@ -199,12 +201,14 @@
         "subscribe": "live events (subscribe)",
         "draft": "drafts replies as you",
         "organize": "organizes mail",
+        "notes": "adds internal notes",
         "draftOrganize": "drafts replies and organizes mail"
       },
       "word": {
         "subscribe": "subscribe",
         "draft": "drafts as you",
         "organize": "organize",
+        "notes": "add notes",
         "draftOrganize": "draft and organize"
       },
       "full": "Full access",
@@ -534,7 +538,24 @@
     "previewLabel": "Live widget preview",
     "previewFailed": "The preview couldn't load. Your settings still save as usual.",
     "previewHint": "This is the real widget with your unsaved changes. Try it: type, tap a suggestion, open a chat.",
-    "previewHidden": "The widget is hidden on your site. Turn on Show the widget to put it back."
+    "previewHidden": "The widget is hidden on your site. Turn on Show the widget to put it back.",
+    "languages": "Languages",
+    "languagesHint": "Write the widget's texts in more languages. A visitor sees the texts in their language, and the default texts in any other.",
+    "languageDefault": "Default",
+    "languageAdd": "Add language",
+    "languageSearch": "Search languages",
+    "languageRemove": "Remove {{name}}",
+    "languageEditing": "Language of the texts",
+    "languageProblem": "A text in this language needs fixing",
+    "languageNone": "Only the default texts. Add a language to write the texts in it.",
+    "languageDefaultHint": "The default texts show in every language without its own.",
+    "languageFallback": "Editing the texts in {{name}}. A field left empty shows the default text.",
+    "suggestionsLanguageHint": "Suggestions in {{name}}. Without any, the default suggestions show.",
+    "topicLabelIn": "Label of {{topic}}",
+    "topicLabelsHint": "A label left empty shows the default one.",
+    "topicLabelsNone": "No topics yet. Add them in the default language first.",
+    "topicLabelsSaveFirst": "Save new topics to write their labels in this language.",
+    "suggestionsLanguageEmpty": "None of its own. The default suggestions show."
   },
   "integrations": {
     "title": "Integrations",
@@ -621,6 +642,16 @@
       "oauthHint": "You'll sign in to {{name}} and come back here. The sign-in is shared by the workspace.",
       "leaving": "Opening {{name}}…",
       "approval": "Ollie only looks things up on its own. Anything that creates or changes something waits for the person who asked to approve it."
+    },
+    "actor": {
+      "label": "Who Ollie acts as",
+      "app": "Act as the app",
+      "appHint": "What Ollie creates in {{name}} shows as Ollie, not as you, and keeps working if you leave the team.",
+      "user": "Act as me",
+      "userHint": "What Ollie does in {{name}} shows your name.",
+      "badge": "Acts as the app",
+      "switchToApp": "Act as the app instead",
+      "switchToUser": "Act as me instead"
     },
     "custom": {
       "add": "Add by URL",

@@ -397,6 +397,47 @@ func TestAPISidebarWithoutCollab(t *testing.T) {
 	}
 }
 
+func TestTeamMailInbox(t *testing.T) {
+	w := newWorld(t)
+	admin := w.team("Admin", w.agent)
+	sales := w.team("Sales", w.agent)
+	other := w.team("Other", w.agent2)
+	seed := func(subject, visibility string, audience Audience) uuid.UUID {
+		a := w.account(w.agent2, ProviderGoogle, visibility, audience)
+		id, _ := w.seedThread(a, subject, w.folder(a, RoleInbox))
+		return id
+	}
+	both := seed("Shared with both", VisibilityShared, Audience{TeamIDs: []uuid.UUID{admin, sales}})
+	one := seed("Admin only", VisibilityShared, Audience{TeamIDs: []uuid.UUID{admin}})
+	seed("Everybody", VisibilityShared, Audience{Everyone: true})
+	seed("Other team", VisibilityShared, Audience{TeamIDs: []uuid.UUID{other}})
+	personal := w.account(w.agent, ProviderGoogle, VisibilityPrivate, Audience{})
+	w.seedThread(personal, "Personal mail", w.folder(personal, RoleInbox))
+
+	base := w.api(w.agent).URL + "/v1/collab/threads?team_id="
+	for _, tc := range []struct {
+		query string
+		want  []uuid.UUID
+	}{
+		{admin.String(), []uuid.UUID{both, one}},
+		{sales.String(), []uuid.UUID{both}},
+		{"mine", []uuid.UUID{both, one}},
+		{"mine&q=Admin", []uuid.UUID{one}},
+		{other.String(), nil},
+		{admin.String() + "&account_id=" + personal.ID.String(), nil},
+	} {
+		var page httpx.Page[MailThread]
+		if st := doJSON(t, "GET", base+tc.query, nil, &page); st != 200 || len(page.Data) != len(tc.want) {
+			t.Fatalf("team inbox %s: %d, got %d threads, want %d", tc.query, st, len(page.Data), len(tc.want))
+		}
+		for _, thread := range page.Data {
+			if !slices.Contains(tc.want, thread.ID) {
+				t.Fatalf("team inbox %s: unexpected conversation %q", tc.query, thread.Subject)
+			}
+		}
+	}
+}
+
 func TestAPIThreadListBoxesAndPages(t *testing.T) {
 	w := newWorld(t)
 	a := w.account(w.agent, ProviderGoogle, VisibilityPrivate, Audience{})
@@ -1306,6 +1347,32 @@ func TestAPISidebarPinsAllInboxes(t *testing.T) {
 	w.account(w.agent2, ProviderGoogle, VisibilityPrivate, Audience{})
 	if st := doJSON(t, "GET", b.URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || len(prefs.Pinned) != 0 || len(prefs.AutoPins) != 1 {
 		t.Fatalf("hidden: %d %+v", st, prefs)
+	}
+}
+
+// TestAPISidebarStarter: a member who never arranged their sidebar starts without the wiki
+// home's row while the workspace has Pages on, and with it while Pages is off; a saved sidebar
+// keeps the row as it was.
+func TestAPISidebarStarter(t *testing.T) {
+	w := newWorld(t)
+	srv := w.api(w.agent)
+	var prefs SidebarPrefs
+	if st := doJSON(t, "GET", srv.URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || !slices.Equal(prefs.Hidden, []string{"page:wiki"}) {
+		t.Fatalf("starter with Pages: %d %v", st, prefs.Hidden)
+	}
+	// A saved sidebar that shows the wiki row keeps it.
+	saved := defaultSidebar()
+	saved.Hidden = []string{"section:views"}
+	if st := doJSON(t, "PUT", srv.URL+"/v1/collab/sidebar", saved, nil); st != 200 {
+		t.Fatalf("put: %d", st)
+	}
+	if st := doJSON(t, "GET", srv.URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || !slices.Equal(prefs.Hidden, []string{"section:views"}) {
+		t.Fatalf("saved: %d %v", st, prefs.Hidden)
+	}
+	// With Pages off the wiki is the home for pages, so its row starts shown.
+	mustExec(t, w.d, `UPDATE workspaces SET settings = settings || '{"pages_enabled": false}' WHERE id = $1`, w.wid)
+	if st := doJSON(t, "GET", w.api(w.agent2).URL+"/v1/collab/sidebar", nil, &prefs); st != 200 || len(prefs.Hidden) != 0 {
+		t.Fatalf("starter without Pages: %d %v", st, prefs.Hidden)
 	}
 }
 

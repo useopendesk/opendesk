@@ -62,6 +62,7 @@ export function useSidebarItems() {
           { key: "box:shared", label: t("box.shared"), icon: boxIcon.shared, hideId: hid.box("shared"), pin: { kind: "box", id: "shared" }, badge: mailBadge("box:shared") },
           { key: "box:assigned", label: t("box.assigned"), icon: boxIcon.assigned, hideId: hid.box("assigned"), pin: { kind: "box", id: "assigned" }, badge: mailBadge("box:assigned") },
           { key: "box:mentions", label: t("box.mentions"), icon: boxIcon.mentions, hideId: hid.box("mentions"), pin: { kind: "box", id: "mentions" }, badge: mailBadge("box:mentions") },
+          { key: "box:drafts", label: t("box.drafts"), icon: boxIcon.drafts, hideId: hid.box("drafts"), pin: { kind: "box", id: "drafts" }, badge: mailBadge("box:drafts") },
           ...ACCOUNT_BOXES.map((b) => ({ key: `every:${b}`, label: t(`box.${b}`), icon: boxIcon[b], hideId: hid.folder(b), note: t("customize.everyAccount") })),
         ];
         for (const a of accounts ?? []) {
@@ -145,7 +146,7 @@ export function useSidebarItems() {
         return [
           { key: "contacts", label: tShell("nav.contacts"), icon: <Users />, hideId: hid.page("contacts"), row: { kind: "page", id: "contacts" } },
           { key: "knowledge", label: tShell("nav.kb"), icon: <BookOpen />, hideId: hid.page("knowledge"), row: { kind: "page", id: "knowledge" } },
-          { key: "wiki", label: tShell("nav.wiki"), icon: <NotebookText />, hideId: hid.page("wiki"), row: { kind: "page", id: "wiki" } },
+          { key: "wiki", label: tShell("nav.wiki"), icon: <NotebookText />, hideId: hid.page("wiki"), row: { kind: "page", id: "wiki" }, note: t("customize.wikiNote") },
           { key: "reports", label: tShell("nav.reports"), icon: <BarChart3 />, hideId: hid.page("reports"), row: { kind: "page", id: "reports" } },
         ];
     }

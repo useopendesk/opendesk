@@ -289,7 +289,10 @@
     "businessHoursHint": "Le décompte s’arrête en dehors des heures ouvrées et les jours de fermeture.",
     "businessHoursOff": "Les heures ouvrées sont désactivées. Chaque minute compte jusqu’à leur activation.",
     "businessHoursLink": "Définir les heures ouvrées",
-    "businessHoursBadge": "Heures ouvrées"
+    "businessHoursBadge": "Heures ouvrées",
+    "pauseWhileWaiting": "Mettre en pause pendant l’attente du client",
+    "pauseWhileWaitingHint": "Le décompte s’arrête tant qu’un ticket est en attente ou en pause. Quand il reprend, les échéances sont repoussées du temps d’attente.",
+    "pausesBadge": "En pause pendant l’attente"
   },
   "automations": {
     "reorderAria": "Réorganiser {{name}}. Maintenez Alt et appuyez sur les touches fléchées pour déplacer cet élément.",
@@ -345,7 +348,11 @@
     "enabled": "Automatisation activée",
     "when": "Quand",
     "trigger": "Déclencheur",
-    "ifAll": "Si toutes ces conditions sont remplies",
+    "matchBefore": "Si",
+    "matchAll": "chacune",
+    "matchAny": "l’une",
+    "matchAfter": "de ces conditions est remplie",
+    "matchLabel": "Comment les conditions se combinent",
     "everyTicket": "Pour chaque ticket",
     "noConditions": "Aucune condition : les actions s’exécutent à chaque fois.",
     "then": "Alors",
@@ -355,6 +362,7 @@
     "removeAction": "Supprimer l’action",
     "if": "Si",
     "and": "et",
+    "or": "ou",
     "do": "Faire",
     "field": "Champ",
     "operator": "Opérateur",
@@ -392,7 +400,10 @@
       "phrases": "Une liste compte de 1 à 100 expressions, une par ligne, de 500 caractères au plus chacune.",
       "mergeTrigger": "La fusion dans le ticket ouvert du contact ne s’exécute qu’à la création d’un ticket.",
       "procedureTrigger": "Ollie ne peut pas exécuter de procédure quand un ticket est mis à jour. Choisissez un autre déclencheur.",
-      "callTrigger": "Les conditions d’appel demandent le déclencheur Un appel se termine."
+      "callTrigger": "Les conditions d’appel demandent le déclencheur Un appel se termine.",
+      "durationTrigger": "Les conditions de temps ont besoin du déclencheur Le temps passe.",
+      "timeWait": "Une automatisation temporelle a besoin d’une condition avec est supérieur à, par exemple Temps depuis la dernière modification est supérieur à 3 jours.",
+      "timeDecide": "Les questions oui/non à Ollie ne s’exécutent pas avec le déclencheur Le temps passe."
     },
     "chooseSeverity": "Choisir une gravité",
     "noSeverity": "Aucune gravité",
@@ -401,24 +412,42 @@
     "chooseLine": "Choisir une ligne",
     "chooseWebhook": "Choisir un webhook",
     "sendWebhookHint": "Envoie ce ticket au webhook une fois par exécution, quels que soient les événements auxquels il est abonné.",
+    "forwardTo": "À",
+    "forwardFiles": "Joindre ses fichiers",
+    "forwardNote": "Note au-dessus de l’e-mail",
+    "forwardNotePlaceholder": "Une note au-dessus de l’e-mail transféré (facultatif)",
+    "forwardHint": "Transfère l’e-mail du client dans une conversation parallèle depuis l’adresse du ticket. Les réponses y reviennent et le client ne voit rien. L’e-mail et ses fichiers partent vers ces adresses, hors de votre espace de travail.",
     "webhookOff": "Désactivé",
     "webhookUnverified": "Non vérifié",
     "manageWebhooks": "Gérer les webhooks",
-    "newWebhook": "Nouveau webhook"
+    "newWebhook": "Nouveau webhook",
+    "timeHint": "Vérifié toutes les quelques minutes. S’exécute une fois par ticket jusqu’à ce que le ticket change à nouveau.",
+    "assignNobody": "Personne (retirer l’attribution)",
+    "durationUnit": {
+      "hours_one": "heure",
+      "hours_many": "heures",
+      "hours_other": "heures",
+      "days_one": "jour",
+      "days_many": "jours",
+      "days_other": "jours"
+    },
+    "durationUnitLabel": "Unité"
   },
   "triggers": {
     "ticket_created": "Un ticket est créé",
     "customer_replied": "Le client répond",
     "agent_replied": "Un agent répond",
     "ticket_updated": "Un ticket est mis à jour",
-    "call_ended": "Un appel se termine"
+    "call_ended": "Un appel se termine",
+    "time": "Le temps passe"
   },
   "triggersShort": {
     "ticket_created": "Ticket créé",
     "customer_replied": "Réponse du client",
     "agent_replied": "Réponse d’un agent",
     "ticket_updated": "Ticket mis à jour",
-    "call_ended": "Appel terminé"
+    "call_ended": "Appel terminé",
+    "time": "Temps écoulé"
   },
   "fields": {
     "subject": "Objet",
@@ -441,7 +470,11 @@
     "call_line": "Ligne de l’appel",
     "call_tag": "Étiquette de l’appel",
     "assignee_id": "Responsable",
-    "time": "Heures d’ouverture"
+    "time": "Heures d’ouverture",
+    "hours_since_update": "Temps depuis la dernière modification",
+    "hours_since_status": "Temps dans le statut actuel",
+    "hours_since_customer_reply": "Temps depuis la réponse du client",
+    "hours_since_agent_reply": "Temps depuis la réponse d’un agent"
   },
   "ops": {
     "contains": "contient",
@@ -453,6 +486,10 @@
     "lt": "est inférieur à",
     "any": "contient l’un de",
     "none": "ne contient aucun de"
+  },
+  "durationOps": {
+    "gt": "est supérieur à",
+    "lt": "est inférieur à"
   },
   "actionTypes": {
     "set_status": "Définir le statut sur",
@@ -470,7 +507,8 @@
     "merge_into_open_ticket": "Fusionner dans le ticket ouvert du contact",
     "set_field": "Définir un champ",
     "set_reply_address": "Définir l’adresse de réponse",
-    "send_webhook": "Envoyer un webhook"
+    "send_webhook": "Envoyer un webhook",
+    "forward_email": "Transférer l’e-mail à"
   },
   "unsaved": {
     "title": "Quitter sans enregistrer ?",

@@ -50,6 +50,7 @@ type Mailbox = {
   created_at: string;
   trusted_form_senders: string[];
   keep_automatic_mail: boolean;
+  reply_all: boolean;
 };
 ```
 
@@ -119,6 +120,17 @@ curl -X PATCH https://api.opendesk.sh/v1/mailboxes/0192f0c4-... \
   -H "Authorization: Bearer od_live_..." \
   -H "Content-Type: application/json" \
   -d '{ "keep_automatic_mail": true }'
+```
+
+## Reply all by default
+
+Turn on `reply_all` and a new reply on the mailbox's tickets starts as Reply all in the app: its Cc holds everyone else the customer's latest email named, never your own addresses or aliases. The agent can still remove people or switch back to a plain reply. The setting changes only how the reply box starts; a reply sent through the API goes to the `to`, `cc` and `bcc` it names.
+
+```sh
+curl -X PATCH https://api.opendesk.sh/v1/mailboxes/0192f0c4-... \
+  -H "Authorization: Bearer od_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "reply_all": true }'
 ```
 
 ## Create a mailbox
@@ -209,7 +221,7 @@ A send-only connection cannot read the mailbox: forward its mail to `forwarding_
 
 ## Inbound email
 
-`POST /v1/inbound/email?to=<recipient>` accepts a raw RFC 822 message as the body and returns `202`. Each request is signed with the server's `INBOUND_SECRET`: `OD-Inbound-Signature: t=<unix seconds>,v1=<hex>`, where the hex is the HMAC-SHA256 of `<t>.<recipient>.<envelope sender>.` followed by the raw message. A signature older than five minutes is refused. This is what the Cloudflare Email Worker sends; self-hosters can call it from their own mail pipeline. See [Email setup](/self-hosting/email/).
+`POST /v1/inbound/email?to=<recipient>` accepts a raw RFC 822 message as the body and returns `202`. Each request is signed with the server's `INBOUND_SECRET`: `OD-Inbound-Signature: t=<unix seconds>,v1=<hex>`, where the hex is the HMAC-SHA256 of `<t>.<recipient>.<envelope sender>.` followed by the raw message. A signature older than five minutes is refused. This is what opendesk's own mail relays send; self-hosters can call it from their own mail pipeline. See [Email setup](/self-hosting/email/).
 
 ```sh
 TO="acme-x7k2@in.example.com"; FROM="sender@example.com"; T=$(date +%s)

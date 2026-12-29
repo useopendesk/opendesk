@@ -213,11 +213,13 @@ func CreateTicket(ctx context.Context, tx pgx.Tx, nt NewTicket) (Ticket, error) 
 	id := ids.New()
 	_, err = tx.Exec(ctx, `INSERT INTO tickets (id, workspace_id, number, subject, status, priority, channel,
 		mailbox_id, contact_id, assignee_id, team_id, custom, fields, severity,
-		brand_id, widget_id, origin_mailbox_id, received_at, page_url, routed, created_at, updated_at, last_message_at)
+		brand_id, widget_id, origin_mailbox_id, received_at, page_url, routed, created_at, updated_at, last_message_at, solved_at, closed_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
-			COALESCE($21, now()), COALESCE($21, now()), COALESCE($21, now()))`,
+			COALESCE($21, now()), COALESCE($21, now()), COALESCE($21, now()),
+			CASE WHEN NOT $22 AND $5 IN ('solved', 'closed') THEN now() END,
+			CASE WHEN NOT $22 AND $5 = 'closed' THEN now() END)`,
 		id, nt.WorkspaceID, number, subject, nt.Status, nt.Priority, nt.Channel, nt.MailboxID, nt.ContactID, nt.AssigneeID, nt.TeamID, nt.Custom, nt.Fields, nt.Severity,
-		brandID, nt.WidgetID, nt.OriginMailboxID, strings.ToLower(strings.TrimSpace(nt.ReceivedAt)), truncateRunes(nt.PageURL, 500), nt.Routed, created)
+		brandID, nt.WidgetID, nt.OriginMailboxID, strings.ToLower(strings.TrimSpace(nt.ReceivedAt)), truncateRunes(nt.PageURL, 500), nt.Routed, created, nt.Imported)
 	if err != nil {
 		return Ticket{}, fmt.Errorf("insert ticket: %w", err)
 	}
@@ -402,16 +404,19 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 	if len(nm.AttachmentIDs) > 0 {
 		// An agent's or visitor's upload goes only on their own message, or on the one a
 		// member records in a contact's name, and never one a knowledge base article or
-		// changelog entry holds (its help center serves it).
+		// changelog entry holds (its help center serves it). The files of the ticket's shared
+		// draft go on the team's message that sends them, whoever staged them.
 		uploader := nm.AuthorUserID
 		if nm.RecordedBy != nil {
 			uploader = nm.RecordedBy
 		}
-		if _, err := tx.Exec(ctx, `UPDATE attachments SET message_id = $1 WHERE workspace_id = $2 AND id = ANY($3) AND message_id IS NULL
-			AND kb_article_id IS NULL AND changelog_entry_id IS NULL
-			AND (uploaded_by IS NULL OR uploaded_by IS NOT DISTINCT FROM $4)
-			AND (uploaded_by_contact_id IS NULL OR uploaded_by_contact_id IS NOT DISTINCT FROM $5)`,
-			id, nm.WorkspaceID, nm.AttachmentIDs, uploader, nm.AuthorContactID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE attachments a SET message_id = $1 WHERE a.workspace_id = $2 AND a.id = ANY($3) AND a.message_id IS NULL
+			AND a.kb_article_id IS NULL AND a.changelog_entry_id IS NULL
+			AND ((a.uploaded_by IS NULL OR a.uploaded_by IS NOT DISTINCT FROM $4)
+				AND (a.uploaded_by_contact_id IS NULL OR a.uploaded_by_contact_id IS NOT DISTINCT FROM $5)
+				OR $6 AND EXISTS (SELECT 1 FROM ticket_drafts td WHERE td.workspace_id = a.workspace_id AND td.ticket_id = $7
+					AND a.id = ANY(td.attachment_ids)))`,
+			id, nm.WorkspaceID, nm.AttachmentIDs, uploader, nm.AuthorContactID, nm.Direction == "outbound", nm.TicketID); err != nil {
 			return Message{}, fmt.Errorf("link attachments: %w", err)
 		}
 	}
@@ -445,6 +450,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 		}
 		if newStatus != status {
 			changes = append(changes, "status")
+			if err := syncSLAPause(ctx, tx, nm.WorkspaceID, nm.TicketID, &changes); err != nil {
+				return Message{}, err
+			}
 			if _, err := LogActivity(ctx, tx, nm.WorkspaceID, nm.TicketID, "contact", nil, "status_changed",
 				map[string]any{"from": status, "to": newStatus}); err != nil {
 				return Message{}, err
@@ -479,6 +487,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 					return Message{}, err
 				}
 				changes = append(changes, "status")
+				if err := syncSLAPause(ctx, tx, nm.WorkspaceID, nm.TicketID, &changes); err != nil {
+					return Message{}, err
+				}
 				if _, err := LogActivity(ctx, tx, nm.WorkspaceID, nm.TicketID, "system", nil, "status_changed",
 					map[string]any{"from": status, "to": StatusOpen, "reason": "thread_replied", "message_id": id.String()}); err != nil {
 					return Message{}, err

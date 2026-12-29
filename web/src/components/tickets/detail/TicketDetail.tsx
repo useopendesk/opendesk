@@ -29,7 +29,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
 import { copyText } from "@/components/ui/copy-button";
-import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaState, StatusPill, TicketNumber } from "../bits";
+import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "../bits";
 import { useOllieNote } from "../ollie";
 import { aiDecisions } from "@/lib/decisions";
 import type { Message, Thread, Ticket, TicketStatus } from "@/lib/api/types";
@@ -54,6 +54,7 @@ import { SnoozeMenu } from "./SnoozeMenu";
 import { readPanel, savePanel } from "./panel";
 import { useVisitorPresence, VisitorPresenceBar } from "./VisitorPresence";
 import { useChatVerification } from "@/components/contacts/VerificationBadge";
+import { AIWorkingLine } from "../AIWorking";
 
 const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 
@@ -68,6 +69,7 @@ function SubjectEditor({ value, onSave, disabled }: { value: string; onSave: (v:
         className={cn("min-w-0 truncate text-[14px] font-semibold tracking-[-0.01em]", !disabled && "-mx-1 cursor-text rounded-sm px-1 transition-colors hover:bg-hover")}
         onClick={() => !disabled && setEditing(true)}
         title={disabled ? value : t("detail.editSubject")}
+        dir="auto"
         data-ph-mask
       >
         {value || t("row.noSubject")}
@@ -92,6 +94,7 @@ function SubjectEditor({ value, onSave, disabled }: { value: string; onSave: (v:
           setEditing(false);
         }
       }}
+      dir="auto"
       aria-label={t("detail.subject")}
       className="-mx-1 h-7 min-w-0 flex-1 rounded-sm border border-line bg-surface px-1 text-[14px] font-semibold tracking-[-0.01em] outline-none focus:border-fg-4 focus:shadow-[0_0_0_3px_var(--focus)]"
     />
@@ -514,6 +517,7 @@ export default function TicketDetail({
             threadActions={threadActions}
             visitorReadAt={t?.channel === "chat" ? (t.visitor_read_at ?? null) : undefined}
           />
+          {t && <AIWorkingLine ticket={t} className={canEdit ? undefined : "pb-3"} />}
           {t && canEdit && <Composer ref={composer} ticket={t} onSent={onSent && ((status, heldMs) => !refused(status) && onSent(t, status, heldMs))} />}
         </div>
         {panel && (
@@ -604,8 +608,7 @@ export function HeaderPills({ t, bar }: { t: Ticket; bar: boolean }) {
   const { t: tr } = useTranslation("inbox");
   const display = useDisplay();
   const teamsCtx = useTeamsCtx();
-  const sla = slaState(t);
-  const late = !!sla && sla.state !== "on_track";
+  const late = slaAtRisk(slaState(t));
   if (bar && !late && !t.spam) return null;
   return (
     <span className="hidden shrink-0 items-center gap-1.5 md:flex" data-header-pills>

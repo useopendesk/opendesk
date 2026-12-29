@@ -289,7 +289,10 @@
     "businessHoursHint": "El reloj se pausa fuera de las horas hábiles y en los feriados.",
     "businessHoursOff": "Las horas hábiles están desactivadas, así que cada minuto cuenta hasta que las actives.",
     "businessHoursLink": "Definir horas hábiles",
-    "businessHoursBadge": "Horas hábiles"
+    "businessHoursBadge": "Horas hábiles",
+    "pauseWhileWaiting": "Pausar mientras se espera al cliente",
+    "pauseWhileWaitingHint": "El reloj se detiene mientras un ticket está pendiente o en espera. Cuando vuelve a correr, los vencimientos se retrasan el tiempo que esperó.",
+    "pausesBadge": "Se pausa en espera"
   },
   "automations": {
     "reorderAria": "Reordenar {{name}}. Mantén Alt y usa las flechas para moverla.",
@@ -345,7 +348,11 @@
     "enabled": "Automatización activada",
     "when": "Cuándo",
     "trigger": "Disparador",
-    "ifAll": "Si todo esto coincide",
+    "matchBefore": "Si",
+    "matchAll": "cada una",
+    "matchAny": "alguna",
+    "matchAfter": "de estas condiciones se cumple",
+    "matchLabel": "Cómo se combinan las condiciones",
     "everyTicket": "Para cada ticket",
     "noConditions": "Sin condiciones: las acciones se ejecutan siempre.",
     "then": "Entonces",
@@ -355,6 +362,7 @@
     "removeAction": "Quitar acción",
     "if": "Si",
     "and": "y",
+    "or": "o",
     "do": "Hacer",
     "field": "Campo",
     "operator": "Operador",
@@ -392,7 +400,10 @@
       "phrases": "Una lista de frases lleva de 1 a 100 frases, una por línea, de hasta 500 caracteres cada una.",
       "mergeTrigger": "Fusionar con el ticket abierto del contacto solo se ejecuta cuando se crea un ticket.",
       "procedureTrigger": "Ollie no puede ejecutar un procedimiento cuando se actualiza un ticket. Elige otro disparador.",
-      "callTrigger": "Las condiciones de llamada necesitan el disparador Termina una llamada."
+      "callTrigger": "Las condiciones de llamada necesitan el disparador Termina una llamada.",
+      "durationTrigger": "Las condiciones de tiempo necesitan el disparador Pasa el tiempo.",
+      "timeWait": "Una automatización por tiempo necesita una condición con es más de, como Tiempo desde el último cambio es más de 3 días.",
+      "timeDecide": "Las preguntas de sí o no a Ollie no se ejecutan con el disparador Pasa el tiempo."
     },
     "chooseSeverity": "Elige una severidad",
     "noSeverity": "Sin severidad",
@@ -401,24 +412,42 @@
     "chooseLine": "Elige una línea",
     "chooseWebhook": "Elige un webhook",
     "sendWebhookHint": "Envía este ticket al webhook una vez por ejecución, sin importar los eventos a los que esté suscrito.",
+    "forwardTo": "Para",
+    "forwardFiles": "Enviar sus archivos",
+    "forwardNote": "Nota sobre el correo",
+    "forwardNotePlaceholder": "Una nota sobre el correo reenviado (opcional)",
+    "forwardHint": "Reenvía el correo del cliente en una conversación lateral desde la dirección del ticket. Las respuestas vuelven a ella y el cliente no ve nada. El correo y sus archivos van a estas direcciones fuera de tu espacio de trabajo.",
     "webhookOff": "Desactivado",
     "webhookUnverified": "Sin verificar",
     "manageWebhooks": "Gestionar webhooks",
-    "newWebhook": "Nuevo webhook"
+    "newWebhook": "Nuevo webhook",
+    "timeHint": "Se comprueba cada pocos minutos. Se ejecuta una vez por ticket hasta que el ticket vuelva a cambiar.",
+    "assignNobody": "Nadie (quitar asignación)",
+    "durationUnit": {
+      "hours_one": "hora",
+      "hours_many": "horas",
+      "hours_other": "horas",
+      "days_one": "día",
+      "days_many": "días",
+      "days_other": "días"
+    },
+    "durationUnitLabel": "Unidad"
   },
   "triggers": {
     "ticket_created": "Se crea un ticket",
     "customer_replied": "El cliente responde",
     "agent_replied": "Un agente responde",
     "ticket_updated": "Se actualiza un ticket",
-    "call_ended": "Termina una llamada"
+    "call_ended": "Termina una llamada",
+    "time": "Pasa el tiempo"
   },
   "triggersShort": {
     "ticket_created": "Ticket creado",
     "customer_replied": "El cliente respondió",
     "agent_replied": "El agente respondió",
     "ticket_updated": "Ticket actualizado",
-    "call_ended": "Llamada terminada"
+    "call_ended": "Llamada terminada",
+    "time": "Pasó el tiempo"
   },
   "fields": {
     "subject": "Asunto",
@@ -441,7 +470,11 @@
     "call_missed_reason": "Motivo de la llamada perdida",
     "call_line": "Línea de la llamada",
     "call_tag": "Etiqueta de la llamada",
-    "time": "Horas hábiles"
+    "time": "Horas hábiles",
+    "hours_since_update": "Tiempo desde el último cambio",
+    "hours_since_status": "Tiempo en el estado actual",
+    "hours_since_customer_reply": "Tiempo desde la respuesta del cliente",
+    "hours_since_agent_reply": "Tiempo desde la respuesta de un agente"
   },
   "ops": {
     "contains": "contiene",
@@ -453,6 +486,10 @@
     "lt": "es menor que",
     "any": "contiene alguno de",
     "none": "no contiene ninguno de"
+  },
+  "durationOps": {
+    "gt": "es más de",
+    "lt": "es menos de"
   },
   "actionTypes": {
     "set_status": "Definir el estado como",
@@ -470,7 +507,8 @@
     "merge_into_open_ticket": "Fusionar con el ticket abierto del contacto",
     "set_field": "Definir campo",
     "set_reply_address": "Definir la dirección de respuesta",
-    "send_webhook": "Enviar webhook"
+    "send_webhook": "Enviar webhook",
+    "forward_email": "Reenviar el correo a"
   },
   "unsaved": {
     "title": "¿Salir sin guardar?",
