@@ -31,7 +31,7 @@ export function Labels({ labels, max = 2, className }: { labels: LabelRef[]; max
   return (
     <span className={cn("flex min-w-0 items-center gap-1", className)}>
       {shown.map((l) => (
-        <TagChip key={l.id} name={l.name} color={l.color} className="min-w-0 shrink" />
+        <TagChip key={l.id} name={l.name} color={l.color} />
       ))}
       {labels.length > shown.length && <span dir="ltr" className="mono shrink-0 text-[10.5px] text-fg-4">+{labels.length - shown.length}</span>}
     </span>

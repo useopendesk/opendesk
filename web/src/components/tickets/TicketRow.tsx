@@ -375,10 +375,10 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
           </span>
           <span className="flex min-w-0 flex-1 items-center gap-2">
             {severity}
-            <span className={cn("min-w-0 max-w-[60%] truncate text-[13px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
+            <span className={cn("max-w-[60%] shrink-0 truncate text-[13px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
               {subject}
             </span>
-            {wait && <Labels labels={t.tags} />}
+            {wait && <Labels labels={t.tags} className="shrink-0" />}
             {chips}
             <Viewers ticketId={t.id} bare={handledLive} />
             <AIWorkingMark ticket={t} />
@@ -393,7 +393,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
               )}
               {t.last_message_preview}
             </span>
-            {received && <span className="flex min-w-0 max-w-[180px]">{received}</span>}
+            {received && <span className="flex max-w-[180px] shrink-0">{received}</span>}
           </span>
           {end}
         </div>

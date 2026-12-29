@@ -26,7 +26,7 @@ export function THead({ children }: { children: ReactNode }) {
 
 export function TH({ children, className, align }: { children?: ReactNode; className?: string; align?: "right" }) {
   return (
-    <th scope="col" className={cn("h-8 whitespace-nowrap px-3 text-[11px] font-medium text-fg-3 first:ps-4 last:pe-4 md:first:ps-6 md:last:pe-6", align === "right" && "text-end", className)}>
+    <th scope="col" className={cn("h-8 whitespace-nowrap px-3 text-[11px] font-medium text-fg-3 first:ps-4 last:pe-4 md:first:ps-6 md:last:pe-6", align === "right" ? "text-end" : "text-start", className)}>
       {children}
     </th>
   );

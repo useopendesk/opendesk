@@ -642,6 +642,8 @@
     -moz-appearance: textfield;
     appearance: textfield;
   }
+  /* Browsers centre a header cell unless its row asks for a side by name, and "start" is no side. */
+  tr.text-start > th { text-align: inherit; }
 }
 
 @layer components {

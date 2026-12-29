@@ -230,7 +230,7 @@ export function DayRow({
 
   return (
     <div className="flex flex-col gap-2 border-b border-line-soft px-4 py-3 last:border-0 @md/settings:flex-row @md/settings:items-start">
-      <div className="flex h-7 w-[150px] shrink-0 items-center gap-3">
+      <div className="flex h-7 w-[150px] shrink-0 items-center gap-3 @md/settings:w-[118px] @2xl/settings:w-[150px]">
         <Switch
           aria-label={t("hours.openOn", { day: dayName })}
           checked={open}

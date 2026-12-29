@@ -115,7 +115,7 @@ export default function ContactsPage() {
     <div className="relative flex h-full min-h-0 flex-col">
       <PageHeader wrap title={t("title")} icon={<Users />} actions={newButton}>
         <DirectoryNav current="contacts" />
-        <div className="ms-auto hidden w-[280px] max-w-full sm:block">
+        <div className="ms-auto hidden w-[179px] max-w-full sm:block min-[1130px]:w-[280px]">
           <SearchInput value={term} onChange={setTerm} placeholder={t("searchPeople")} />
         </div>
       </PageHeader>
