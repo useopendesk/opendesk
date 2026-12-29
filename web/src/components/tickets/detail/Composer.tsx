@@ -514,8 +514,6 @@ export const Composer = forwardRef<
   }, [sent]);
   const phase = sendThread.isPending ? "sending" : sent ? "sent" : "idle";
   const [sentWith, setSentWith] = useState<TicketStatus>();
-  // The send control folds the formatting buttons into one when its finish segment needs the room.
-  const [foldTools, setFoldTools] = useState(false);
 
   // A reply taken back during its undo window comes back here, after anything typed since.
   const unsent = useUnsent((s) => s[ticket.id]);
@@ -1014,7 +1012,6 @@ export const Composer = forwardRef<
                 ) : null
               }
               ariaLabel={note ? t("composer.note") : threadMode ? t("composer.thread") : t("composer.reply")}
-              toolbarFolded={foldTools}
               toolbarEnd={
                 <>
                   {/* Ollie writes from the ticket, so it stays out of what goes to a third party. */}
@@ -1061,8 +1058,6 @@ export const Composer = forwardRef<
                     current={ticket.status}
                     phase={phase}
                     sentWith={sentWith}
-                    folded={foldTools}
-                    onFold={setFoldTools}
                   />
                 </>
               }

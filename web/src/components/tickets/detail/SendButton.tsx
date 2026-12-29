@@ -2,13 +2,15 @@
 // the reply as the ticket's shared draft for the team (SharedDraft.tsx), and, where the
 // workspace asks for it (settings.send_and_finish_button), sending and finishing on a segment
 // of its own before Send ("Send and solve", "Send and close"). To keep that segment in view on
-// a narrow reply box the formatting buttons fold into one first; only where even that leaves
-// no room does it go back into the menu.
+// a narrow reply box the formatting buttons give way first (editor/FormattingBar.tsx); only where
+// even one of them has no room beside it does it go back into the menu.
 
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { DropdownMenu as M } from "radix-ui";
+import { BUTTON } from "@/components/editor/FormattingBar";
 import { Morph } from "@/components/motion";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -21,12 +23,6 @@ import { useDisplay } from "../fields";
 import { SideIncludeItems, useIncludeSummary, type SideInclude } from "./SideIncludes";
 
 type Phase = "idle" | "sending" | "sent";
-
-/**
- * Where the finish segment sits on the editor's toolbar: "wide" beside every formatting
- * button, "folded" with the formatting buttons folded into one, "menu" back in the send menu.
- */
-export type SendLayout = "wide" | "folded" | "menu";
 
 /**
  * What the send control offers besides Send: the statuses its menu sends with, and the
@@ -48,20 +44,12 @@ export function sendChoices(o: {
 }
 
 /**
- * The layout to take from what the current one leaves free. `slack` is the room before the
- * toolbar's end slot, which stays 0 once the row is squeezed; `button` the finish segment's
- * width; `saved` what folding the formatting buttons frees. A squeezed layout steps down, and
- * `blocked` (layouts found squeezed at this very width) are not taken again, so it settles.
+ * Whether the finish segment, `button` wide, has a place on the toolbar. `room` is what the row
+ * leaves the formatting buttons now, with the segment on it or not (`shown`); one button's
+ * width stays theirs, for the one that holds the rest.
  */
-export function nextLayout(cur: SendLayout, slack: number, button: number, saved: number, blocked: ReadonlySet<SendLayout> = new Set()): SendLayout {
-  const ok = (l: SendLayout) => !blocked.has(l);
-  // Squeezed: from wide try folded; with no segment the row is too narrow already.
-  if (slack < 1) return cur === "wide" && saved > 0 && ok("folded") ? "folded" : "menu";
-  // The room with every formatting button and no segment.
-  const base = slack + (cur === "menu" ? 0 : button) - (cur === "folded" ? saved : 0);
-  if (ok("wide") && base >= button + 1) return "wide";
-  if (ok("folded") && saved > 0 && base + saved >= button + 1) return "folded";
-  return "menu";
+export function finishFits(room: number, button: number, shown: boolean): boolean {
+  return room - (shown ? 0 : button) >= BUTTON;
 }
 
 export function SendButton({
@@ -76,8 +64,6 @@ export function SendButton({
   current,
   phase,
   sentWith,
-  folded = false,
-  onFold,
 }: {
   note: boolean;
   /** A side conversation's recipients: it goes to them only, and only "on hold" (waiting on a third party) rides along. */
@@ -94,10 +80,6 @@ export function SendButton({
   phase: Phase;
   /** The status the last send set, so its own segment shows the spinner and the check. */
   sentWith?: TicketStatus;
-  /** The editor's formatting buttons are folded into one (RichEditor toolbarFolded). */
-  folded?: boolean;
-  /** Asks for the formatting buttons to fold, to make room for the finish segment. */
-  onFold?: (fold: boolean) => void;
 }) {
   const { t } = useTranslation("inbox");
   useTranslation("indicators");
@@ -109,10 +91,7 @@ export function SendButton({
   const ghost = useRef<HTMLSpanElement>(null);
   const choose = (fits: boolean) => sendChoices({ side, current, finish, hidden: display.hidden, button: display.finishButton, fits });
   const wanted = choose(true).button !== null;
-  const layout = useSendLayout(root, ghost, wanted, folded);
-  const fold = wanted && layout === "folded";
-  useLayoutEffect(() => onFold?.(fold), [fold, onFold]);
-  const { button: own, menu: options } = choose(layout !== "menu");
+  const { button: own, menu: options } = choose(useFinishFits(root, ghost, wanted));
   const includes = !!include && (include.quoted > 0 || include.files.length > 0);
   const menu = options.length > 0 || includes || !!onSchedule || !!onShare;
   const along = useIncludeSummary(include);
@@ -220,14 +199,12 @@ function PhaseLabel({ label, phase }: { label: string; phase: Phase }) {
 }
 
 /**
- * The finish segment's layout on the editor's toolbar row (see nextLayout). The room is the
- * slack the row leaves before its end slot (its auto margin); the segment's width comes from
- * its invisible copy, and what folding saves from the formatting buttons' extent measured
- * both ways (one 28 px button until the folded one was seen).
+ * Whether the finish segment fits on the editor's toolbar row (finishFits). The room is the row
+ * without everything on it but the formatting buttons; the segment's width comes from its
+ * invisible copy.
  */
-function useSendLayout(root: React.RefObject<HTMLDivElement | null>, ghost: React.RefObject<HTMLSpanElement | null>, wanted: boolean, folded: boolean): SendLayout {
-  const [layout, setLayout] = useState<SendLayout>("wide");
-  const seen = useRef({ full: 0, folded: 0, button: 0, blocked: new Map<SendLayout, number>() });
+function useFinishFits(root: React.RefObject<HTMLDivElement | null>, ghost: React.RefObject<HTMLSpanElement | null>, wanted: boolean): boolean {
+  const [fits, setFits] = useState(true);
   useLayoutEffect(() => {
     const el = root.current;
     const end = el?.parentElement;
@@ -235,35 +212,22 @@ function useSendLayout(root: React.RefObject<HTMLDivElement | null>, ghost: Reac
     if (!wanted || !el || !end || !row || typeof ResizeObserver === "undefined") return;
     const px = (v: string) => parseFloat(v) || 0;
     const measure = () => {
-      const g = ghost.current;
-      if (!g) return;
-      const m = seen.current;
+      const button = ghost.current?.getBoundingClientRect().width;
+      if (!button || !row.clientWidth) return;
       const rs = getComputedStyle(row);
-      // Measure from the toolbar's inline start, including when the send buttons sit on the left.
-      const rtl = rs.direction === "rtl";
-      const bounds = row.getBoundingClientRect();
-      const prev = end.previousElementSibling?.getBoundingClientRect();
-      const buttons = end.getBoundingClientRect();
-      const leading = px(rs.paddingInlineStart);
-      const start = prev ? (rtl ? bounds.right - prev.left : prev.right - bounds.left) + px(rs.columnGap) : leading;
-      const slack = (rtl ? bounds.right - buttons.right : buttons.left - bounds.left) - start;
-      const cur: SendLayout = !el.querySelector("[data-send-finish]") ? "menu" : folded ? "folded" : "wide";
-      if (folded) m.folded = start - leading;
-      else m.full = start - leading;
-      const button = g.getBoundingClientRect().width;
-      const width = row.clientWidth;
-      // A layout found squeezed stays off while the row keeps that width and the label its words.
-      if (button !== m.button) m.blocked.clear();
-      m.button = button;
-      for (const [l, w] of m.blocked) if (width !== w) m.blocked.delete(l);
-      if (slack < 1 && cur !== "menu") m.blocked.set(cur, width);
-      const saved = Math.max(0, m.full - (m.folded || 28 + px(rs.columnGap)));
-      setLayout(nextLayout(cur, slack, button, saved, new Set(m.blocked.keys())));
+      let room = row.clientWidth - px(rs.paddingLeft) - px(rs.paddingRight) - px(rs.columnGap) * (row.children.length - 1);
+      for (const c of row.children) {
+        if (c.hasAttribute("data-formatting")) continue;
+        const cs = getComputedStyle(c);
+        // The end slot's auto margin is room too: only what it holds is taken.
+        room -= c.getBoundingClientRect().width + (c === end ? 0 : px(cs.marginLeft) + px(cs.marginRight));
+      }
+      setFits(finishFits(room, button, !!el.querySelector("[data-send-finish]")));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => flushSync(measure));
     for (const n of [row, end, el, ghost.current]) if (n) ro.observe(n);
     return () => ro.disconnect();
-  }, [root, ghost, wanted, folded]);
-  return layout;
+  }, [root, ghost, wanted]);
+  return fits;
 }

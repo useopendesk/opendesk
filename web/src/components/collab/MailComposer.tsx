@@ -809,7 +809,6 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
         className={variant === "floating" ? "min-h-[200px] flex-1" : "min-h-[112px] max-h-[396px]"}
         contentClassName={cn("mail-lines text-[13px]", variant === "floating" ? "min-h-[180px]" : "min-h-[96px]")}
         toolbar="compact"
-        toolbarFolded="responsive"
         // Send first and on the left, as Gmail and Outlook put it: where the eye lands when
         // the writing is done.
         toolbarStart={
@@ -820,7 +819,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
                 size="sm"
                 onClick={() => void submit()}
                 disabled={busy || !recipients || saving || send.isPending || conflict || replyChanged}
-                icon={send.isPending || saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="size-3.5" />}
+                icon={send.isPending || saving ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <Send className="size-3.5 @max-[300px]:hidden" />}
                 className="px-3"
               >
                 {send.isPending || saving ? t("composer.sending") : t("composer.send")}
@@ -849,7 +848,7 @@ export function MailComposer({ ref, variant, threadId, lastSentId, accounts, acc
         toolbarEnd={
           <>
             {saveState !== "idle" && (
-              <span aria-live="polite" className={cn("me-1 whitespace-nowrap text-[11px]", saveState === "error" ? "text-tone-red" : "text-fg-4")}>
+              <span aria-live="polite" className={cn("me-1 whitespace-nowrap text-[11px]", saveState === "error" ? "text-tone-red" : "text-fg-4 @max-[340px]:sr-only")}>
                 {saveState === "saving" ? t("composer.saving") : saveState === "saved" ? t("composer.saved") : t("composer.saveFailed")}
               </span>
             )}
