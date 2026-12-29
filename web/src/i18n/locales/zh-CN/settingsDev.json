@@ -400,6 +400,8 @@
     "introPlaceholder": "有任何问题都可以问我们。我们会在这里回复，如果你留下邮箱，也会通过邮件回复。",
     "chatWelcome": "新聊天中的欢迎文案",
     "chatWelcomeHint": "在新聊天顶部显示问候语和介绍。关闭后，聊天打开时为空。",
+    "talkToPerson": "“转人工”按钮",
+    "talkToPersonHint": "显示在 AI 客服的回复下方，访客可以借此把聊天转给你的团队。关闭后，访客仍可以用自己的话要求人工服务。",
     "requireEmail": "先要求留下邮箱",
     "requireEmailHint": "访客在聊天前留下邮箱，方便你通过邮件跟进。",
     "origins": "允许的站点",

@@ -188,6 +188,7 @@ export function resolveConfig(raw: Partial<WidgetConfig> | null | undefined): Wi
     intro: typeof r.intro === "string" ? r.intro.trim().slice(0, 200) : "",
     // Older servers have no switch: the welcome shows.
     chat_welcome: r.chat_welcome !== false,
+    talk_to_person: r.talk_to_person !== false,
     language: typeof r.language === "string" ? r.language.trim() : "",
     brand,
     texts: readTexts(r.texts),

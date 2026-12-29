@@ -401,6 +401,8 @@
     "introPlaceholder": "Frag uns alles. Wir antworten hier und per E-Mail, wenn du eine Adresse hinterlässt.",
     "chatWelcome": "Begrüßungstext in einem neuen Chat",
     "chatWelcomeHint": "Zeigt Begrüßung und Einleitung oben in einem neuen Chat. Wenn aus, öffnet sich der Chat leer.",
+    "talkToPerson": "Schaltfläche „Mit einer Person sprechen“",
+    "talkToPersonHint": "Erscheint unter den Antworten des KI-Agenten, damit Besucher den Chat an dein Team übergeben können. Wenn aus, können Besucher weiterhin in eigenen Worten nach einer Person fragen.",
     "requireEmail": "Zuerst nach einer E-Mail fragen",
     "requireEmailHint": "Besucher hinterlassen vor dem Chat eine Adresse, damit du per E-Mail nachfassen kannst.",
     "origins": "Erlaubte Websites",

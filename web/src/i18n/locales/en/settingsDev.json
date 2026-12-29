@@ -406,6 +406,8 @@
     "introPlaceholder": "Ask us anything. We'll reply here, and by email if you leave one.",
     "chatWelcome": "Welcome text in a new chat",
     "chatWelcomeHint": "Shows the greeting and intro at the top of a new chat. Off, the chat opens empty.",
+    "talkToPerson": "“Talk to a person” button",
+    "talkToPersonHint": "Shows under the AI agent's replies, so a visitor can hand the chat to your team. Off, visitors can still ask for a person in their own words.",
     "requireEmail": "Ask for an email first",
     "requireEmailHint": "Visitors leave an address before chatting, so you can follow up by email.",
     "origins": "Allowed sites",

@@ -437,7 +437,7 @@ function Thread({
       prev.author.type === m.author.type &&
       prev.author.user?.id === m.author.user?.id &&
       Date.parse(m.created_at) - Date.parse(prev.created_at) < 5 * 60_000;
-    const offer: Offer = ai && s.active && m.id === latest?.id && handling && !writing && i === msgs!.length - 1 ? (s.handoff[s.active] === "failed" ? "failed" : s.handoff[s.active] === "pending" ? "pending" : "idle") : null;
+    const offer: Offer = cfg?.talk_to_person !== false && ai && s.active && m.id === latest?.id && handling && !writing && i === msgs!.length - 1 ? (s.handoff[s.active] === "failed" ? "failed" : s.handoff[s.active] === "pending" ? "pending" : "idle") : null;
     items.push(
       <Fragment key={m.id}>
         {newDay ? <div class="day">{dayLabel(m.created_at)}</div> : null}

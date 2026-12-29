@@ -46,6 +46,7 @@ const CHECKS: Partial<Record<keyof WidgetSettings, Check>> = {
   attachments: bool("attachments"),
   voice_messages: bool("voice_messages"),
   chat_welcome: bool("chat_welcome"),
+  talk_to_person: bool("talk_to_person"),
   voice_max_seconds: (v) => {
     if (typeof v !== "number" || !Number.isInteger(v) || v < 5 || v > 300) throw invalid("voice_max_seconds must be a whole number of seconds from 5 to 300");
     return v;
@@ -228,6 +229,7 @@ export function widgetConfig(ws: WsData, widget?: Widget): WidgetConfig {
     offline_message: w.offline_message ?? "",
     intro: w.intro ?? "",
     chat_welcome: w.chat_welcome ?? true,
+    talk_to_person: w.talk_to_person ?? true,
     language: wsSettings.locale_fixed ? brand?.locale || wsSettings.locale || "" : "",
     brand: { name: brand?.name ?? ws.workspace.name, color: brand?.color || wsSettings.brand_color || null },
     texts: w.texts ?? {},

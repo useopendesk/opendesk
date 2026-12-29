@@ -540,6 +540,8 @@
     "introPlaceholder": "Posez-nous vos questions. Nous vous répondrons ici et par e-mail si vous laissez une adresse.",
     "chatWelcome": "Texte d’accueil dans un nouveau chat",
     "chatWelcomeHint": "Afficher le message d’accueil et l’introduction en haut d’un nouveau chat. Sinon, le chat s’ouvre vide.",
+    "talkToPerson": "Bouton « Parler à une personne »",
+    "talkToPersonHint": "S’affiche sous les réponses de l’agent IA pour que le visiteur puisse confier le chat à votre équipe. Sinon, les visiteurs peuvent toujours demander une personne avec leurs propres mots.",
     "languages": "Langues",
     "languagesHint": "Écrivez les textes du widget dans d’autres langues. Chaque visiteur voit les textes dans sa langue, et les textes par défaut dans toute autre langue.",
     "languageDefault": "Par défaut",

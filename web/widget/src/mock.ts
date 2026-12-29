@@ -120,6 +120,7 @@ export function demoConfig(key: string, params = new URLSearchParams()): WidgetC
     offline_message: "",
     intro: "",
     chat_welcome: params.get("od_welcome") !== "0",
+    talk_to_person: params.get("od_person") !== "0",
     language: params.get("od_fixed_lang") ?? "",
     brand: { name: "Margin", color: null },
   };

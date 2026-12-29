@@ -143,7 +143,7 @@ describe("widget config", () => {
 
   it("reads topics, hours, the offline message, the chat intro and the brand", () => {
     const older = resolveConfig({ workspace_name: "Acme", brand_color: null, greeting: "", help_center_url: null, require_email: false });
-    expect(older).toMatchObject({ topics: [], open: true, offline_message: "", intro: "", chat_welcome: true, language: "", brand: { name: "Acme", color: null } });
+    expect(older).toMatchObject({ topics: [], open: true, offline_message: "", intro: "", chat_welcome: true, talk_to_person: true, language: "", brand: { name: "Acme", color: null } });
 
     const c = resolveConfig({
       workspace_name: "",
@@ -162,6 +162,7 @@ describe("widget config", () => {
       offline_message: "  Back on Monday.  ",
       intro: "  Ask about orders.\nWe reply here.  ",
       chat_welcome: false,
+      talk_to_person: false,
       language: " tr ",
       brand: { name: "Pressroom", color: "#e11d48" },
     });
@@ -172,6 +173,7 @@ describe("widget config", () => {
     expect(c.offline_message).toBe("Back on Monday.");
     expect(c.intro).toBe("Ask about orders.\nWe reply here.");
     expect(c.chat_welcome).toBe(false);
+    expect(c.talk_to_person).toBe(false);
     expect(c.language).toBe("tr");
     // No widget colour or name: the brand's.
     expect(c.brand_color).toBe("#e11d48");

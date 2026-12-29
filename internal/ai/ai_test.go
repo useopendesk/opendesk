@@ -561,6 +561,37 @@ func publicMessages(e *env, tid uuid.UUID) []domain.Message {
 	return ms
 }
 
+// TestWidgetHandoffOff: a widget without "Talk to a person" refuses its visitors' handoff
+// and says so in its config; a visitor who writes that they want a person still gets one.
+func TestWidgetHandoffOff(t *testing.T) {
+	e := newEnv(t, opts{})
+	e.settings(map[string]any{"widget_answers": true})
+	va, tid, _ := widgetConversation(e, "Hello")
+	e.Jobs(jobs.AIWidgetAnswerArgs{}.Kind(), e.WS.ID)
+	button := func(want bool) {
+		t.Helper()
+		var cfg struct {
+			TalkToPerson bool `json:"talk_to_person"`
+		}
+		e.Do("GET", "/v1/widget/config?key="+e.WS.WidgetKey, hdtest.Auth{}, nil).Want(t, 200).JSON(t, &cfg)
+		if cfg.TalkToPerson != want {
+			t.Fatalf("config talk_to_person: %v, want %v", cfg.TalkToPerson, want)
+		}
+	}
+	button(true)
+	e.Do("PATCH", "/v1/widget/settings", e.admin(), map[string]any{"talk_to_person": false}).Want(t, 200)
+	button(false)
+	e.Do("POST", "/v1/widget/conversations/"+tid.String()+"/handoff", va, nil).Want(t, 403)
+	if n := e.count(`SELECT count(*) FROM activities WHERE ticket_id = $1 AND type = 'ai_handoff'`, tid); n != 0 {
+		t.Fatalf("handed off: %d", n)
+	}
+	e.Do("POST", "/v1/widget/conversations/"+tid.String()+"/messages", va, map[string]any{"body": "I want a real person"}).Want(t, 201)
+	e.runWidgetJobs()
+	if n := e.count(`SELECT count(*) FROM activities WHERE ticket_id = $1 AND type = 'ai_handoff'`, tid); n != 1 {
+		t.Fatalf("asked in words: %d handoffs", n)
+	}
+}
+
 func TestWidgetHandoffEndpoint(t *testing.T) {
 	e := newEnv(t, opts{})
 	e.settings(map[string]any{"widget_answers": true})

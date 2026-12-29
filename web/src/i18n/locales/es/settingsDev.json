@@ -412,6 +412,8 @@
     "introPlaceholder": "Pregúntanos lo que quieras. Respondemos aquí, y por correo si dejas uno.",
     "chatWelcome": "Texto de bienvenida en un chat nuevo",
     "chatWelcomeHint": "Muestra el saludo y la introducción al inicio de un chat nuevo. Desactivado, el chat se abre vacío.",
+    "talkToPerson": "Botón «Hablar con una persona»",
+    "talkToPersonHint": "Aparece bajo las respuestas del agente de IA para que el visitante pueda pasar el chat a tu equipo. Desactivado, los visitantes aún pueden pedir una persona con sus propias palabras.",
     "requireEmail": "Pedir un correo primero",
     "requireEmailHint": "Los visitantes dejan una dirección antes de chatear, para que puedas hacer seguimiento por correo.",
     "origins": "Sitios permitidos",

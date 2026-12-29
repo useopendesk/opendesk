@@ -1535,7 +1535,7 @@ characters and validated; malformed or incomplete cursors return `400`.
 | POST | `/v1/widget/conversations/{id}/seen` | → 204. The widget sends it only while it is open with the conversation on screen and the page showing: when the conversation is shown, when the widget opens on it, when the page comes back into view, and when a reply arrives there. The reply is then not also emailed (contracts/teams.md "Chat follow-up"), and the conversation is read: with unread replies, the ticket's `visitor_read_at` becomes now (`ticket.updated`, changes `["visitor_read_at"]`). It is the only thing that reads a conversation. 30 a minute per session |
 | POST | `/v1/widget/conversations/{id}/typing` | → 204. The visitor is writing: agents on the ticket get `"customer_typing"` `{ticket_id, contact_id}` (contracts/realtime.md "Live events"), only those who may see the ticket. The widget sends it at most every 3 s while typing; 30 a minute per session |
 | POST | `/v1/widget/conversations/{id}/messages` | `{body, attachment_ids?, page_url?, fields?}` (`body` may be empty with a file) (`page_url`: the host page, https, up to 500 chars, given to the AI agent) (`fields`: as when starting one, merged into the ticket before the message is added, `null` clears; a change is the contact's, `field_changed` activities with `via: "widget"`, `ticket.updated` and the `ticket_updated` trigger, and values already set change nothing) |
-| POST | `/v1/widget/conversations/{id}/handoff` | → 204; ask for a person while the AI agent handles the conversation (contracts/agent.md) |
+| POST | `/v1/widget/conversations/{id}/handoff` | → 204; ask for a person while the AI agent handles the conversation (contracts/agent.md); `403 handoff_off` while the widget's `talk_to_person` is off |
 | POST | `/v1/widget/conversations/{id}/actions/{action_id}` | `{decision: "confirm" \| "decline"}` → 204 (contracts/agent.md "Visitor actions") |
 | POST | `/v1/widget/conversations/{id}/messages/{message_id}/rating` | `{rating: "up" \| "down" \| null}` → 204 (contracts/agent.md "Ratings") |
 | POST | `/v1/widget/attachments` | multipart. `403 attachments_off` while the session's widget has both `attachments` and `voice_messages` off, and so is a message or new conversation with `attachment_ids`. With `voice_messages` on, a recording is taken besides the widget's files: a `webm`, `ogg` or `m4a` (the types a browser records in) whose header declares sound and no picture, else `422 file_type_not_allowed`, of at most 32 KB per second of `voice_max_seconds` plus 64 KB, else `413 voice_too_long`. It is stored as `audio/webm`, `audio/ogg` or `audio/mp4`. A message or new conversation checks its `attachment_ids` again by the same rules |
@@ -1547,6 +1547,7 @@ interface WidgetSettings {
   greeting: string                      // up to 300 chars, plain text with newlines
   intro: string                         // under the greeting at the top of a new chat; up to 200 chars, plain text with newlines; "" = the translated default
   chat_welcome: boolean                 // default true: a new chat opens with the greeting and intro; false opens it empty
+  talk_to_person: boolean               // default true: "Talk to a person" shows under the AI agent's replies; false hides it and refuses the visitor's handoff request (contracts/agent.md "Handoff")
   require_email: boolean
   allowed_origins: string[]             // at most 20
   // Appearance. Every key has a default, so a stored settings.widget without it reads the same.
@@ -1592,6 +1593,7 @@ interface WidgetConfig {
   greeting: string; require_email: boolean
   intro: string                         // under the greeting in a new chat; "" = the translated default
   chat_welcome: boolean                 // false: a new chat opens empty, without the greeting and intro
+  talk_to_person: boolean               // false: the widget does not offer "Talk to a person"
   language: string                     // the brand's, else the workspace's locale when the workspace fixes it (locale_fixed); used before the visitor's browser languages, after the page's data-lang or opendesk("locale"); "" = none
   help_center_url: string | null        // the brand's help center url (contracts/teams.md) when its help center is on
   locale: string | null                 // the brand's, else the workspace's

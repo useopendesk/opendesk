@@ -131,6 +131,8 @@ struct WidgetDetailView: View {
             AccountDivider(tiles: false)
             AccountToggleRow(title: "Welcome text in a new chat", subtitle: "Shows the greeting and intro at the top of a new chat. Off, the chat opens empty.", isOn: s.chatWelcome)
             AccountDivider(tiles: false)
+            AccountToggleRow(title: "“Talk to a person” button", subtitle: "Shows under the AI agent's replies, so a visitor can hand the chat to your team. Off, visitors can still ask for a person in their own words.", isOn: s.talkToPerson)
+            AccountDivider(tiles: false)
             VStack(alignment: .leading, spacing: 6) {
                 ChannelChipEditor(label: "Suggested questions", items: s.suggestions, placeholder: "Where is my order?", empty: "No suggestions. Visitors start with an empty message.", max: 4, mono: false, keyboard: .default) { text, items in
                     let value = WidgetDraft.tidy(text)

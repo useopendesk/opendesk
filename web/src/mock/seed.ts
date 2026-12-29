@@ -217,6 +217,7 @@ export function defaultWidget(): WidgetSettings {
     offline_message: "",
     intro: "",
     chat_welcome: true,
+    talk_to_person: true,
     email_follow_up: true,
     attachments: true,
     attachment_types: [],

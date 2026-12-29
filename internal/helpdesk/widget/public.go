@@ -114,6 +114,8 @@ func loadVisitorWidget(ctx context.Context, q db.Querier, p *auth.Principal) (wi
 
 var errWidgetDisabled = httpx.E(http.StatusForbidden, "widget_disabled", "The chat widget is turned off.")
 
+var errHandoffOff = httpx.E(http.StatusForbidden, "handoff_off", "This chat has no option to ask for a person.")
+
 var errAttachmentsOff = httpx.E(http.StatusForbidden, "attachments_off", "This chat does not take files.")
 
 var errVoiceTooLong = httpx.E(http.StatusRequestEntityTooLarge, "voice_too_long", "This voice message is longer than this chat takes.")
@@ -156,6 +158,7 @@ type widgetConfig struct {
 		Greeting        string        `json:"greeting"`
 		Intro           string        `json:"intro" doc:"Under the greeting in a new chat; empty = the translated default"`
 		ChatWelcome     bool          `json:"chat_welcome" doc:"A new chat opens with the greeting and intro; false: empty"`
+		TalkToPerson    bool          `json:"talk_to_person" doc:"The widget offers Talk to a person while the AI agent handles the conversation"`
 		Language        string        `json:"language" doc:"The language the widget always uses (locale, when the workspace fixes it); empty = the visitor's browser"`
 		HelpCenterURL   string        `json:"help_center_url" doc:"The brand's help center, when it is on"`
 		RequireEmail    bool          `json:"require_email"`
@@ -381,6 +384,7 @@ func (h *handler) registerPublic(api huma.API) {
 				return nil, httpx.Wrap(err)
 			}
 			b.Intro, b.ChatWelcome, b.OfflineMessage = ws.Intro, ws.ChatWelcome, ws.OfflineMessage
+			b.TalkToPerson = ws.TalkToPerson
 			b.Texts = ws.Texts
 			return out, nil
 		})

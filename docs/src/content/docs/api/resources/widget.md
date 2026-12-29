@@ -15,7 +15,7 @@ The widget endpoints are called by the visitor's browser. Apart from config and 
 | `GET` | `/v1/widget/conversations/{id}/messages` | Public messages only, never notes |
 | `POST` | `/v1/widget/conversations/{id}/messages` | Send a message |
 | `POST` | `/v1/widget/attachments` | Upload a file (multipart) |
-| `POST` | `/v1/widget/conversations/{id}/handoff` | Ask for a person after an AI answer |
+| `POST` | `/v1/widget/conversations/{id}/handoff` | Ask for a person after an AI answer. `403 handoff_off` when the widget has the button off |
 | `GET`, `PATCH` | `/v1/widget/settings` | Admin: widget settings |
 
 ## Config

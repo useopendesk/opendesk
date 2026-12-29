@@ -114,7 +114,7 @@ struct DemoChannelSettings: Sendable {
 
     private static func widgetSettings(color: String, greeting: String, intro: String, title: String) -> DemoChannelObject {
         [
-            "enabled": .bool(true), "greeting": .string(greeting), "intro": .string(intro), "chat_welcome": .bool(true),
+            "enabled": .bool(true), "greeting": .string(greeting), "intro": .string(intro), "chat_welcome": .bool(true), "talk_to_person": .bool(true),
             "require_email": .bool(false), "allowed_origins": .array([]), "color": .string(color), "theme": .string("auto"),
             "position": .string("right"), "offset_x": jn(20), "offset_y": jn(20), "launcher": .string("icon"),
             "launcher_label": .string(""), "radius": .string("soft"), "title": .string(title), "subtitle": .string("We usually answer within a few minutes"),

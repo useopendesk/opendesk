@@ -41,6 +41,7 @@ func (w widgetOut) settings(t *testing.T) (s struct {
 	Greeting       string   `json:"greeting"`
 	Intro          string   `json:"intro"`
 	ChatWelcome    bool     `json:"chat_welcome"`
+	TalkToPerson   bool     `json:"talk_to_person"`
 }) {
 	t.Helper()
 	if err := json.Unmarshal(w.Settings, &s); err != nil {
@@ -128,9 +129,9 @@ func TestWidgetsCRUD(t *testing.T) {
 	}
 	brand2, _ := addBrand(e, ws, "Shop")
 	e.Do("PATCH", "/v1/widgets/"+w.ID, admin, map[string]any{"team_id": nil, "brand_id": brand2.String(), "name": "Shop site",
-		"settings": map[string]any{"offline_message": "Back at 9", "intro": "  Ask about orders.\r\nWe reply here.  ", "chat_welcome": false, "email_follow_up": false, "attachments": false, "attachment_types": []string{"pdf", "png", "pdf"}}}).Want(t, 200).JSON(t, &got)
+		"settings": map[string]any{"offline_message": "Back at 9", "intro": "  Ask about orders.\r\nWe reply here.  ", "chat_welcome": false, "talk_to_person": false, "email_follow_up": false, "attachments": false, "attachment_types": []string{"pdf", "png", "pdf"}}}).Want(t, 200).JSON(t, &got)
 	st = got.settings(t)
-	if got.TeamID != nil || got.BrandID != brand2.String() || got.Name != "Shop site" || st.OfflineMessage != "Back at 9" || st.Intro != "Ask about orders.\nWe reply here." || st.ChatWelcome || st.EmailFollowUp ||
+	if got.TeamID != nil || got.BrandID != brand2.String() || got.Name != "Shop site" || st.OfflineMessage != "Back at 9" || st.Intro != "Ask about orders.\nWe reply here." || st.ChatWelcome || st.TalkToPerson || st.EmailFollowUp ||
 		st.Attachments || strings.Join(st.FileTypes, ",") != "png,pdf" ||
 		st.Greeting != "Docs help" || len(st.Topics) != 2 {
 		t.Fatalf("patched %+v %s", got, got.Settings)

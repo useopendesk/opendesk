@@ -40,6 +40,7 @@ type WidgetSettings struct {
 	Greeting       string   `json:"greeting"`
 	Intro          string   `json:"intro" doc:"Under the greeting in a new chat; empty = the translated default"`
 	ChatWelcome    bool     `json:"chat_welcome" doc:"A new chat opens with the greeting and intro; off, it opens empty"`
+	TalkToPerson   bool     `json:"talk_to_person" doc:"The widget offers Talk to a person under the AI agent's replies; off, a visitor's handoff request is refused too"`
 	RequireEmail   bool     `json:"require_email"`
 	Enabled        bool     `json:"enabled"`
 	AllowedOrigins []string `json:"allowed_origins"`
@@ -85,7 +86,7 @@ const (
 func DefaultWidgetSettings() WidgetSettings {
 	return WidgetSettings{Greeting: "Hi! How can we help?", Enabled: true, AllowedOrigins: []string{},
 		Theme: "auto", Position: "right", OffsetX: 20, OffsetY: 20, Launcher: "icon", Radius: "soft",
-		ChatWelcome: true, ShowTeam: true, Suggestions: []string{}, Topics: []WidgetTopic{}, EmailFollowUp: true, Attachments: true,
+		ChatWelcome: true, TalkToPerson: true, ShowTeam: true, Suggestions: []string{}, Topics: []WidgetTopic{}, EmailFollowUp: true, Attachments: true,
 		AttachmentTypes: []string{}, VoiceMaxSeconds: 60, Texts: map[string]WidgetTexts{}}
 }
 

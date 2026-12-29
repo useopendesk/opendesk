@@ -87,6 +87,8 @@ export type WidgetConfig = {
   intro?: string;
   /** false: a new chat opens empty, without the greeting and intro. */
   chat_welcome?: boolean;
+  /** false: no "Talk to a person" under the AI agent's replies. */
+  talk_to_person?: boolean;
   /** A language the widget always uses unless the page sets one; "" = the visitor's browser. */
   language?: string;
   /** The widget's brand: its name, and its colour (else the workspace brand colour). */

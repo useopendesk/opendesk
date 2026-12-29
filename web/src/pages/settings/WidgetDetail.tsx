@@ -106,6 +106,7 @@ function withDefaults(s: WS): WS {
     offline_message: s.offline_message ?? "",
     intro: s.intro ?? "",
     chat_welcome: s.chat_welcome ?? true,
+    talk_to_person: s.talk_to_person ?? true,
     email_follow_up: s.email_follow_up ?? true,
     attachments: s.attachments ?? true,
     attachment_types: s.attachment_types ?? [],
@@ -531,6 +532,9 @@ function WidgetEditor({ widget, brand, back }: { widget: Widget; brand: Brand | 
                 </Row>
                 <Row label={t("widget.chatWelcome")} description={t("widget.chatWelcomeHint")}>
                   <Switch checked={s.chat_welcome} onCheckedChange={(chat_welcome) => set({ chat_welcome })} aria-label={t("widget.chatWelcome")} />
+                </Row>
+                <Row label={t("widget.talkToPerson")} description={t("widget.talkToPersonHint")}>
+                  <Switch checked={s.talk_to_person} onCheckedChange={(talk_to_person) => set({ talk_to_person })} aria-label={t("widget.talkToPerson")} />
                 </Row>
               </div>
               <Row label={t("widget.suggestions")} description={tx ? t("widget.suggestionsLanguageHint", { name: localeName(lang) }) : t("widget.suggestionsHint")} stack>

@@ -29,6 +29,7 @@ type widgetSettingsPatch struct {
 	Greeting        *string             `json:"greeting,omitempty" maxLength:"2000"`
 	Intro           *string             `json:"intro,omitempty" maxLength:"1000" doc:"Up to 200 characters; \"\" = the translated default"`
 	ChatWelcome     *bool               `json:"chat_welcome,omitempty"`
+	TalkToPerson    *bool               `json:"talk_to_person,omitempty"`
 	RequireEmail    *bool               `json:"require_email,omitempty"`
 	Enabled         *bool               `json:"enabled,omitempty"`
 	AllowedOrigins  *[]string           `json:"allowed_origins,omitempty" maxItems:"50"`
@@ -318,6 +319,10 @@ func applyPatch(ctx context.Context, q db.Querier, wid uuid.UUID, w hd.WidgetSet
 	if b.ChatWelcome != nil {
 		w.ChatWelcome = *b.ChatWelcome
 		fields = append(fields, "chat_welcome")
+	}
+	if b.TalkToPerson != nil {
+		w.TalkToPerson = *b.TalkToPerson
+		fields = append(fields, "talk_to_person")
 	}
 	if b.ShowTeam != nil {
 		w.ShowTeam = *b.ShowTeam

@@ -265,6 +265,7 @@ export function toWidgetConfig(d: WidgetSettings, ws: Workspace | null, members:
     greeting: d.greeting,
     intro: d.intro.trim(),
     chat_welcome: d.chat_welcome,
+    talk_to_person: d.talk_to_person,
     help_center_url: null,
     require_email: d.require_email,
     locale: ws?.settings.locale || null,

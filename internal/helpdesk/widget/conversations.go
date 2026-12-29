@@ -471,7 +471,7 @@ func (h *handler) registerConversations(api huma.API) {
 		})
 
 	huma.Register(api, huma.Operation{OperationID: "widget-handoff", Method: http.MethodPost, Path: "/v1/widget/conversations/{id}/handoff",
-		Summary: "Ask for a person", Description: "Hands the conversation from the AI answer bot to the team. Idempotent.",
+		Summary: "Ask for a person", Description: "Hands the conversation from the AI answer bot to the team. Idempotent. 403 handoff_off when the widget does not offer it.",
 		Tags: []string{"Widget"}, DefaultStatus: http.StatusNoContent},
 		func(ctx context.Context, in *struct {
 			ID     string `path:"id"`
@@ -488,6 +488,13 @@ func (h *handler) registerConversations(api huma.API) {
 				c, err := loadConversation(ctx, tx, p, in.ID)
 				if err != nil {
 					return err
+				}
+				g, err := loadVisitorWidget(ctx, tx, p)
+				if err != nil {
+					return err
+				}
+				if !g.Settings.TalkToPerson {
+					return errHandoffOff
 				}
 				_, err = hd.MarkAIHandoff(ctx, tx, p.WorkspaceID, c.ID, "contact", hd.HandoffBot{})
 				return err

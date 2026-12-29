@@ -2349,6 +2349,8 @@ export type WidgetSettings = {
   intro: string;
   /** A new chat opens with the greeting and intro; off, it opens empty. */
   chat_welcome: boolean;
+  /** "Talk to a person" shows under the AI agent's replies; off, the API refuses that handoff too. */
+  talk_to_person: boolean;
   require_email: boolean;
   /** At most 20. */
   allowed_origins: string[];
@@ -2445,6 +2447,8 @@ export type WidgetConfig = {
   intro?: string;
   /** false: a new chat opens empty; older servers omit it. */
   chat_welcome?: boolean;
+  /** false: no "Talk to a person" button; older servers omit it. */
+  talk_to_person?: boolean;
   /** The widget's fixed language; "" or missing: the visitor's browser. */
   language?: string;
   brand?: { name: string; color: string | null };

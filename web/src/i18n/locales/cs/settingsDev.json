@@ -418,6 +418,8 @@
     "introPlaceholder": "Zeptejte se nás na cokoli. Odpovíme zde, a pokud uvedete e-mail, tak i na něj.",
     "chatWelcome": "Uvítací text v novém chatu",
     "chatWelcomeHint": "Zobrazí pozdrav a úvod v horní části nového chatu. Při vypnutí se chat otevře prázdný.",
+    "talkToPerson": "Tlačítko „Promluvit si s člověkem“",
+    "talkToPersonHint": "Zobrazuje se pod odpověďmi AI agenta, aby návštěvník mohl chat předat vašemu týmu. Při vypnutí si návštěvníci stále mohou o člověka říct vlastními slovy.",
     "requireEmail": "Nejprve požádat o e-mail",
     "requireEmailHint": "Návštěvníci před chatováním zanechají adresu, abyste jim mohli později napsat e-mail.",
     "origins": "Povolené weby",

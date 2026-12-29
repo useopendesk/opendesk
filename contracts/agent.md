@@ -106,8 +106,9 @@ and are never replayed.
   conversation is handed off without a reply. The agent calling `handoff_to_human`, or Jev's
   `needs_human` at 0.8 or above, hands off with a short reply.
 - Visitor `POST /v1/widget/conversations/{id}/handoff` (visitor auth, `204`, idempotent; the widget
-  offers "Talk to a person" while the agent is handling the conversation) marks the ticket for a
-  human: `custom.ai_handoff = true`, `custom.ai_handoff_at`, activity `ai_handoff`, notification type
+  offers "Talk to a person" while the agent is handling the conversation, unless the widget's
+  `talk_to_person` is off, when the request is `403 handoff_off`) marks the ticket for a human:
+  `custom.ai_handoff = true`, `custom.ai_handoff_at`, activity `ai_handoff`, notification type
   `ai_handoff` to the assignee, else the ticket's team, else every non-viewer member, and
   `ticket.updated` with `["custom"]`. When the agent hands over, the ticket also gets
   `custom.ai_handoff_bot` and the activity `data.bot`, the name of the bot that handed over, plus
