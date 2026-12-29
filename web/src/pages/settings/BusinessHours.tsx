@@ -229,7 +229,7 @@ export function DayRow({
   const dayName = t(`hours.days.${day}`);
 
   return (
-    <div className="flex flex-col gap-2 border-b border-line-soft px-4 py-3 last:border-0 @lg/settings:flex-row @lg/settings:items-start">
+    <div className="flex flex-col gap-2 border-b border-line-soft px-4 py-3 last:border-0 @md/settings:flex-row @md/settings:items-start">
       <div className="flex h-7 w-[150px] shrink-0 items-center gap-3">
         <Switch
           aria-label={t("hours.openOn", { day: dayName })}

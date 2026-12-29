@@ -324,7 +324,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className={cn("min-w-0 shrink-[0.25] truncate text-[12.5px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
+              <span className={cn("min-w-[72px] shrink-[0.25] truncate text-[12.5px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
                 {contactName}
               </span>
               {channel}

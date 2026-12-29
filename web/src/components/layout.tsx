@@ -190,7 +190,7 @@ export function Row({
       data-find
       className={cn(
         "flex gap-4 border-b border-line-soft py-3.5 last:border-0",
-        stack ? "flex-col gap-2.5" : "flex-col @lg/settings:flex-row @lg/settings:items-center @lg/settings:justify-between",
+        stack ? "flex-col gap-2.5" : "flex-col @md/settings:flex-row @md/settings:items-center @md/settings:justify-between",
         className,
       )}
     >

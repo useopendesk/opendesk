@@ -71,7 +71,7 @@ export default function EmailDesign() {
     >
       {!admin && <p className="-mb-4 text-[12.5px] text-fg-3">{t("readOnly")}</p>}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="overflow-x-auto whitespace-nowrap">
+        <TabsList className="whitespace-nowrap @max-md/settings:overflow-x-auto @max-md/settings:pb-px">
           <TabsTrigger value="layout">{t("tabs.layout")}</TabsTrigger>
           <TabsTrigger value="csat">{t("tabs.csat")}</TabsTrigger>
           <TabsTrigger value="portal">{t("tabs.portal")}</TabsTrigger>
@@ -181,7 +181,7 @@ function BrandTemplates({ brand, kind, admin }: { brand: Brand; kind: "layout" |
   const setOpt = (p: Partial<EmailLayoutOptions>) => setDraft((d) => (d ? { ...d, options: { ...d.options, ...p } } : d));
 
   return (
-    <div className="grid grid-cols-1 gap-6 @4xl/settings:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div className="grid grid-cols-1 gap-6 @md/settings:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <div className="flex items-center gap-2">
           <span className={cn("inline-flex h-[22px] items-center rounded-sm px-1.5 text-[11.5px] font-medium", saved.is_default ? "bg-hover text-fg-3" : "bg-tone-blue-soft text-tone-blue")}>
@@ -212,11 +212,11 @@ function BrandTemplates({ brand, kind, admin }: { brand: Brand; kind: "layout" |
           )}
         </fieldset>
       </div>
-      <div className="min-w-0 @4xl/settings:sticky @4xl/settings:top-4 @4xl/settings:self-start">
+      <div className="min-w-0 @md/settings:sticky @md/settings:top-4 @md/settings:self-start">
         <EmailPreview body={previewBody} onProblems={onProblems} height={620} />
       </div>
       {admin && (
-        <div className="@4xl/settings:col-span-2">
+        <div className="@md/settings:col-span-2">
           <SaveBar dirty={dirty} saving={save.isPending} onSave={() => save.mutate(draft)} onDiscard={() => setDraft(toDraft(saved))} />
         </div>
       )}
@@ -511,7 +511,7 @@ function PortalEmails({ brand, onLayout }: { brand: Brand; onLayout: () => void 
   const [locale, setLocale] = useState("brand");
   const body = useMemo(() => ({ kind, brand_id: brand.id, ...(locale !== "brand" ? { locale } : {}) }), [kind, brand.id, locale]);
   return (
-    <div className="grid grid-cols-1 gap-6 @4xl/settings:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div className="grid grid-cols-1 gap-6 @md/settings:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <p className="text-[12.5px] leading-[19px] text-fg-2">
           {t("portal.description")}{" "}
@@ -549,7 +549,7 @@ function PortalEmails({ brand, onLayout }: { brand: Brand; onLayout: () => void 
           />
         </Field>
       </div>
-      <div className="min-w-0 @4xl/settings:sticky @4xl/settings:top-4 @4xl/settings:self-start">
+      <div className="min-w-0 @md/settings:sticky @md/settings:top-4 @md/settings:self-start">
         <EmailPreview body={body} height={620} />
       </div>
     </div>
@@ -584,7 +584,7 @@ function VariablesReference() {
     </button>
   );
   return (
-    <div className="grid grid-cols-1 gap-6 @4xl/settings:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 @md/settings:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <Section title={t("variables.title")} description={t("variables.description")} flush>
         <VariableList copy className="max-h-[760px]" />
       </Section>

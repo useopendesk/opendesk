@@ -183,8 +183,8 @@ export default function SavedReplies() {
           />
         </div>
       ) : (
-        <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border border-line bg-surface shadow-xs @3xl/settings:grid-cols-[300px_minmax(0,1fr)]">
-          <div className="flex min-h-0 flex-col border-b border-line bg-sunken/50 @3xl/settings:border-b-0 @3xl/settings:border-e">
+        <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border border-line bg-surface shadow-xs @2xl/settings:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="flex min-h-0 flex-col border-b border-line bg-sunken/50 @2xl/settings:border-b-0 @2xl/settings:border-e">
             <div className="flex flex-col gap-2 border-b border-line-soft p-2.5">
               <SearchInput value={query} onChange={setQuery} placeholder={t("savedReplies.find")} />
               <span className="label-caps px-1">{t("savedReplies.count", { count: replies?.length ?? 0 })}</span>
@@ -267,7 +267,7 @@ export default function SavedReplies() {
                   if (e.target === e.currentTarget) submit();
                 }}
               >
-                <div className={cn("grid grid-cols-1 gap-3 p-5", teams.length || draft.team_id ? "@xl/reply:grid-cols-[1fr_160px_180px]" : "@xl/reply:grid-cols-[1fr_200px]")}>
+                <div className={cn("grid grid-cols-1 gap-3 p-5", teams.length || draft.team_id ? "@min-[400px]/reply:grid-cols-[1fr_160px_180px]" : "@min-[400px]/reply:grid-cols-[1fr_200px]")}>
                   <Field label={t("savedReplies.titleLabel")}>
                     {(f) => (
                       <TextInput
@@ -325,9 +325,9 @@ export default function SavedReplies() {
                   />
                   <span className="text-[11.5px] leading-4 text-fg-4">{t("savedReplies.variablesHint")}</span>
                 </div>
-                <fieldset className="mx-5 mb-5 grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-line p-3 @xl/reply:grid-cols-2" disabled={!canEdit}>
+                <fieldset className="mx-5 mb-5 grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-line p-3 @min-[400px]/reply:grid-cols-2" disabled={!canEdit}>
                   <legend className="px-1 text-[12.5px] font-medium">{t("savedReplies.actionsTitle")}</legend>
-                  <p className="text-[11.5px] leading-4 text-fg-4 @xl/reply:col-span-2">{t("savedReplies.actionsHint")}</p>
+                  <p className="text-[11.5px] leading-4 text-fg-4 @min-[400px]/reply:col-span-2">{t("savedReplies.actionsHint")}</p>
                   <Field label={t("savedReplies.addTags")} optional>
                     {(f) => <TextInput {...f} value={draft.addTags} placeholder={t("savedReplies.tagsPlaceholder")} onChange={(e) => setDraft((d) => ({ ...d, addTags: e.target.value }))} />}
                   </Field>

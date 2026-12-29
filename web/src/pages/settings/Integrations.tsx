@@ -306,7 +306,7 @@ export default function Integrations() {
             options={filters.filter((f) => f === "all" || present.has(f)).map((f) => ({ value: f, label: t(`integrations.category.${f}`) }))}
           />
         </div>
-        <div className="grid grid-cols-1 gap-2.5 @xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 @md/settings:grid-cols-3">
           <AnimatePresence initial={false} mode="popLayout">
             {filter === "all" && <ShopifyPanelCard key="panel-shopify" admin={admin} onAdd={() => setAddingPanel("shopify")} />}
             {cards.map((p) => (

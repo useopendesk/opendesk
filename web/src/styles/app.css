@@ -712,7 +712,7 @@
 
   /* A one-line subject, name or preview is cut at the end of its own text, whichever way it
      reads, and stays beside its row's icons. */
-  .truncate[dir="auto"] { text-align: match-parent; }
+  .truncate[dir="auto"] { text-align: -webkit-match-parent; text-align: match-parent; }
   .prose-od.prose-lg { font-size: 15.5px; line-height: 1.7; }
 
   /* Template tags in editors (contracts/templates.md): a soft pill, red when unknown. */
