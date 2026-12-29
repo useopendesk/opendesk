@@ -4009,8 +4009,11 @@ export type SidebarPrefs = {
   mail_list: MailListPlace;
 };
 
-/** Folded sections of a ticket's details column: "properties", "fields", "ollie", "links", "wiki", "side_conversations", "sla", "satisfaction", "customer", "details", "panel:<id>". */
-export type TicketDetailsPrefs = { folded: string[] };
+/**
+ * The member's details column of a ticket: its folded and hidden sections and their order, by
+ * lib/ticketDetails.ts's ids (contracts/collab.md "Ticket details").
+ */
+export type TicketDetailsPrefs = { folded: string[]; order: string[]; hidden: string[] };
 
 export type MailListPlace = "beside" | "hidden";
 
