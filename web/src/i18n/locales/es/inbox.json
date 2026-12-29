@@ -1341,6 +1341,7 @@
   },
   "arrange": {
     "open": "Organizar secciones",
+    "hidden": "ocultas: {{count}}",
     "title": "Organizar secciones",
     "description": "Arrastra una sección, o pulsa Alt+Arriba o Alt+Abajo en su asa, para moverla. Tu orden y las secciones ocultas te siguen en todos tus dispositivos.",
     "move": "Mover {{name}}",

@@ -4,7 +4,7 @@
 // (lib/ticketDetails.ts, contracts/collab.md "Ticket details").
 
 import { Eye, EyeOff, Lock, SlidersHorizontal } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,7 +26,10 @@ export function placeListed(all: readonly string[], listed: readonly string[]): 
 export function ArrangeSections({ sections, labels }: { sections: ReturnType<typeof useDetailsArrangement>; labels: Record<string, SectionLabel> }) {
   const { t } = useTranslation("inbox");
   const [open, setOpen] = useState(false);
-  const items = sections.sections.filter((id) => labels[id] && !labels[id].gone).map((id) => ({ id, ...labels[id] }));
+  // The same rows until the listed sections change: a live update of the ticket never undoes a drag.
+  const listed = sections.sections.filter((id) => labels[id] && !labels[id].gone).join(" ");
+  const items = useMemo(() => listed.split(" ").map((id) => ({ id })), [listed]);
+  const hiddenHere = items.filter((s) => sections.hidden.includes(s.id)).length;
   return (
     <>
       <div className="flex px-3 py-2">
@@ -37,6 +40,7 @@ export function ArrangeSections({ sections, labels }: { sections: ReturnType<typ
         >
           <SlidersHorizontal className="size-3.5" aria-hidden />
           {t("arrange.open")}
+          {hiddenHere > 0 && <span className="text-fg-4">· {t("arrange.hidden", { count: hiddenHere })}</span>}
         </button>
       </div>
       <Dialog
@@ -59,27 +63,28 @@ export function ArrangeSections({ sections, labels }: { sections: ReturnType<typ
         <SortableList
           items={items}
           className="-mx-1 flex flex-col"
-          handleLabel={(s) => t("arrange.move", { name: s.name })}
+          handleLabel={(s) => t("arrange.move", { name: labels[s.id].name })}
           onReorder={(ids) => sections.move(placeListed(sections.sections, ids))}
           renderRow={(s, handle) => {
+            const { name, mark } = labels[s.id];
             const hidden = sections.hidden.includes(s.id);
             const locked = UNHIDEABLE.includes(s.id);
             return (
-              <div className="group relative flex h-9 items-center gap-2 pl-6 pr-1" data-section={s.id}>
+              <div className="group relative flex h-9 items-center gap-2 pl-6 pr-1 [&>button:first-child]:opacity-100" data-section={s.id}>
                 {handle}
-                {s.mark}
-                <span className={cn("min-w-0 flex-1 truncate text-[13px]", hidden ? "text-fg-4" : "text-fg")}>{s.name}</span>
+                {mark}
+                <span className={cn("min-w-0 flex-1 truncate text-[13px]", hidden ? "text-fg-4" : "text-fg")}>{name}</span>
                 {locked ? (
-                  <Tooltip content={t("arrange.required", { name: s.name })}>
-                    <span className="flex size-7 items-center justify-center text-fg-4" aria-label={t("arrange.required", { name: s.name })} role="img">
+                  <Tooltip content={t("arrange.required", { name })}>
+                    <span className="flex size-7 items-center justify-center text-fg-4" aria-label={t("arrange.required", { name })} role="img">
                       <Lock className="size-3.5" />
                     </span>
                   </Tooltip>
                 ) : (
-                  <Tooltip content={hidden ? t("arrange.show", { name: s.name }) : t("arrange.hide", { name: s.name })}>
+                  <Tooltip content={hidden ? t("arrange.show", { name }) : t("arrange.hide", { name })}>
                     <button
                       type="button"
-                      aria-label={hidden ? t("arrange.show", { name: s.name }) : t("arrange.hide", { name: s.name })}
+                      aria-label={hidden ? t("arrange.show", { name }) : t("arrange.hide", { name })}
                       onClick={() => sections.setHidden(s.id, !hidden)}
                       className="flex size-7 items-center justify-center rounded-md text-fg-3 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--focus)]"
                     >

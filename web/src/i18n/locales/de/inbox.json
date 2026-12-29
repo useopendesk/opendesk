@@ -1330,6 +1330,7 @@
   },
   "arrange": {
     "open": "Abschnitte anordnen",
+    "hidden": "{{count}} ausgeblendet",
     "title": "Abschnitte anordnen",
     "description": "Ziehe einen Abschnitt oder drücke Alt+Pfeil nach oben oder unten auf seinem Griff, um ihn zu verschieben. Deine Reihenfolge und ausgeblendete Abschnitte gelten auf all deinen Geräten.",
     "move": "{{name}} verschieben",

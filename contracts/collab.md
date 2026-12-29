@@ -1450,6 +1450,8 @@ section drags to its place (Alt+ArrowUp/Down on its grip moves it one place), an
 it again, and Reset to default brings back the usual order with every section shown, keeping the folds.
 `ticket_details.order` lists the sections in the member's order by the same ids (and `snooze`); a
 section it does not name (a panel connected since) comes right after the one it follows by default.
+A saved id the column does not show now (a panel switched off) keeps its place when the member moves
+the others, and the Arrange sections button says how many sections are hidden.
 The usual order is the properties, fields, Ollie, Linked, Wiki, side conversations, SLA, snooze,
 satisfaction, the contact, the panels and the details; with the properties in the bar, the contact and
 the panels come first, and `properties` is the required skills that stay in the column. One order

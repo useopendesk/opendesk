@@ -1345,6 +1345,7 @@
   },
   "arrange": {
     "open": "Arrange sections",
+    "hidden": "{{count}} hidden",
     "title": "Arrange sections",
     "description": "Drag a section, or press Alt+Up or Alt+Down on its grip, to move it. Your order and hidden sections follow you to every device.",
     "move": "Move {{name}}",

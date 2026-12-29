@@ -1370,6 +1370,7 @@
   },
   "arrange": {
     "open": "Uspořádat sekce",
+    "hidden": "skryté: {{count}}",
     "title": "Uspořádat sekce",
     "description": "Sekci přesunete přetažením nebo klávesami Alt+šipka nahoru či dolů na jejím úchytu. Vaše pořadí a skryté sekce platí na všech vašich zařízeních.",
     "move": "Přesunout {{name}}",

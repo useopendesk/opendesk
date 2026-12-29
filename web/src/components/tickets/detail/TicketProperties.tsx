@@ -697,50 +697,50 @@ export function TicketProperties({
   };
 
   const customer = (
-      <section className="border-b border-line-soft" data-contact-section aria-label={tr("props.contact")}>
-        <div className="px-4 py-3.5">
-          <FoldTitle
-            title={tr("props.contact")}
-            open={customerFold.open}
-            onToggle={customerFold.toggle}
-            summary={t.contact ? t.contact.name || t.contact.email : tr("props.noContact")}
-            className={customerFold.open ? "mb-3" : undefined}
-            controls={
-            /* A live chat stays with the visitor who started it. */
-            t.channel !== "chat" && <Picker
-              open={picker === "contact"}
-              onOpenChange={(open) => {
-                onPicker(open ? "contact" : null);
-                if (!open) setContactQuery("");
-              }}
-              value={t.contact?.id ?? null}
-              items={contactItems}
-              width={280}
-              placeholder={tr("props.searchContacts")}
-              emptyText={contactResults.isFetching ? tr("props.searchingContacts") : contactQuery.trim() ? tr("props.noContactsFound") : tr("props.searchContacts")}
-              onQueryChange={setContactQuery}
-              onSelect={(id) => {
-                // The card shows the picked contact at once, before the server answers.
-                const picked = contactResults.data?.data.find((c) => c.id === id);
-                if (picked && !qc.getQueryData(qk.contact(id))) qc.setQueryData(qk.contact(id), picked);
-                patch({ contact_id: id });
-              }}
-              trigger={
-                <button
-                  type="button"
-                  disabled={!canEdit}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-fg-3 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--focus)] disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <Users className="size-3.5" />
-                  {tr("props.changeContact")}
-                  <ChevronDown className="size-3 text-fg-4" />
-                </button>
-              }
-            />}
-          />
-          {customerFold.open && (t.contact ? <ContactCard contactId={t.contact.id} compact excludeTicketId={t.id} /> : <p className="text-xs text-fg-4">{tr("props.noContact")}</p>)}
-        </div>
-      </section>
+    <section className="border-b border-line-soft" data-contact-section aria-label={tr("props.contact")}>
+      <div className="px-4 py-3.5">
+        <FoldTitle
+          title={tr("props.contact")}
+          open={customerFold.open}
+          onToggle={customerFold.toggle}
+          summary={t.contact ? t.contact.name || t.contact.email : tr("props.noContact")}
+          className={customerFold.open ? "mb-3" : undefined}
+          controls={
+          /* A live chat stays with the visitor who started it. */
+          t.channel !== "chat" && <Picker
+            open={picker === "contact"}
+            onOpenChange={(open) => {
+              onPicker(open ? "contact" : null);
+              if (!open) setContactQuery("");
+            }}
+            value={t.contact?.id ?? null}
+            items={contactItems}
+            width={280}
+            placeholder={tr("props.searchContacts")}
+            emptyText={contactResults.isFetching ? tr("props.searchingContacts") : contactQuery.trim() ? tr("props.noContactsFound") : tr("props.searchContacts")}
+            onQueryChange={setContactQuery}
+            onSelect={(id) => {
+              // The card shows the picked contact at once, before the server answers.
+              const picked = contactResults.data?.data.find((c) => c.id === id);
+              if (picked && !qc.getQueryData(qk.contact(id))) qc.setQueryData(qk.contact(id), picked);
+              patch({ contact_id: id });
+            }}
+            trigger={
+              <button
+                type="button"
+                disabled={!canEdit}
+                className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-fg-3 outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--focus)] disabled:pointer-events-none disabled:opacity-50"
+              >
+                <Users className="size-3.5" />
+                {tr("props.changeContact")}
+                <ChevronDown className="size-3 text-fg-4" />
+              </button>
+            }
+          />}
+        />
+        {customerFold.open && (t.contact ? <ContactCard contactId={t.contact.id} compact excludeTicketId={t.id} /> : <p className="text-xs text-fg-4">{tr("props.noContact")}</p>)}
+      </div>
+    </section>
   );
 
   const skills = t.required_skills.length > 0 && (
@@ -796,7 +796,7 @@ export function TicketProperties({
             </button>
           )}
         </section>
-      ),
+    ),
     satisfaction: t.csat && (
         <section className="border-b border-line-soft px-4 py-3.5" aria-label={tr("props.satisfaction")}>
           <FoldTitle
@@ -820,7 +820,7 @@ export function TicketProperties({
           )}
           </>}
         </section>
-      ),
+    ),
     customer,
     details: (
       <section className="flex flex-col gap-1.5 border-b border-line-soft px-4 py-3.5 text-[12px]" aria-label={tr("props.details")}>

@@ -74,6 +74,13 @@ describe("order", () => {
     expect(withDefaultArrangement(p, () => []).ticket_details).toEqual({ folded: ["links", "sla"], order: [], hidden: [] });
   });
 
+  it("keeps the place of a panel that is switched off while the others move", () => {
+    const saved = withOrder(defaultSidebarPrefs(), ["properties", "panel:a", "panel:b", "links", "details"], () => []);
+    const moved = withOrder(saved, ["links", "properties", "details"], () => []);
+    expect(moved.ticket_details?.order).toEqual(["links", "properties", "panel:a", "panel:b", "details"]);
+    expect(withOrder(saved, ["details", "links", "panel:b", "panel:a", "properties"], () => []).ticket_details?.order).toEqual(["details", "links", "panel:b", "panel:a", "properties"]);
+  });
+
   it("never hides the sections a ticket needs", () => {
     let p = withHidden(defaultSidebarPrefs(), "properties", true, () => []);
     p = withHidden(p, "customer", true, () => []);

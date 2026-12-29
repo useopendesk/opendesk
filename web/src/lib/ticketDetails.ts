@@ -112,9 +112,17 @@ export function withFold(p: SidebarPrefs, id: string, folded: boolean, legacy: (
   return { ...p, ticket_details: { ...d, folded: list.slice(-MAX_FOLDED) } };
 }
 
-/** The prefs with the sections in this order (every section the column shows, as `arrange` gave them). */
+/**
+ * The prefs with the sections in this order (every section the column shows, as `arrange` gave them).
+ * A saved one the column does not show now (a panel switched off) stays after the one it followed.
+ */
 export function withOrder(p: SidebarPrefs, order: readonly string[], legacy: () => string[] = legacyFolded): SidebarPrefs {
-  return { ...p, ticket_details: { ...detailsOf(p, legacy), order: [...new Set(order)].slice(0, MAX_FOLDED) } };
+  const d = detailsOf(p, legacy);
+  const next = [...new Set(order)].slice(0, MAX_FOLDED);
+  d.order.forEach((id, i) => {
+    if (next.length < MAX_FOLDED && !next.includes(id)) next.splice(next.indexOf(d.order[i - 1]) + 1, 0, id);
+  });
+  return { ...p, ticket_details: { ...d, order: next } };
 }
 
 /** The prefs with a section hidden or shown again; the sections a ticket needs never hide. */
