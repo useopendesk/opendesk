@@ -143,6 +143,23 @@ export default function Assignment() {
         )}
       </Section>
 
+      <Section title={t("assignment.alertQuotesTitle")} description={t("assignment.alertQuotesHint")}>
+        {a ? (
+          <Row label={t("assignment.alertQuotes.label")} description={t(a.alert_quotes_message ? "assignment.alertQuotes.on" : "assignment.alertQuotes.off")}>
+            <Switch
+              aria-label={t("assignment.alertQuotes.label")}
+              checked={!!a.alert_quotes_message}
+              disabled={!canEdit}
+              onCheckedChange={(alert_quotes_message) => write.mutate({ alert_quotes_message })}
+            />
+          </Row>
+        ) : (
+          <div className="py-4">
+            <Skeleton className="h-5 w-1/2" />
+          </div>
+        )}
+      </Section>
+
       <ChatAssignmentSection a={a} skills={skills} canEdit={canEdit} onChange={(b) => write.mutate(b)} />
 
       <Section title={t("assignment.awayTitle")} description={t("assignment.awayHint")}>
