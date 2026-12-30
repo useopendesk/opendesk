@@ -585,7 +585,11 @@
     "unlinkedTicketHidden": "<b>{{who}}</b> הסיר את הקישור לפנייה פרטית",
     "triaged": "<b>{{who}}</b> ביצע מיון ראשוני",
     "triagedAs": "<b>{{who}}</b> סיווג את הפנייה בתור <b>{{category}}</b>",
-    "aiAnswered": "<b>{{who}}</b> השיב על סמך מאגר הידע",
+    "aiAnswered": "<b>{{who}}</b> השיב",
+    "aiAnsweredUsing": "<b>{{who}}</b> השיב בעזרת",
+    "aiAnsweredEmailUsing": "<b>{{who}}</b> השיב באימייל בעזרת",
+    "toolFailed": "נכשל",
+    "toolSomeFailed": "{{failed}} מתוך {{calls}} נכשלו",
     "aiAnsweredEmail": "<b>{{who}}</b> השיב באימייל",
     "aiSkipped": "<b>{{who}}</b> השאיר את ההודעה הזו לצוות",
     "skippedReason": {

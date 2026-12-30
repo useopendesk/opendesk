@@ -561,7 +561,11 @@
     "unlinkedTicketHidden": "<b>{{who}}</b> removed the link to a private ticket",
     "triaged": "<b>{{who}}</b> triaged this",
     "triagedAs": "<b>{{who}}</b> triaged this as <b>{{category}}</b>",
-    "aiAnswered": "<b>{{who}}</b> answered from the knowledge base",
+    "aiAnswered": "<b>{{who}}</b> answered",
+    "aiAnsweredUsing": "<b>{{who}}</b> answered using",
+    "aiAnsweredEmailUsing": "<b>{{who}}</b> answered by email using",
+    "toolFailed": "failed",
+    "toolSomeFailed": "{{failed}} of {{calls}} failed",
     "aiAnsweredEmail": "<b>{{who}}</b> answered by email",
     "aiSkipped": "<b>{{who}}</b> left this message for the team",
     "skippedReason": {

@@ -19,6 +19,7 @@ import { PriorityIcon, priorityOrder, SeverityChip, severityLabel, StatusIcon, s
 import { isSeverity, pct } from "@/lib/decisions";
 import { MessageItem, type ThreadActions } from "./MessageItem";
 import { LiveAgentReply } from "./AgentReply";
+import { AnsweredUsing, answeredUsing } from "./AnsweredUsing";
 import { WhyPopover } from "./WhyPopover";
 import { ProcedureLog } from "./ProcedureLog";
 import { CallEntry } from "./CallEntry";
@@ -324,7 +325,7 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
         text: typeof d.category === "string" ? line("activity.triagedAs", { category: d.category.replace(/_/g, " ") }) : line("activity.triaged"),
       };
     case "ai_answered":
-      return { icon: <Sparkles />, hue: "ai", text: line(d.channel === "email" ? "activity.aiAnsweredEmail" : "activity.aiAnswered") };
+      return { icon: <Sparkles />, hue: "ai", text: line(ANSWERED[`${d.channel === "email" ? "email" : "chat"}${answeredUsing(d).length ? "Using" : ""}`]) };
     case "ai_procedure_ran": {
       const name = String(d.name ?? "");
       const key = d.outcome === "failed" ? "activity.procedureFailed" : d.outcome === "nothing_to_do" ? "activity.procedureNothing" : "activity.procedureRan";
@@ -360,6 +361,8 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
   }
 }
 
+const ANSWERED = { chat: "activity.aiAnswered", chatUsing: "activity.aiAnsweredUsing", email: "activity.aiAnsweredEmail", emailUsing: "activity.aiAnsweredEmailUsing" } as const;
+
 function ActivityLine({ a }: { a: Activity }) {
   const { t } = useTranslation("inbox");
   useTranslation("indicators");
@@ -389,7 +392,8 @@ function ActivityLine({ a }: { a: Activity }) {
       >
         {icon}
       </span>
-      <span className="min-w-0 truncate">{text}</span>
+      <span className={cn("min-w-0 truncate", a.type === "ai_answered" && "shrink-0")}>{text}</span>
+      {a.type === "ai_answered" && <AnsweredUsing data={a.data} />}
       {a.type === "ai_skipped" && <SkippedWhy data={a.data} ollie={ollie} />}
       {ai && <DecisionMeta a={a} ollie={ollie} />}
       {a.type === "ai_handoff" && <HandoffWhy data={a.data} ollie={ollie} />}

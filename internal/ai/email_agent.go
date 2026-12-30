@@ -423,7 +423,8 @@ func (s *Service) postEmailAnswer(ctx context.Context, in agentInput, mode strin
 				return err
 			}
 			_, err = domain.LogActivity(ctx, tx, wid, tid, "ai", nil, "ai_answered",
-				map[string]any{"message_id": m.ID.String(), "sources": toSources(cited), "tools": tools, "procedures": procedureRefs(res.Procedures), "channel": "email"})
+				map[string]any{"message_id": m.ID.String(), "sources": toSources(cited), "tools": tools,
+					"tool_use": append([]ToolUse{}, res.ToolUse...), "procedures": procedureRefs(res.Procedures), "channel": "email"})
 			return err
 		}
 		return s.suggestReply(ctx, tx, wid, tid, trigger, body, toSources(cited), tools, nil)

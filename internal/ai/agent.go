@@ -168,6 +168,8 @@ type agentResult struct {
 	HandoffReason string
 	Action        *agentAction
 	ToolsUsed     []string
+	// ToolUse is ToolsUsed per tool, with its connection and failures.
+	ToolUse []ToolUse
 	// RanForReal are the tools that changed something in a connected system from the
 	// playground (run_actions), once each.
 	RanForReal []string
@@ -361,6 +363,7 @@ func (s *Service) runAgent(ctx context.Context, in agentInput, ev agentEvents) (
 				}
 				out, isErr := s.callAgentTool(ctx, in, sp.tool, call.Input)
 				res.ToolsUsed = append(res.ToolsUsed, name)
+				res.ToolUse = addToolUse(res.ToolUse, sp.tool, isErr)
 				if in.playground && !sp.tool.ReadOnly && !slices.Contains(res.RanForReal, name) {
 					res.RanForReal = append(res.RanForReal, name)
 				}

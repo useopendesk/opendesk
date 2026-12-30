@@ -34,8 +34,8 @@ type fakeToolCall struct {
 func (f *fakeToolbox) Tools(_ context.Context, _ uuid.UUID, verified bool) ([]AgentTool, error) {
 	obj := map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}}, "required": []any{"id"}}
 	return []AgentTool{
-		{ServerID: f.server, ServerSlug: "shop", Name: "get_order", Title: "Get order", Description: "Looks up an order.", Schema: obj, ReadOnly: true},
-		{ServerID: f.server, ServerSlug: "shop", Name: "cancel_order", Title: "Cancel order", Description: "Cancels an order.", Schema: obj, Confirm: true},
+		{ServerID: f.server, ServerSlug: "shop", ServerName: "Shop", Name: "get_order", Title: "Get order", Description: "Looks up an order.", Schema: obj, ReadOnly: true},
+		{ServerID: f.server, ServerSlug: "shop", ServerName: "Shop", Name: "cancel_order", Title: "Cancel order", Description: "Cancels an order.", Schema: obj, Confirm: true},
 	}, nil
 }
 
@@ -167,6 +167,13 @@ func TestWidgetAgent(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM ai_tool_calls WHERE workspace_id = $1 AND ticket_id = $2 AND tool = 'Get order' AND ok`, e.WS.ID, tid2); n != 1 {
 		t.Fatalf("tool calls %d", n)
+	}
+
+	var uses string
+	e.Scalar(`SELECT data->'tool_use' FROM activities WHERE ticket_id = $1 AND type = 'ai_answered'`, &uses, tid2)
+	var used []ToolUse
+	if err := json.Unmarshal([]byte(uses), &used); err != nil || !slices.Equal(used, []ToolUse{{Server: "Shop", Name: "Get order", Calls: 1}}) {
+		t.Fatalf("tool_use %s %v", uses, err)
 	}
 
 	// A confirm tool stops the loop and posts an action card; nothing runs yet.
@@ -402,5 +409,19 @@ func TestAgentPlayground(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM ai_tool_calls WHERE workspace_id = $1`, e.WS.ID); n != 0 {
 		t.Fatal("playground tool calls counted in the report")
+	}
+}
+
+func TestToolUse(t *testing.T) {
+	order, find := AgentTool{ServerName: "Shop", Name: "get_order"}, AgentTool{ServerName: "CRM", Name: "find", Title: "Find customer"}
+	var uses []ToolUse
+	for _, c := range []struct {
+		tool   AgentTool
+		failed bool
+	}{{order, true}, {find, false}, {order, false}} {
+		uses = addToolUse(uses, c.tool, c.failed)
+	}
+	if want := []ToolUse{{Server: "Shop", Name: "get order", Calls: 2, Failed: 1}, {Server: "CRM", Name: "Find customer", Calls: 1}}; !slices.Equal(uses, want) {
+		t.Fatalf("%+v", uses)
 	}
 }

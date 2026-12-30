@@ -86,8 +86,12 @@ under the reply (no list when nothing was cited).
 The reply is a normal outbound chat message (`author.type = "system"`, `ai: true`, from name = the
 bot name), added under the ticket lock only if nothing changed while the model ran (a new visitor
 message, an assignee, a team reply, a handoff); otherwise it is discarded. Activity `ai_answered`
-(`actor_type = "ai"`, data `{message_id, sources, tools: [tool names called], procedures: [{id, name}]}`, the
-procedures it read) records each reply.
+(`actor_type = "ai"`, data `{message_id, sources, tools: [tool names called], tool_use: [{server, name, calls, failed}],
+procedures: [{id, name}]}`, the procedures it read) records each reply. `tool_use` has each connected tool once, with
+the connection's name and how many of its calls failed; answers from before it have `tools` only. The timeline names
+them: "Ollie answered using" the cited articles and pages (an article opens in the knowledge base), the procedures
+and the tools, saying so when one failed, and "Ollie answered" when it used none. A procedure run's reply names the
+procedure alone, as the run's own line lists its steps. Only the team sees this.
 
 Streaming: while generating, the job publishes live events (`contracts/realtime.md`, "Live events")
 to the visitor and to agents watching the ticket: `ai.reply.started`, `ai.reply.delta` chunks (raw

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 type AgentTool struct {
 	ServerID    uuid.UUID
 	ServerSlug  string
+	ServerName  string // what the workspace calls the connection
 	Name        string // the tool's name on its server
 	Title       string // display name; the name when empty
 	Description string
@@ -78,4 +80,26 @@ func (t AgentTool) displayName() string {
 		return t.Title
 	}
 	return strings.ReplaceAll(t.Name, "_", " ")
+}
+
+// ToolUse is a connected tool an answer called and how often it failed, for the team's
+// timeline (contracts/agent.md "Output and posting").
+type ToolUse struct {
+	Server string `json:"server"`
+	Name   string `json:"name"`
+	Calls  int    `json:"calls"`
+	Failed int    `json:"failed"`
+}
+
+// addToolUse counts one call of t, keeping the order tools were first called in.
+func addToolUse(uses []ToolUse, t AgentTool, failed bool) []ToolUse {
+	i := slices.IndexFunc(uses, func(u ToolUse) bool { return u.Server == t.ServerName && u.Name == t.displayName() })
+	if i < 0 {
+		uses, i = append(uses, ToolUse{Server: t.ServerName, Name: t.displayName()}), len(uses)
+	}
+	uses[i].Calls++
+	if failed {
+		uses[i].Failed++
+	}
+	return uses
 }

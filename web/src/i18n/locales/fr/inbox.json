@@ -572,7 +572,11 @@
     "unlinkedTicketHidden": "<b>{{who}}</b> a retiré le lien vers un ticket privé",
     "triaged": "<b>{{who}}</b> a trié ce ticket",
     "triagedAs": "<b>{{who}}</b> a classé ce ticket dans <b>{{category}}</b>",
-    "aiAnswered": "<b>{{who}}</b> a répondu à partir de la base de connaissances",
+    "aiAnswered": "<b>{{who}}</b> a répondu",
+    "aiAnsweredUsing": "<b>{{who}}</b> a répondu avec",
+    "aiAnsweredEmailUsing": "<b>{{who}}</b> a répondu par e-mail avec",
+    "toolFailed": "échec",
+    "toolSomeFailed": "{{failed}} échecs sur {{calls}}",
     "aiAnsweredEmail": "<b>{{who}}</b> a répondu par e-mail",
     "aiSkipped": "<b>{{who}}</b> a laissé ce message à l’équipe",
     "skippedReason": {

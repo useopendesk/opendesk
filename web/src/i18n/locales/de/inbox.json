@@ -548,7 +548,11 @@
     "unlinkedTicketHidden": "<b>{{who}}</b> entfernte die Verknüpfung mit einem privaten Ticket",
     "triaged": "<b>{{who}}</b> hat dies eingeordnet",
     "triagedAs": "<b>{{who}}</b> hat dies als <b>{{category}}</b> eingeordnet",
-    "aiAnswered": "<b>{{who}}</b> hat aus der Wissensdatenbank geantwortet",
+    "aiAnswered": "<b>{{who}}</b> hat geantwortet",
+    "aiAnsweredUsing": "<b>{{who}}</b> hat geantwortet mit",
+    "aiAnsweredEmailUsing": "<b>{{who}}</b> hat per E-Mail geantwortet mit",
+    "toolFailed": "fehlgeschlagen",
+    "toolSomeFailed": "{{failed}} von {{calls}} fehlgeschlagen",
     "aiAnsweredEmail": "<b>{{who}}</b> hat per E-Mail geantwortet",
     "aiSkipped": "<b>{{who}}</b> hat diese Nachricht dem Team überlassen",
     "skippedReason": {

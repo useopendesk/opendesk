@@ -122,6 +122,29 @@ struct ActivityPhrasing {
         return out
     }
 
+    /// What an AI answer came from, each thing once (contracts/agent.md "Output and posting"): the articles
+    /// and pages it cited, the procedures it read and the connected tools it called. A procedure run
+    /// lists its own steps, so its reply names none.
+    private func answeredUsing(_ data: [String: JSONValue]) -> [String] {
+        guard data["via"]?.string != "procedure" else { return [] }
+        var names = (data["sources"]?.array ?? []).compactMap { $0["title"]?.string }
+        names += (data["procedures"]?.array ?? []).compactMap { $0["name"]?.string }
+        if let uses = data["tool_use"]?.array {
+            names += uses.compactMap { use in
+                guard let name = use["name"]?.string, !name.isEmpty else { return nil }
+                let server = use["server"]?.string ?? ""
+                let tool = server.isEmpty ? name : "\(server): \(name)"
+                let failed = use["failed"]?.int ?? 0, calls = use["calls"]?.int ?? 0
+                guard failed > 0 else { return tool }
+                return failed < calls ? "\(tool) (\(failed) of \(calls) failed)" : "\(tool) (failed)"
+            }
+        } else {
+            names += (data["tools"]?.array ?? []).compactMap(\.string)
+        }
+        var seen = Set<String>()
+        return names.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     func sentence(_ activity: Activity) -> AttributedString {
         let who = who(activity)
         let data = activity.data
@@ -196,7 +219,11 @@ struct ActivityPhrasing {
                 return line([(who, true), (" triaged this as ", false), (category.replacingOccurrences(of: "_", with: " ").capitalizedFirst, true)])
             }
             return line([(who, true), (" triaged this", false)])
-        case "ai_answered": return line([(who, true), (" answered from the knowledge base", false)])
+        case "ai_answered":
+            let verb = data["channel"]?.string == "email" ? " answered by email" : " answered"
+            let used = answeredUsing(data)
+            guard !used.isEmpty else { return line([(who, true), (verb, false)]) }
+            return line([(who, true), (verb + " using ", false), (used.joined(separator: ", "), true)])
         case "ai_handoff":
             return activity.actor.type == "contact" ? line([("The customer asked for a person", false)]) : line([(who, true), (" handed this to the team", false)])
         case "reply_retracted": return line([(who, true), (" turned a sent reply into an internal note", false)])

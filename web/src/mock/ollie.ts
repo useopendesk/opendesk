@@ -134,7 +134,7 @@ export async function ollieReply(ws: WsData, t: Ticket, opts: { deltaMs?: number
       ticket_id: t.id,
       actor: { type: "ai", user: null },
       type: "ai_answered",
-      data: { message_id: msg.id, sources: source ? [source] : [], tools: script.tool ? [script.tool === "Shop" ? "shop__list_invoices" : "search_knowledge"] : [] },
+      data: { message_id: msg.id, sources: source ? [source] : [], tools: script.tool === "Shop" ? ["List invoices"] : [], tool_use: script.tool === "Shop" ? [{ server: "Shop", name: "List invoices", calls: 1, failed: 0 }] : [], procedures: [] },
       created_at: nowIso(),
     };
     ws.activities.push(activity);
