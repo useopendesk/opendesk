@@ -1,8 +1,9 @@
 name: Re-run iPhone builds
 
-# GitHub cancels a job it finds no Mac for, before any of its steps run. This runs those
-# builds again. A run where anything else failed is left alone, and so is one that a newer
-# run on its branch has replaced: starting it again would cancel the newer one.
+# GitHub cancels a job it finds no Mac for, before any of its steps run. ios.yml tries three
+# times in one run; when none of them got a Mac, this runs the builds again. A run where
+# anything else failed is left alone, and so is one that a newer run on its branch has
+# replaced: starting it again would cancel the newer one.
 on:
   workflow_run:
     workflows: [CI, iOS]
@@ -35,9 +36,13 @@ jobs:
           HEAD_REPO_ID: ${{ github.event.workflow_run.head_repository.id }}
         run: |
           api="repos/$GITHUB_REPOSITORY"
-          unfinished=$(gh api --paginate "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name != "CI status" and .conclusion != "success" and .conclusion != "skipped")
-                  | "\(.id)\t\(.conclusion)\t\(.name)"')
+          jobs=$(gh api --paginate "$api/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name != "CI status") | "\(.id)\t\(.conclusion)\t\(.name)"')
+          # A later try of the same run got a Mac and passed.
+          if grep -qE $'\tsuccess\t(iOS / )?Simulator build' <<<"$jobs"; then
+            jobs=$(grep -vE $'\tcancelled\t(iOS / )?Simulator build' <<<"$jobs")
+          fi
+          unfinished=$(grep -vE $'\t(success|skipped)\t' <<<"$jobs" || true)
           [ -n "$unfinished" ] || { echo "No build to run again."; exit 0; }
           while IFS=$'\t' read -r id conclusion name; do
             notes=$(gh api "$api/check-runs/$id/annotations" --jq '.[].message')

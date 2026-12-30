@@ -717,6 +717,11 @@ jobs:
             jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
               --jq '.jobs[] | select(.name != "CI status") | "\(.conclusion // "unfinished")\t\(.name)"')
             [ -n "$jobs" ] || { echo "::error::No jobs listed for this run"; exit 1; }
+            # An iPhone build that got no Mac is cancelled and tried again (ios.yml): the try
+            # that succeeded counts, not the ones before it.
+            if grep -q $'^success\tiOS / Simulator build' <<<"$jobs"; then
+              jobs=$(grep -v $'^cancelled\tiOS / Simulator build' <<<"$jobs")
+            fi
             bad=$(printf '%s\n' "$jobs" | grep -Ev '^(success|skipped)\s' || true)
             [ -n "$bad" ] || exit 0
             # The list can trail a job that has just finished.
