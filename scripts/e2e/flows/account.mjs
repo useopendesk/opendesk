@@ -1,10 +1,32 @@
 // Account: register, verify, onboarding (workspace + forwarding mailbox),
-// log out, log in, refresh rotation on reload, TOTP setup and MFA login.
+// log out, log in, refresh rotation on reload, TOTP setup and MFA login. Beside it:
+// signing up with an emailed code, logging in with the emailed link, and an AI agent
+// opening an account with the code its person reads to it.
 
-import { PASSWORD, assert, cfg, mailLink, newPage, shot, totp, uid, until } from "../lib.mjs";
+import { PASSWORD, api, assert, cfg, mailCode, mailLink, newPage, shot, totp, uid, until } from "../lib.mjs";
+
+/** Opens the password form. The page starts there when a password was the last way in here. */
+async function withPassword(page) {
+  const field = page.getByRole("textbox", { name: "Password" });
+  const byEmail = page.getByRole("button", { name: /continue with email/i });
+  await field.or(byEmail).first().waitFor();
+  if (await field.isVisible()) return;
+  await byEmail.click();
+  await page.getByRole("button", { name: "Use a password instead" }).click();
+}
+
+/** Asks for a sign-in email, from the login or the sign-up page. */
+async function askForCode(page, path, email) {
+  await page.goto(cfg.app + path);
+  await page.getByRole("button", { name: /continue with email/i }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByText("Check your email").waitFor();
+}
 
 export async function register(page, { name, email }) {
   await page.goto(cfg.app + "/register");
+  await withPassword(page);
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Work email").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(PASSWORD);
@@ -16,6 +38,7 @@ export async function register(page, { name, email }) {
 
 export async function login(page, email, password = PASSWORD) {
   await page.goto(cfg.app + "/login");
+  await withPassword(page);
   await page.getByLabel("Email").fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(password);
   await page.getByRole("button", { name: /^log in$/i }).click();
@@ -106,6 +129,41 @@ export async function run(t) {
     const after = (await ctx.cookies()).find((c) => c.name.startsWith("od_rt_"))?.value;
     assert(before && after && before !== after, "refresh cookie rotated");
     t.ownerToken = await accessToken(page);
+  });
+
+  await t.step("sign up with an emailed code, log in with the emailed link", async () => {
+    const { page: other, ctx: otherCtx, problems: otherProblems } = await newPage("email sign-in");
+    t.problems.push(otherProblems);
+    const address = `code-${uid()}@example.com`;
+    await askForCode(other, "/register", address);
+    const used = await mailLink("/auth/email#", address);
+    await other.getByLabel("6-digit code").fill(await mailCode(address));
+    await other.getByLabel("Name").fill("Cleo Code");
+    await other.getByRole("button", { name: /create account/i }).click();
+    await other.waitForURL(/\/onboarding/);
+
+    await otherCtx.clearCookies();
+    await askForCode(other, "/login", address);
+    const link = await until(async () => {
+      const newest = await mailLink("/auth/email#", address);
+      return newest !== used && newest;
+    }, "a second sign-in email");
+    await other.goto(link);
+    await other.waitForURL(/\/onboarding/);
+    assert(await accessToken(other), "signed in with the link");
+    await otherCtx.close();
+  });
+
+  await t.step("an agent opens an account with the code its person reads out", async () => {
+    const address = `agent-setup-${uid()}@example.com`;
+    const guide = await api("GET", "/auth.md");
+    assert(guide.status === 200 && guide.text.includes("/v1/auth/agent/start"), "the guide for agents is served");
+    const started = await api("POST", "/v1/auth/agent/start", { body: { client_name: "E2E agent", email: address, workspace_name: "Agent made" } });
+    assert(started.status === 200 && started.json.code_emailed, `start answered ${started.status}`);
+    const done = await api("POST", "/v1/auth/agent/verify", { body: { device_code: started.json.device_code, code: await mailCode(address), name: "Avery Agent" } });
+    assert(done.status === 200 && done.json.api_key, `verify answered ${done.status}`);
+    const ws = await api("GET", "/v1/workspace", { token: done.json.api_key });
+    assert(ws.status === 200 && ws.json.name === "Agent made", `the key reads its workspace: ${ws.status}`);
   });
 
   if (process.env.E2E_SKIP_MFA === "1") return;

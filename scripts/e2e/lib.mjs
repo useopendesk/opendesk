@@ -68,29 +68,39 @@ function qpDecode(raw) {
   return raw.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
 }
 
-/**
- * The newest link to `path` (like "/verify" or "/csat#t=") in mail sent to `to`:
- * from the SMTP sink file (E2E_MAIL_SINK, see smtp-sink.mjs) when set, else
- * from the API's log mailer output (E2E_API_LOG).
- */
-export async function mailLink(path, to, timeoutMs = 10_000) {
+/** Mail sent so far, newest first: from the SMTP sink file (E2E_MAIL_SINK, see smtp-sink.mjs)
+ *  when set, else from the API's log mailer output (E2E_API_LOG). */
+function sentMail() {
   if (!cfg.mailSink && !cfg.apiLog) throw new Error("set E2E_MAIL_SINK or E2E_API_LOG");
+  const mails = cfg.mailSink
+    ? (fs.existsSync(cfg.mailSink) ? fs.readFileSync(cfg.mailSink, "utf8") : "").split("\n").filter(Boolean).map((l) => JSON.parse(l)).map((m) => ({ to: m.to.join(","), body: m.data }))
+    : fs.readFileSync(cfg.apiLog, "utf8").split("\n").filter((l) => l.includes("mail (log driver)")).map((l) => ({ to: l, body: qpDecode(l) }));
+  return mails.reverse();
+}
+
+/** What `find` reads from the newest mail to `to` that has it. Waits for one to arrive. */
+async function fromMail(what, to, find, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
-  const re = new RegExp(`${cfg.app.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${path}[^\\s"'<>\\\\]*`, "g");
   for (;;) {
-    const mails = cfg.mailSink
-      ? (fs.existsSync(cfg.mailSink) ? fs.readFileSync(cfg.mailSink, "utf8") : "").split("\n").filter(Boolean).map((l) => JSON.parse(l)).map((m) => ({ to: m.to.join(","), body: m.data }))
-      : fs.readFileSync(cfg.apiLog, "utf8").split("\n").filter((l) => l.includes("mail (log driver)")).map((l) => ({ to: l, body: l }));
-    for (const m of mails.reverse()) {
+    for (const m of sentMail()) {
       if (to && !m.to.includes(to)) continue;
-      // The SMTP sink already decodes each MIME part before writing it.
-      const body = cfg.mailSink ? m.body : qpDecode(m.body);
-      const found = [...body.matchAll(re)];
-      if (found.length) return found[found.length - 1][0].replace(/&amp;/g, "&");
+      const found = find(m.body);
+      if (found) return found;
     }
-    if (Date.now() > deadline) throw new Error(`no ${path} mail for ${to ?? "anyone"}`);
+    if (Date.now() > deadline) throw new Error(`no ${what} mail for ${to ?? "anyone"}`);
     await new Promise((r) => setTimeout(r, 300));
   }
+}
+
+/** The newest link to `path` (like "/verify" or "/csat#t=") in mail sent to `to`. */
+export async function mailLink(path, to, timeoutMs = 10_000) {
+  const re = new RegExp(`${cfg.app.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${path}[^\\s"'<>\\\\]*`, "g");
+  return fromMail(path, to, (body) => [...body.matchAll(re)].at(-1)?.[0].replace(/&amp;/g, "&"), timeoutMs);
+}
+
+/** The six-digit code in the newest mail sent to `to`: on a line of its own in the text part. */
+export async function mailCode(to, timeoutMs = 10_000) {
+  return fromMail("code", to, (body) => body.match(/^(\d{6})\r?$/m)?.[1], timeoutMs);
 }
 
 /** Calls the API with a bearer token taken from the page (the access token lives in memory). */
