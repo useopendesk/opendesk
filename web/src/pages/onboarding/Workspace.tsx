@@ -72,7 +72,7 @@ export default function Workspace() {
       </form>
       {!hasWorkspaces && (
         // Without a workspace the app's account menu and settings are out of reach.
-        <p className="mt-8 text-center text-[12px] text-fg-3">
+        <p className="mt-8 text-[12px] desktop:text-center text-fg-3">
           <Trans ns="auth" i18nKey="signedInAs" values={{ email }} components={{ email: <span className="text-fg-2" /> }} /> ·{" "}
           <button
             type="button"

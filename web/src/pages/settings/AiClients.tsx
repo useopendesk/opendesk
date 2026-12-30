@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cable, KeyRound, LogIn, ShieldCheck, Unplug } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PromptActions } from "@/app/AgentMenu";
+import { connectPrompt } from "@/components/aiClients/agentPrompt";
 import { Section, SettingsPage } from "@/components/layout";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -30,7 +32,8 @@ import type { AIClientConnection, AIClientTool, ApiKey } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { fullDate, relLong } from "@/lib/format";
 import { q, qk, upsertInList } from "@/lib/queries";
-import { atLeast, useRole } from "@/lib/session";
+import { track } from "@/lib/analytics";
+import { atLeast, useRole, useWorkspace } from "@/lib/session";
 import { tone } from "@/lib/tones";
 
 export default function AiClients() {
@@ -43,6 +46,8 @@ export default function AiClients() {
 
   return (
     <SettingsPage wide title={t("clients.title")} description={t("clients.description")}>
+      {server.data && <PromptSection url={url} />}
+
       <Section title={t("clients.server")} description={t("clients.serverHint")}>
         <div className="py-3.5">{server.data ? <CopyField value={url} /> : <div className="h-8 animate-pulse rounded-md bg-hover" />}</div>
       </Section>
@@ -53,6 +58,20 @@ export default function AiClients() {
 
       {server.data && <ToolList tools={server.data.tools} />}
     </SettingsPage>
+  );
+}
+
+/** The quickest way: a prompt for an agent that adds the server itself. */
+function PromptSection({ url }: { url: string }) {
+  const { t } = useTranslation("aiSetup");
+  const ws = useWorkspace();
+  const prompt = connectPrompt({ url, workspace: ws?.name ?? "" });
+  return (
+    <Section title={t("agents.title")} description={t("agents.body")}>
+      <div className="flex flex-col gap-3 py-3.5 [&>div]:max-w-[360px]">
+        <PromptActions prompt={prompt} waiting={false} onCopied={() => track("agent_prompt_copied", { from: "settings" })} />
+      </div>
+    </Section>
   );
 }
 

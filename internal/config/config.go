@@ -59,8 +59,11 @@ type Config struct {
 	CookieSecure           bool
 	CORSOrigins            []string
 	SignupEnabled          bool
-	TrustProxy             bool
-	ProxyHops              int // TRUSTED_PROXY_HOPS: proxies in front that append to X-Forwarded-For
+	// EmailSignIn offers signing in with a code or link sent by email. It is on by default
+	// wherever platform mail is delivered.
+	EmailSignIn bool
+	TrustProxy  bool
+	ProxyHops   int // TRUSTED_PROXY_HOPS: proxies in front that append to X-Forwarded-For
 	// LogLevel is the least severe level logged (LOG_LEVEL): info in production,
 	// debug in development.
 	LogLevel slog.Level
@@ -636,6 +639,8 @@ func Load() (*Config, error) {
 			c.AIProvider = "none"
 		}
 	}
+	// Codes by email are of no use where platform mail only reaches the log.
+	c.EmailSignIn = envBool("EMAIL_SIGN_IN", c.MailDriver != "log" || !c.IsProduction())
 	if c.AIProvider == "openrouter" {
 		if c.OpenRouterAPIKey == "" {
 			return nil, fmt.Errorf("AI_PROVIDER=openrouter needs OPENROUTER_API_KEY")

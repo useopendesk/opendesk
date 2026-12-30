@@ -58,6 +58,7 @@ type coreAuthConfig struct {
 	PasswordLogin    bool               `json:"password_login"`
 	SignupEnabled    bool               `json:"signup_enabled"`
 	Passkeys         bool               `json:"passkeys" doc:"Passkey sign-in is available"`
+	EmailCode        bool               `json:"email_code" doc:"Signing in with a code sent by email is available (POST /v1/auth/email-code/start)"`
 	TurnstileSiteKey *string            `json:"turnstile_site_key"`
 	Native           coreNativeConfig   `json:"native" doc:"What the native apps need to sign in and receive pushes"`
 	WebPushKey       *string            `json:"web_push_key" doc:"The VAPID public key browsers subscribe to web pushes with; null when this server sends none"`
@@ -100,7 +101,7 @@ func (s *svc) registerAuth(api huma.API) {
 		Summary: "Sign-in options", Tags: tags, Security: []map[string][]string{}},
 		func(ctx context.Context, _ *struct{}) (*struct{ Body coreAuthConfig }, error) {
 			c := coreAuthConfig{Providers: []coreAuthProvider{}, PasswordLogin: true, SignupEnabled: s.d.Cfg.SignupEnabled,
-				Passkeys: s.webauthn != nil}
+				Passkeys: s.webauthn != nil, EmailCode: s.d.Cfg.EmailSignIn}
 			for _, p := range s.oauth.list {
 				c.Providers = append(c.Providers, coreAuthProvider{ID: p.id, Name: p.name})
 			}

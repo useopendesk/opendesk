@@ -62,8 +62,7 @@ describe("mock OAuth consent and AI clients", () => {
     expect(ok.status).toBe(200);
     expect(ok.body.redirect_to).toMatch(/\?code=/);
     const list = (await call("GET", "/v1/ai-clients/connections")).body.data;
-    // Approving again for the same client replaces the old connection.
-    expect(list.length).toBe(Math.max(before, 1));
+    expect(list.length).toBe(before + 1);
     expect(list[0].mine).toBe(true);
     expect(db.workspaces[0].audit[0].action).toBe("oauth.grant_created");
     const again = await call("POST", `/v1/oauth/requests/${REQ}/approve`, { workspace_id: wid });

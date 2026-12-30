@@ -12,6 +12,7 @@ import { takeVerifier } from "@/lib/desktop";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import type { ExchangeResponse, LinkRequired, TokenResponse } from "@/lib/api/types";
 import { track } from "@/lib/analytics";
+import { finishedSignIn } from "@/lib/signInMethod";
 import { tone } from "@/lib/tones";
 import { cn } from "@/lib/cn";
 
@@ -43,6 +44,7 @@ export default function Callback() {
 
   const finish = async (tok: TokenResponse, redirect?: string) => {
     track("login_succeeded", { method: "oauth" });
+    finishedSignIn();
     router.history.push(await completeSignIn({ ...tok, redirect_to: tok.redirect_to ?? redirect }, search.next));
   };
 
@@ -139,7 +141,7 @@ function LinkAccount({ link, provider, onResult }: { link: LinkRequired; provide
           {a("linkAndContinue")}
         </Button>
       </form>
-      <p className="mt-6 text-center text-[12.5px] text-fg-3">
+      <p className="mt-6 text-[12.5px] desktop:text-center text-fg-3">
         <Link to="/login" className="hover:text-fg">
           {a("cancel")}
         </Link>

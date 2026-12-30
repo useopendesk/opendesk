@@ -16,6 +16,7 @@ import { isPublicPath, loadAgentCatalogs } from "./i18n";
 import { RootLayout } from "./app/RootLayout";
 import { AppLayout } from "./app/AppLayout";
 import { AuthLayout } from "./app/AuthLayout";
+import { ConsentLayout } from "@/components/auth/Consent";
 import { NotFound, RouteError, RoutePending } from "./app/RouteStates";
 import { atLeast, bootSession, currentMembership, openLinkedWorkspace } from "./lib/session";
 import { stripWorkspaceParam, workspaceParam } from "./lib/workspaceParam";
@@ -213,9 +214,20 @@ const inviteRoute = createRoute({
   staticData: { title: "joinWorkspace" },
 });
 
+// The link of a sign-in email: /auth/email#<secret>.
+const emailLinkRoute = createRoute({
+  getParentRoute: () => authLayout,
+  path: "/auth/email",
+  component: page(() => import("./pages/auth/EmailLink")),
+  staticData: { title: "signingIn" },
+});
+
+// Approval pages: who asks for access and what they get, on a card of their own.
+const consentLayout = createRoute({ getParentRoute: () => rootRoute, id: "consent", component: ConsentLayout });
+
 // The MCP OAuth consent page: an AI client asks to connect; signing in is required.
 const oauthConsentRoute = createRoute({
-  getParentRoute: () => authLayout,
+  getParentRoute: () => consentLayout,
   path: "/oauth/consent",
   validateSearch: (s: Record<string, unknown>): { request?: string; error?: string } => ({ request: str(s.request), error: str(s.error) }),
   beforeLoad: ({ location }) => requireAuth(location.href),
@@ -225,6 +237,16 @@ const oauthConsentRoute = createRoute({
   },
   component: page(() => import("./pages/auth/OAuthConsent")),
   staticData: { title: "connectAnApp" },
+});
+
+// An AI agent asks for an API key; its link carries the code it shows. Without one, the code is typed.
+const connectRoute = createRoute({
+  getParentRoute: () => consentLayout,
+  path: "/connect",
+  validateSearch: (s: Record<string, unknown>): { code?: string } => ({ code: str(s.code) }),
+  beforeLoad: ({ location }) => requireAuth(location.href),
+  component: page(() => import("./pages/auth/Connect")),
+  staticData: { title: "connectAnAgent" },
 });
 
 const onboardingRoute = createRoute({
@@ -1217,14 +1239,15 @@ const routeTree = rootRoute.addChildren([
     resetRoute,
     verifyRoute,
     callbackRoute,
+    emailLinkRoute,
     popupDoneRoute,
     inviteRoute,
     unsubscribeRoute,
-    oauthConsentRoute,
     onboardingRoute,
     onboardingProductsRoute,
     onboardingMailboxRoute,
   ]),
+  consentLayout.addChildren([oauthConsentRoute, connectRoute]),
   appLayout.addChildren([
     indexRoute,
     inboxRoute,

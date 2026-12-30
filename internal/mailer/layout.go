@@ -18,8 +18,10 @@ type Email struct {
 	Eyebrow string
 	Heading string
 	Intro   []string
-	Ticket  *TicketCard
-	Facts   []Fact
+	// Code is a one-time code to type or read out, in a box of its own.
+	Code   string
+	Ticket *TicketCard
+	Facts  []Fact
 	// Summary is a short line above the list, such as "Since 14:05: 2 assigned, 1 mention".
 	Summary string
 	// Sections are lists of notifications under a small title; Items is one untitled list.
@@ -123,6 +125,10 @@ func renderText(e Email) string {
 	line("")
 	for _, p := range e.Intro {
 		line(p)
+		line("")
+	}
+	if e.Code != "" {
+		line(e.Code)
 		line("")
 	}
 	if c := e.Ticket; c != nil {
@@ -311,6 +317,9 @@ a{text-decoration:none}
 {{if .Eyebrow}}<p class="od-muted" style="margin:0 0 10px;{{mono}};font-size:11px;line-height:16px;letter-spacing:0.06em;text-transform:uppercase;color:#8A8A8A">{{.Eyebrow}}</p>{{end}}
 <h1 class="od-ink od-h1" style="margin:0 0 14px;{{font}};font-size:22px;line-height:30px;font-weight:600;letter-spacing:-0.02em;color:#0A0A0A">{{.Heading}}</h1>
 {{range .Intro}}<p class="od-body" style="margin:0 0 14px;{{font}};font-size:15px;line-height:24px;color:#404040">{{.}}</p>
+{{end}}
+{{if .Code}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;border-collapse:separate">
+<tr><td class="od-box od-ink" align="center" bgcolor="#FAFAFA" style="background:#FAFAFA;border:1px solid #E4E4E4;border-radius:8px;padding:20px 12px;{{mono}};font-size:32px;line-height:40px;font-weight:600;letter-spacing:0.22em;text-indent:0.22em;color:#0A0A0A">{{.Code}}</td></tr></table>
 {{end}}
 {{with .Ticket}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;border-collapse:separate">
 <tr><td class="od-box" bgcolor="#FAFAFA" style="background:#FAFAFA;border:1px solid #E4E4E4;border-radius:8px;padding:16px 18px">

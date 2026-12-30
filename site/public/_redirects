@@ -6,6 +6,7 @@
 /login                https://app.opendesk.sh/login                302
 /signup               https://app.opendesk.sh/register             302
 /api                  https://docs.opendesk.sh/api/                302
+/auth.md              https://api.opendesk.sh/auth.md              302
 /install              /install.sh                                  302
 /self-host            https://docs.opendesk.sh/self-hosting/       301
 /selfhost             https://docs.opendesk.sh/self-hosting/       301

@@ -335,6 +335,7 @@ export const qk = {
     return w(["ai-clients", "connections"] as const);
   },
   oauthRequest: (id: string) => ["oauth", "request", id] as const,
+  agentRequest: (code: string) => ["agent-request", code] as const,
   get mcpServers() {
     return w(["ai", "mcp-servers"] as const);
   },
@@ -658,6 +659,7 @@ export const q = {
   aiClientServer: () => queryOptions({ queryKey: qk.aiClientServer, queryFn: api.aiClients.server, staleTime: 5 * 60_000 }),
   aiClientConnections: () => list(qk.aiClientConnections, api.aiClients.connections),
   oauthRequest: (id: string) => queryOptions({ queryKey: qk.oauthRequest(id), queryFn: () => api.oauth.request(id), retry: false, staleTime: Infinity }),
+  agentRequest: (code: string) => queryOptions({ queryKey: qk.agentRequest(code), queryFn: () => api.agentRequests.lookup(code), retry: false, staleTime: Infinity }),
   mcpServers: () => list(qk.mcpServers, () => api.ai.mcp.list()),
   knowledge: () => list(qk.knowledge, () => api.ai.knowledge.list()),
   procedures: () => list(qk.procedures, () => api.ai.procedures.list()),

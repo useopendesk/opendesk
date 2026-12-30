@@ -25,7 +25,7 @@ func main() {
 	legal := flag.String("legal", "", "the company line under the footer, as EMAIL_LEGAL_* renders it")
 	flag.Parse()
 
-	site := emails.Site{AppURL: *app, APIURL: *api, Legal: *legal}
+	site := emails.Site{AppURL: *app, APIURL: *api, SiteURL: "https://opendesk.sh", Legal: *legal}
 	if *cloud {
 		site.Contact = emails.Contact
 	}

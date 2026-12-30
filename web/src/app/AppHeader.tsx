@@ -23,6 +23,7 @@ import { atLeast, useRole, useWorkspace } from "@/lib/session";
 import { useSpaces } from "@/lib/spaces/hooks";
 import { pickedSpace } from "@/lib/spaces/model";
 import { usePickedSpaceId } from "@/lib/spaces/store";
+import { AgentMenu } from "./AgentMenu";
 import { ConnectionIndicator } from "./ConnectionIndicator";
 import { NotificationsButton } from "./Notifications";
 import { WorkspaceSwitcher } from "./Sidebar";
@@ -168,6 +169,7 @@ export function AppHeader() {
       <div className="flex shrink-0 items-center gap-1 px-2 @max-[380px]/appbar:gap-0 @max-[380px]/appbar:px-1 sm:px-3">
         <ConnectionIndicator />
         <NotificationsButton />
+        <AgentMenu />
         <OllieButton />
         <button
           type="button"

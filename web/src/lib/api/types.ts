@@ -1860,6 +1860,8 @@ export type Identity = { id: string; provider: AuthProvider["id"]; email: string
 export type AuthConfig = {
   providers: AuthProvider[];
   password_login: boolean;
+  /** A 6-digit code and a link by email sign people in, and open accounts. Missing on older servers. */
+  email_code?: boolean;
   signup_enabled: boolean;
   turnstile_site_key: string | null;
   /** The VAPID public key browsers subscribe to web pushes with; null when the server sends none. */
@@ -1882,6 +1884,20 @@ export type MfaChallenge = { mfa_required: true; mfa_token: string; redirect_to?
 /** OAuth exchange: the provider's email belongs to an existing password account. */
 export type LinkRequired = { link_required: true; link_token: string; email: string; redirect_to?: string };
 export type LoginResponse = TokenResponse | MfaChallenge;
+/** The code or the link proved an address without an account: a name finishes the sign-up. */
+export type SignupRequired = { signup_required: true; signup_token: string; email: string; redirect_to?: string };
+export type EmailCodeResponse = LoginResponse | SignupRequired;
+/** An AI agent asking for an API key, as the approval page shows it (contracts/agent.md "Sign-up from an agent"). */
+export type AgentRequest = {
+  user_code: string;
+  client_name: string;
+  /** The address the agent was given, or "". */
+  email: string;
+  ip: string;
+  scopes: string[];
+  workspaces: { id: string; name: string; role: Role; can_approve: boolean }[];
+  expires_at: string;
+};
 export type ExchangeResponse = TokenResponse | MfaChallenge | LinkRequired;
 export type Me = { user: User; memberships: Membership[] };
 export type Session = {

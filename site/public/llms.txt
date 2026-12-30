@@ -1,0 +1,25 @@
+# opendesk
+
+> The open-source helpdesk and team inbox: shared support inboxes, team mail, live chat, a help center, an internal wiki, automations, reports and a public API, updating live across the team. Use the hosted service at opendesk.sh, which is free to start, or self-host the same code.
+
+## For AI agents
+
+- [Set up opendesk for someone](https://opendesk.sh/auth.md): open an account or connect to one. All you need is the person's email address, never a password.
+- MCP server: `https://api.opendesk.sh/mcp` (Streamable HTTP, OAuth or an API key)
+- [MCP server and its tools](https://docs.opendesk.sh/api/mcp/)
+- [API reference](https://docs.opendesk.sh/api/)
+- [OpenAPI document](https://api.opendesk.sh/v1/openapi.json)
+
+## Docs
+
+- [Quickstart: opendesk Cloud](https://docs.opendesk.sh/getting-started/quickstart-cloud/)
+- [Quickstart: self-host](https://docs.opendesk.sh/getting-started/quickstart-self-host/)
+- [Inbox and tickets](https://docs.opendesk.sh/guides/inbox-and-tickets/)
+- [Knowledge base](https://docs.opendesk.sh/guides/knowledge-base/)
+- [Import from another helpdesk](https://docs.opendesk.sh/guides/importing/)
+
+## More
+
+- [Pricing](https://opendesk.sh/pricing/)
+- [Source code](https://github.com/useopendesk/opendesk)
+- Contact: team@opendesk.sh

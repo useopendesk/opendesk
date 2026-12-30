@@ -905,6 +905,42 @@ token, secret or verifier.
   other sessions). All are audit-logged as `oauth.grant_revoked` with a reason. Revocation takes
   effect on the next request.
 
+### Sign-up from an agent
+
+An AI agent that has no credential asks for an API key for the person it works for. The person
+copies one prompt from the app (sign-in page, header menu, Settings > AI clients); it holds no secret
+and points at `GET /auth.md` on the API host, the instance's own guide for agents
+(`internal/core/agent_guide.md`, filled with the instance's URLs, scopes and what it has switched on).
+
+| method | path | body → response |
+| --- | --- | --- |
+| POST | `/v1/auth/agent/start` | `{client_name, email?, workspace_name?, scopes?}` → `{device_code, user_code, verification_uri, verification_uri_complete, code_emailed, scopes, expires_in, interval}` |
+| POST | `/v1/auth/agent/verify` | `{device_code, code, name?}` → `AgentAccess` |
+| POST | `/v1/auth/agent/poll` | `{device_code}` → `AgentAccess` |
+| POST | `/v1/agent-requests/lookup` | `{code}` → `{user_code, client_name, email, ip, scopes, workspaces: [{id, name, role, can_approve}], expires_at}` |
+| POST | `/v1/agent-requests/approve` | `{code}` with `OD-Workspace` → 204 |
+| POST | `/v1/agent-requests/deny` | `{code}` → 204 |
+
+`AgentAccess = {status: "pending"|"approved"|"denied", api_key?, scopes?, expires_at?, workspace?: {id, name},
+email?, mcp_url?, api_url?, app_url?}`; `api_key` is in it once.
+
+- **Every way to a key goes through a person.** The start has no human check, because the caller is
+  not a human. It is limited instead: 20 an hour per IP, 5 a day per address, 300 an hour for the
+  instance. It answers the same for every address.
+- **A code opens a new account only.** `verify` takes the 6-digit code emailed to a new address and
+  opens the account, its workspace and the key, with at most the scopes OAuth grants by default. An
+  address that has an account gets the approval link by email, never a code, and `verify` answers
+  `409 agent_approval_required`.
+- **An approval is an admin's.** `verification_uri_complete` is `APP_URL/connect?code=<user_code>`: the
+  page shows the agent's name, where the request came from, the code to compare and the scopes.
+  Approving takes the same as creating a key (admin of the workspace, `403 mfa_required`,
+  `403 reauth_required`), and the approver has to be an admin still when the agent collects the key.
+- `collab:*` scopes are refused: they need accounts picked in Settings > API keys.
+- A request lasts 10 minutes and is answered once; after that, `410 request_expired`. `device_code` is
+  stored hashed. Limits per IP and hour: `verify` 60; `poll` 120 a minute; `lookup` 60 an hour per user.
+- The key is a normal API key that ends after 365 days, listed and deleted in Settings > API keys.
+  Audit `agent.approved`, and `api_key.created` with `agent: true`.
+
 ### Settings > AI clients
 
 `GET /v1/ai-clients/server` (members) describes the server for setup screens: `url`,

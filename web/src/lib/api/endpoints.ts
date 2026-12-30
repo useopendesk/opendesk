@@ -307,6 +307,12 @@ export const api = {
       http.post<T.TokenResponse>("/v1/auth/register", b, pub),
     login: (b: { email: string; password: string; turnstile_token?: string }) =>
       http.post<T.LoginResponse>("/v1/auth/login", b, pub),
+    /** Emails a 6-digit code and a link. `session` goes back with the code; the link needs nothing else. */
+    emailCodeStart: (b: { email: string; redirect_to?: string; turnstile_token?: string }) =>
+      http.post<{ session: string; expires_in: number }>("/v1/auth/email-code/start", b, pub),
+    emailCodeVerify: (b: { session: string; code: string } | { link: string }) =>
+      http.post<T.EmailCodeResponse>("/v1/auth/email-code/verify", b, pub),
+    emailCodeRegister: (b: { signup_token: string; name: string }) => http.post<T.TokenResponse>("/v1/auth/email-code/register", b, pub),
     mfa: (b: { mfa_token: string; code: string }) => http.post<T.TokenResponse>("/v1/auth/mfa", b, pub),
     /** Sign out of one account in this browser (the active one by default), or of every account. */
     logout: (b: { user_id?: string; all?: boolean } = {}) => http.post<void>("/v1/auth/logout", b, { workspace: false }),
@@ -512,6 +518,12 @@ export const api = {
     server: () => http.get<T.AIClientServer>("/v1/ai-clients/server"),
     connections: () => http.get<{ data: T.AIClientConnection[] }>("/v1/ai-clients/connections"),
     revoke: (id: string) => http.del(`/v1/ai-clients/connections/${id}`),
+  },
+  /** An AI agent's request for an API key, by the code it shows. Approving names the workspace the key is for. */
+  agentRequests: {
+    lookup: (code: string) => http.post<T.AgentRequest>("/v1/agent-requests/lookup", { code }, { workspace: false }),
+    approve: (code: string, workspaceId: string) => http.post<void>("/v1/agent-requests/approve", { code }, { workspace: workspaceId }),
+    deny: (code: string) => http.post<void>("/v1/agent-requests/deny", { code }, { workspace: false }),
   },
   /** The MCP OAuth consent page. Signed-in user, no workspace header. */
   oauth: {

@@ -362,10 +362,15 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 ### Auth and account (owner: backend-core)
 | method | path | body → response |
 | --- | --- | --- |
-| GET | `/v1/auth/config` | → `{ providers: [{id:"google"|"microsoft"|"github"|"oidc"|"apple", name}], password_login: bool, signup_enabled: bool, passkeys: bool, turnstile_site_key: string \| null, native: {app_attest: bool, apple: bool, push: "direct"\|"relay"\|"off", relay_url: string \| null}, web_push_key: string \| null }`. `passkeys` is true when passkey sign-in is available; `apple` is listed in `providers` only when Sign in with Apple is set up for the web (`APPLE_SERVICES_ID` and the Sign in with Apple key); `native` is for the native apps (`contracts/native.md`): `app_attest` when `APP_ATTEST_APP_IDS` is set, `apple` when `APPLE_BUNDLE_IDS` is set (the iPhone app's own Sign in with Apple, `POST /v1/auth/apple/native`), `push` from the APNs key / `PUSH_RELAY_URL`, `relay_url` only with `push: "relay"`; `web_push_key` is the VAPID public key browsers subscribe with (`contracts/native.md` "Web Push") |
+| GET | `/v1/auth/config` | → `{ providers: [{id:"google"|"microsoft"|"github"|"oidc"|"apple", name}], password_login: bool, email_code: bool, signup_enabled: bool, passkeys: bool, turnstile_site_key: string \| null, native: {app_attest: bool, apple: bool, push: "direct"\|"relay"\|"off", relay_url: string \| null}, web_push_key: string \| null }`. `email_code` is true when signing in with an emailed code is on (`EMAIL_SIGN_IN`, "Sign in by email" below); `passkeys` is true when passkey sign-in is available; `apple` is listed in `providers` only when Sign in with Apple is set up for the web (`APPLE_SERVICES_ID` and the Sign in with Apple key); `native` is for the native apps (`contracts/native.md`): `app_attest` when `APP_ATTEST_APP_IDS` is set, `apple` when `APPLE_BUNDLE_IDS` is set (the iPhone app's own Sign in with Apple, `POST /v1/auth/apple/native`), `push` from the APNs key / `PUSH_RELAY_URL`, `relay_url` only with `push: "relay"`; `web_push_key` is the VAPID public key browsers subscribe with (`contracts/native.md` "Web Push") |
 | POST | `/v1/auth/register` | `{email,password,name,turnstile_token?,app_attest?,invite_token?}` → `{access_token, expires_in, user}` + the account's refresh cookie, `od_rt_<user id hex>` (native requests: `refresh_token` in the body, no cookie). `409 too_many_accounts` when the browser already holds 5 other accounts (see "Several accounts" below). `409 email_taken` (the address's owner is emailed about the attempt, at most 3 times a day). With signup off, only a valid `invite_token` for the same email may register (`403 signup_disabled`); an invite token also marks the email verified |
 | POST | `/v1/auth/login` | `{email,password,turnstile_token?,app_attest?}` → `{access_token, expires_in, user, change_password?}` or `{mfa_required:true, mfa_token}`. `change_password: true` (here, or from `/v1/auth/mfa` after the code): the password is in the breached list or shorter than the rules now ask; the app asks for a new one |
 | POST | `/v1/auth/mfa` | `{mfa_token, code}` → `{access_token, expires_in, user, redirect_to?, change_password?}`. `code` is a 6-digit TOTP code or a recovery code (`xxxx-xxxx-xxxx-xxxx`) |
+| POST | `/v1/auth/email-code/start` | `{email, redirect_to?, turnstile_token?, app_attest?}` → `{session, expires_in}` (600 seconds). Emails a 6-digit code and a link ("Sign in by email" below). The same answer for every address. Same human check as `/v1/auth/login`. `404 email_sign_in_off` |
+| POST | `/v1/auth/email-code/verify` | `{session, code}` or `{link}` → same as `/v1/auth/login` (tokens or `mfa_required`), with `redirect_to?`; an address without an account gets `{signup_required: true, signup_token, email, redirect_to?}`. `400 invalid_code`, `400 code_expired`, `403 signup_disabled` |
+| POST | `/v1/auth/email-code/register` | `{signup_token, name}` → tokens, with the address verified. `400 code_expired`, `409 email_taken`, `422 invalid_name` |
+| POST | `/v1/auth/agent/start` \| `/verify` \| `/poll` | An AI agent asks for an API key for the person it works for: `contracts/agent.md` "Sign-up from an agent" |
+| POST | `/v1/agent-requests/lookup` \| `/approve` \| `/deny` | `{code}`, signed in: the page where a person answers an agent (same section) |
 | POST | `/v1/auth/refresh` | `{user_id?}` with the account's cookie, or `{refresh_token}` in the body when there is no cookie → `{access_token, expires_in, user}`. Rotates only that account's refresh token (native requests get the new `refresh_token` in the body). Without `user_id`, the account this browser used most recently. A refused refresh (`401 unauthenticated`) clears only that account's cookie |
 | POST | `/v1/auth/accounts` | cookies → `{accounts: [{user: {id, name, email, avatar_url}, memberships: [{workspace: {id, name, slug, avatar_url}, role}]}]}`: the accounts this browser is signed in to, in the order they were added. Rotates nothing; accounts whose session ended are left out and their cookies cleared. Native requests get `[]` |
 | POST | `/v1/auth/logout` | `{user_id?, all?, refresh_token?}` → 204. Signs out of the access token's account (else `user_id`'s, else the body token's session): revokes the session (and its push devices), closes its sockets, clears only that account's cookie. `{all: true}` signs out of every account in this browser |
@@ -416,6 +421,23 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | GET | `/v1/me/overview` | `{workspaces: WorkspaceOverview[]}`: every workspace the person is in, in joining order (below). No `OD-Workspace` |
 | GET | `/v1/me/shortcuts` | `{bindings: Record<string, string \| null>}`: the keys the person chose for the web app's shortcuts ("Keyboard shortcuts" below), `{}` until they change one. No `OD-Workspace` |
 | PUT | `/v1/me/shortcuts` | `{bindings}` → the same. Replaces them all; `{}` puts every shortcut back on its default keys. `422` for more than 300 shortcuts, more than 8 KB, an id that is not `<group>.<name>`, or keys that are not a binding |
+
+#### Sign in by email
+
+One email signs in or signs up. `start` stores a hashed session, and a job makes the code and the
+link and sends them, so the answer and its time do not depend on whether the address has an account.
+The email holds a 6-digit code, for the page that asked, and a link (`APP_URL/auth/email#<secret>`,
+in the fragment so it reaches no server log) for any browser. Either one spends the request.
+
+- Limits: 20 an hour per IP; per address 5 in 15 minutes and 20 a day. A request lasts 10 minutes
+  and takes 5 wrong codes, then it is spent. Code, link and session are stored hashed.
+- An account with two-factor authentication still asks for its second factor (`mfa_required`).
+- An address without an account gets a `signup_token` (30 minutes, single use), and `register` with
+  a name opens the account. With signup off, only an address with an open invitation gets one.
+- An account whose address was never confirmed belongs to whoever proves the address: its password,
+  passkeys, second factor, sessions and OAuth grants are removed, the address gets a security email
+  and the audit log an `email.claimed` entry.
+- On by default wherever platform mail is delivered; `EMAIL_SIGN_IN=false` switches it off.
 
 #### Sign in with Apple
 

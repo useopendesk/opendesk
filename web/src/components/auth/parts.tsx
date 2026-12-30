@@ -11,9 +11,10 @@ import { config } from "@/lib/config";
 import { desktop, setOAuthHandoff } from "@/lib/desktop";
 import { newPopupId, openSignInPopup, waitForPopup } from "@/lib/oauthPopup";
 import { cn } from "@/lib/cn";
+import { startedSignIn, type SignInMethod } from "@/lib/signInMethod";
 import { q } from "@/lib/queries";
 import { signIn } from "@/lib/session";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { TextInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePasswordStrength } from "@/lib/password-strength";
@@ -61,17 +62,6 @@ export function Notice({ children, tone: kind = "danger", className }: { childre
         className={cn("mt-[6px] size-1.5 shrink-0 rounded-full", kind === "danger" ? tone.red.solid : kind === "ok" ? tone.green.solid : "bg-fg-3")}
       />
       <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-export function OrDivider({ label }: { label?: string }) {
-  const { t: a } = useTranslation("auth");
-  return (
-    <div className="my-5 flex items-center gap-3" role="separator">
-      <span className="h-px flex-1 bg-line" />
-      <span className="text-[11.5px] text-fg-4">{label ?? a("or")}</span>
-      <span className="h-px flex-1 bg-line" />
     </div>
   );
 }
@@ -245,7 +235,18 @@ async function desktopOAuth(provider: AuthProvider["id"], next: string | null | 
   return { code: r.code };
 }
 
-export function ProviderButtons({ next, verb }: { next?: string | null; verb?: "Sign up" }) {
+/** One way in, as a wide button: its mark, what it does, and whether it is how you came in last. */
+export function WayButton({ icon, last, className, children, ...rest }: Omit<ButtonProps, "size" | "variant"> & { icon: ReactNode; last?: boolean }) {
+  const { t: a } = useTranslation("auth");
+  return (
+    <Button variant="secondary" size="lg" icon={icon} className={cn("h-11 w-full justify-start gap-3 ps-4 pe-3", className)} {...rest}>
+      <span className="min-w-0 flex-1 truncate text-start">{children}</span>
+      {last && <span className="shrink-0 rounded-md bg-current/8 px-1.5 py-0.5 text-[11px] font-medium leading-4 opacity-70">{a("flow.lastUsed")}</span>}
+    </Button>
+  );
+}
+
+export function ProviderButtons({ next, verb, last }: { next?: string | null; verb?: "Sign up"; last?: SignInMethod | null }) {
   const { t: a } = useTranslation("auth");
   const { data, isLoading } = useQuery(q.authConfig());
   const { t } = useTranslation("shell");
@@ -296,6 +297,7 @@ export function ProviderButtons({ next, verb }: { next?: string | null; verb?: "
 
   const start = async (id: AuthProvider["id"]) => {
     setError(null);
+    startedSignIn(id);
     if (!desktop && import.meta.env.VITE_MOCK !== "1") return startPopup(id);
     setPending(id);
     if (!desktop || import.meta.env.VITE_MOCK === "1") return startOAuth(id, next);
@@ -319,11 +321,13 @@ export function ProviderButtons({ next, verb }: { next?: string | null; verb?: "
   if (isLoading)
     return (
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-10 rounded-md" />
-        <Skeleton className="h-10 rounded-md" />
+        <Skeleton className="h-11 rounded-lg" />
+        <Skeleton className="h-11 rounded-lg" />
       </div>
     );
-  const providers = withAppleFirst(data?.providers ?? []);
+  const ordered = withAppleFirst(data?.providers ?? []);
+  // The one used last leads the list.
+  const providers = [...ordered.filter((p) => p.id === last), ...ordered.filter((p) => p.id !== last)];
   if (!providers.length) return null;
   // The desktop app keeps sign-in compact: providers side by side, named only.
   const grid = !!desktop && providers.length > 1;
@@ -347,17 +351,16 @@ export function ProviderButtons({ next, verb }: { next?: string | null; verb?: "
           ))}
         </div>
       ) : providers.map((p) => (
-        <Button
+        <WayButton
           key={p.id}
-          variant="secondary"
-          size="lg"
-          className={cn("w-full", p.id === "apple" && appleButton)}
+          last={p.id === last}
+          className={cn(p.id === "apple" && appleButton)}
           loading={pending === p.id}
           icon={<ProviderGlyph id={p.id} />}
           onClick={() => void start(p.id)}
         >
           {a(verb ? "providerSignup" : "providerContinue", { name: p.id === "oidc" ? p.name || "SSO" : p.name })}
-        </Button>
+        </WayButton>
       ))}
       {popup && (
         <Notice tone="info">

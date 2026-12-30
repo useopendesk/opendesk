@@ -5,6 +5,7 @@ type ShellState = {
   shortcutsOpen: boolean;
   newTicketOpen: boolean;
   sidebarOpen: boolean;
+  agentsOpen: boolean;
 };
 
 export const useShell = create<ShellState>(() => ({
@@ -12,6 +13,7 @@ export const useShell = create<ShellState>(() => ({
   shortcutsOpen: false,
   newTicketOpen: false,
   sidebarOpen: false,
+  agentsOpen: false,
 }));
 
 /** The new ticket page: New ticket there opens nothing more, the dialog would be the same draft. */
@@ -21,6 +23,8 @@ export const shell = {
   palette: (open = true) => useShell.setState({ paletteOpen: open }),
   shortcuts: (open = true) => useShell.setState({ shortcutsOpen: open }),
   newTicket: (open = true) => useShell.setState({ newTicketOpen: open }),
+  /** The header's AI agents: connect one with a prompt, or see the connected ones. */
+  agents: (open = true) => useShell.setState({ agentsOpen: open }),
   sidebar: (open: boolean) => useShell.setState({ sidebarOpen: open }),
 };
 

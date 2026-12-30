@@ -90,6 +90,9 @@ in the claims.
 | API key         | `od_live_` + 32 bytes base64url | `Authorization: Bearer od_live_...`              |
 | visitor token   | `od_vis_` + 32 bytes base64url  | `Authorization: Visitor od_vis_...` (widget API) |
 | one-time tokens | 32 bytes base64url              | email links (verify, change of email, reset, invite, oauth login) |
+| email sign-in | 6-digit code with a 32-byte session, or a 32-byte link secret; 10 min, single use, 5 wrong codes | `POST /v1/auth/email-code/verify` (contracts/api.md "Sign in by email") |
+| email sign-up token | 32 bytes base64url, single use, 30 min | `POST /v1/auth/email-code/register`, after the address was proven |
+| agent device code | 32 bytes base64url, 10 min; the person sees the short `user_code` `XXXX-XXXX` | `POST /v1/auth/agent/verify` and `/poll` (contracts/agent.md "Sign-up from an agent") |
 | MCP OAuth code  | 32 bytes base64url, single use, 60 s | `code` on the client's redirect; exchanged with the PKCE verifier |
 | MCP refresh token | `od_mcpr_` + 32 bytes base64url, 30 days, rotates on use | `POST /oauth/token`; a rotated one presented again revokes the grant |
 | MCP client secret | `od_mcps_` + 32 bytes base64url | confidential clients from `POST /oauth/register` |

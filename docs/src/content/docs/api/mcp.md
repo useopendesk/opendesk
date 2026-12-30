@@ -10,6 +10,8 @@ There are two ways to connect:
 - **Sign in with OAuth.** Clients with connectors (the Claude apps, ChatGPT) only need the server URL. You sign in to opendesk, choose a workspace and approve. The client acts as you, with your role.
 - **An API key.** Clients that send a header (Claude Code, Cursor, VS Code, scripts) use a key with the scopes you choose.
 
+The quickest way is to let your agent do it: see [Copy a prompt for your agent](#copy-a-prompt-for-your-agent).
+
 **Settings → AI clients** in opendesk shows the server URL, copyable setup for each client, the tools offered and the clients you have connected.
 
 | Where | Endpoint |
@@ -18,6 +20,14 @@ There are two ways to connect:
 | Self-hosted | `https://<your-domain>/mcp` |
 
 The server speaks MCP over Streamable HTTP. Each request stands alone, so there is no session to keep alive.
+
+## Copy a prompt for your agent
+
+Click **Connect an agent** at the top of opendesk, copy the prompt and paste it into Claude Code, Codex, Cursor or any other agent. It adds the MCP server, opens the sign-in page for you to approve, then tells you how many tickets are waiting. The prompt holds no key, so it is safe to paste.
+
+No account yet? The sign-in page has a prompt too. Your agent asks for your email address, you read it the 6-digit code you are emailed, and it opens your account and workspace. If the address already has an account, you get a link instead, and a workspace admin approves the agent there.
+
+Agents follow the guide at `https://api.opendesk.sh/auth.md` (self-hosted: `https://<your-domain>/auth.md`). A key made this way works for a year. Delete it in **Settings → API keys** to cut the agent off at once.
 
 ## Connect with OAuth
 

@@ -80,7 +80,7 @@ export default function Forgot() {
           {a("sendResetLink")}
         </Button>
       </form>
-      <p className="mt-7 text-center text-[12.5px] text-fg-3">
+      <p className="mt-7 text-[12.5px] desktop:text-center text-fg-3">
          {a("rememberedIt")}{" "}
         <Link to="/login" className="font-medium text-fg hover:underline">
           {a("logIn")}

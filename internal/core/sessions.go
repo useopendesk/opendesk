@@ -27,8 +27,8 @@ const (
 	refreshReuseGrace = 30 * time.Second
 )
 
-// CoreAuthResult is every sign-in step's answer: tokens, a second-factor challenge, or a
-// request to link an existing password account.
+// CoreAuthResult is every sign-in step's answer: tokens, a second-factor challenge, a
+// request to link an existing password account, or one to create an account.
 type CoreAuthResult struct {
 	AccessToken  string    `json:"access_token,omitempty"`
 	ExpiresIn    int       `json:"expires_in,omitempty"`
@@ -37,8 +37,11 @@ type CoreAuthResult struct {
 	MFAToken     string    `json:"mfa_token,omitempty"`
 	LinkRequired bool      `json:"link_required,omitempty"`
 	LinkToken    string    `json:"link_token,omitempty"`
-	Email        string    `json:"email,omitempty"`
-	RedirectTo   string    `json:"redirect_to,omitempty" doc:"App path to continue to (OAuth sign-in)"`
+	// SignupRequired: the emailed code proved an address that has no account yet.
+	SignupRequired bool   `json:"signup_required,omitempty" doc:"The proven address has no account: create one with signup_token"`
+	SignupToken    string `json:"signup_token,omitempty"`
+	Email          string `json:"email,omitempty"`
+	RedirectTo     string `json:"redirect_to,omitempty" doc:"App path to continue to (OAuth sign-in)"`
 	// ChangePassword: the password signed in with no longer meets the rules (it is in the
 	// breached list or shorter than they ask); the app asks for a new one.
 	ChangePassword bool   `json:"change_password,omitempty" doc:"The password used is breached or too short for the current rules: ask for a new one"`

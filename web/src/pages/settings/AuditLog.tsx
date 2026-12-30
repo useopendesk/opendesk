@@ -102,6 +102,8 @@ const verbs: Record<string, string> = {
   "invitation.revoked": "revoked an invitation",
   "invitation.accepted": "accepted an invitation",
   "api_key.created": "created an API key",
+  "agent.approved": "approved an AI agent",
+  "email.claimed": "signed in by email and took over an unconfirmed account",
   "api_key.revoked": "revoked an API key",
   "api_key.scopes_changed": "changed an API key's permissions",
   "api_key.expiry_changed": "changed an API key's expiry",

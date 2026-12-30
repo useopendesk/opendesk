@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  Cable,
   Building2,
   CircleDashed,
   FilePlus2,
@@ -568,6 +569,10 @@ export function CommandPalette() {
                     {tCollab("palette.compose")}
                   </Item>
                 )}
+                {/* The header, and the menu this opens, make room for it from a small tablet up. */}
+                <Item value="connect ai agent mcp claude code codex cursor prompt" keywords={[tNav("command.connectAgent")]} icon={<Cable />} onSelect={() => go(() => (window.innerWidth < 640 ? void navigate({ to: "/settings/ai-clients" }) : shell.agents()))}>
+                  {tNav("command.connectAgent")}
+                </Item>
                 <Item value="toggle theme dark light mode" keywords={[tNav(dark ? "command.switchLight" : "command.switchDark")]} icon={dark ? <Sun /> : <Moon />} onSelect={() => go(() => setTheme(dark ? "light" : "dark"))}>
                   {tNav(dark ? "command.switchLight" : "command.switchDark")}
                 </Item>

@@ -135,6 +135,13 @@ Authentication
 - A change to how someone signs in (password changed or reset, 2FA on or off, passkey added
   or removed, provider linked) emails them in the same transaction (`notifySecurity`).
   Adding or removing a factor needs a recent sign-in.
+- An emailed sign-in code or link answers the same for every address, is stored hashed, works once for
+  10 minutes and takes 5 wrong guesses; the second factor is still asked for. Proving an address nobody
+  confirmed before removes every credential the account had (`contracts/api.md` "Sign in by email").
+- An AI agent may ask for an API key without a human check, only within its limits, and every way to
+  the key goes through a person: the code emailed to a new address opens a new account, never an
+  existing one, and anything else is approved by an admin with the checks of creating a key
+  (`contracts/agent.md` "Sign-up from an agent").
 - TOTP stores the last consumed step and refuses its replay. Recovery codes are hashed
   and single use.
 - Federated identities bind by `(issuer, subject)`. An existing password account is linked

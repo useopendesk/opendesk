@@ -45,6 +45,7 @@ The realtime gateway also refuses to start with an `AUTH_SECRET` under 32 bytes.
 | `DATA_DIR` | `./data` | Local data: attachments with the `local` driver, embedded NATS storage, and what a running import keeps to resume from (`imports/`). |
 | `SERVE_WEB` | `false` | Serve the embedded web app, `/config.js` and `/config.json` (for the desktop and iPhone apps) from this binary. `true` in the self-host bundle. |
 | `SIGNUP_ENABLED` | `true` | Allow anyone to register. When `false`, only invited people can create an account. |
+| `EMAIL_SIGN_IN` | `true` (`false` in production with `MAIL_DRIVER=log`) | Let people sign in and sign up with a code or link sent to their email address. |
 | `MEMBER_DIRECT_ADD` | `true` (`false` with billing configured) | Let admins, and API keys with the `members:write` scope, [add members without an invitation](/api/resources/workspace/#add-a-member-without-an-invitation). |
 | `IMPORT_COPY_MAX_MB` | `5120` | The most one Front import keeps on this server of what it read, in MB, [to resume from](/guides/importing/). The copy is not encrypted, is deleted when the import ends and is not in backups. `0` keeps nothing. With billing configured nothing is ever kept. |
 | `TRUST_PROXY` | `false` | Take the client IP from `CF-Connecting-IP`, then the first `X-Forwarded-For` entry. Only for a proxy you control that sets those headers itself (the bundled Caddy, Cloudflare). |

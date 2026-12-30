@@ -5,10 +5,10 @@
 // Any well-formed request id the mock hasn't seen opens a demo request from Claude, so
 // /oauth/consent?request=<uuid> works without an AI client. Answered requests are gone.
 
-import type { AgentSetup, AgentSetupStep, AIClientConnection, AIClientServer, AIClientTool, OAuthRequest, Role } from "@/lib/api/types";
+import type { AgentRequest, AgentSetup, AgentSetupStep, AIClientConnection, AIClientServer, AIClientTool, OAuthRequest, Role } from "@/lib/api/types";
 import { aiKeyOf } from "../aiKey";
-import { db, userRef, type WsData } from "../db";
-import { HttpError, del, forbidden, get, invalid, notFound, post, respond } from "../router";
+import { db, me, userRef, type WsData } from "../db";
+import { HttpError, del, forbidden, get, invalid, notFound, post, respond, s, type Ctx } from "../router";
 import { isRecord, nowIso, uuid } from "../util";
 import { aiOff, assertAiInstance, requireAiAdmin } from "./ai";
 import { botsOf } from "../bots";
@@ -122,7 +122,7 @@ const TOOLS: AIClientTool[] = [
 type MockRequest = Omit<OAuthRequest, "workspaces"> & { status: "pending" | "answered"; redirect: string };
 
 const requests = new Map<string, MockRequest>();
-/** Connected clients per workspace id; ws[0] starts with one so the list isn't empty. */
+/** Connected clients per workspace id; ws[0] starts with a teammate's, so the settings list isn't empty. */
 const connections = new Map<string, (AIClientConnection & { user_id: string })[]>();
 
 function connectionsOf(ws: WsData) {
@@ -131,12 +131,13 @@ function connectionsOf(ws: WsData) {
     list = [];
     if (ws === db.workspaces[0]) {
       const at = new Date(Date.now() - 2 * 3600_000).toISOString();
+      const teammate = ws.members.find((m) => m.user_id !== db.meId)?.user_id ?? db.meId;
       list.push({
         id: uuid(),
         client: { name: "Claude", uri: "https://claude.ai", redirect_host: "claude.ai", local: false },
-        user: userRef(db.meId)!,
-        user_id: db.meId,
-        mine: true,
+        user: userRef(teammate)!,
+        user_id: teammate,
+        mine: false,
         scopes: ["tickets:read", "tickets:write", "contacts:read", "kb:read"],
         created_at: new Date(Date.now() - 9 * 86400_000).toISOString(),
         last_used_at: at,
@@ -183,9 +184,38 @@ function withWorkspaces(r: MockRequest): OAuthRequest {
   return { ...rest, workspaces };
 }
 
+/**
+ * Stands in for the agent someone pasted the prompt into: when the app asks for the
+ * connections every few seconds, as it does while it waits, Codex joins after a while.
+ */
+const polls = { last: 0, steady: 0 };
+function agentJoins(ws: WsData) {
+  const gap = Date.now() - polls.last;
+  polls.last = Date.now();
+  polls.steady = gap > 2000 && gap < 4500 ? polls.steady + 1 : 0;
+  if (polls.steady < 3) return;
+  polls.steady = 0;
+  const list = connectionsOf(ws);
+  if (list.some((c) => c.user_id === db.meId && c.client.name === "Codex")) return;
+  const now = nowIso();
+  list.unshift({ id: uuid(), client: { name: "Codex", uri: "https://openai.com/codex", redirect_host: "localhost", local: true }, user: userRef(db.meId)!, user_id: db.meId, mine: true, scopes: [...OAUTH_SCOPES], created_at: now, last_used_at: now });
+}
+
+/** Requests of agents for a key, by code. Any code opens one from Claude Code; GONE-GONE has ended. */
+const agentRequests = new Map<string, { answered: boolean; expires_at: string }>();
+
+function agentRequest(ctx: Ctx) {
+  const code = s(ctx, "code") ?? "";
+  const r = agentRequests.get(code) ?? { answered: false, expires_at: new Date(Date.now() + 10 * 60_000).toISOString() };
+  agentRequests.set(code, r);
+  if (code === "GONE-GONE" || r.answered) throw new HttpError(410, "request_expired", "This request has expired or was already answered. Ask your agent to start again.");
+  return { code, r };
+}
+
 /** For tests: forget requests and connections. */
 export function resetAiClients() {
   requests.clear();
+  agentRequests.clear();
   connections.clear();
 }
 
@@ -206,6 +236,7 @@ export function registerAiClients() {
   get("/v1/ai-clients/connections", (ctx) => {
     const role = roleIn(ctx.ws);
     if (!role) throw forbidden();
+    agentJoins(ctx.ws);
     const all = role === "owner" || role === "admin";
     const data = connectionsOf(ctx.ws)
       .filter((c) => all || c.user_id === db.meId)
@@ -220,6 +251,28 @@ export function registerAiClients() {
     if (!c || (c.user_id !== db.meId && role !== "owner" && role !== "admin")) throw notFound("Connection");
     connections.set(ctx.ws.workspace.id, list.filter((x) => x !== c));
     audit(ctx.ws, "oauth.grant_revoked", c.id, { client: c.client.name, user_id: c.user_id, reason: "revoked" });
+    return respond(204);
+  });
+
+  post("/v1/agent-requests/lookup", (ctx) => {
+    const { code, r } = agentRequest(ctx);
+    const workspaces = db.workspaces
+      .map((ws) => ({ ws, role: roleIn(ws) }))
+      .filter((x): x is { ws: WsData; role: Role } => x.role !== null)
+      .map(({ ws, role }) => ({ id: ws.workspace.id, name: ws.workspace.name, role, can_approve: role === "owner" || role === "admin" }));
+    const out: AgentRequest = { user_code: code, client_name: "Claude Code", email: me().email, ip: "84.152.33.17", scopes: [...OAUTH_SCOPES], workspaces, expires_at: r.expires_at };
+    return respond(200, out);
+  });
+  post("/v1/agent-requests/approve", (ctx) => {
+    const role = roleIn(ctx.ws);
+    if (role !== "owner" && role !== "admin") throw forbidden("Only admins can approve an agent.");
+    const { code, r } = agentRequest(ctx);
+    r.answered = true;
+    ctx.ws.audit.unshift({ id: uuid(), actor: { type: "user", user: userRef(db.meId), api_key_id: null }, action: "agent.approved", entity_type: "agent_request", entity_id: uuid(), data: { client: "Claude Code", code }, ip: "84.152.33.17", created_at: nowIso() });
+    return respond(204);
+  });
+  post("/v1/agent-requests/deny", (ctx) => {
+    agentRequest(ctx).r.answered = true;
     return respond(204);
   });
 
