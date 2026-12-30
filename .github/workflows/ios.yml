@@ -51,19 +51,20 @@ jobs:
           CONFIGURATION: Release
 
   # GitHub cancels a job it finds no Mac for after about 15 minutes. The next try starts then,
-  # in the same run, so a pull request keeps its place in the merge queue. A build that failed
-  # is not tried again. CI status (ci.yml) and ios-rerun.yml go by these job names.
+  # in the same run, so a pull request keeps its place in the merge queue. `needs` calls such a
+  # job `abandoned`, where the site and the API call it cancelled. A build that failed is not
+  # tried again. CI status (ci.yml) and ios-rerun.yml go by these job names.
   check-2:
     name: Simulator build (second try)
     needs: check
-    if: ${{ !cancelled() && needs.check.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["abandoned", "cancelled"]'), needs.check.result) }}
     runs-on: xcode-27
     steps: *simulator-build
 
   check-3:
     name: Simulator build (third try)
     needs: check-2
-    if: ${{ !cancelled() && needs.check-2.result == 'cancelled' }}
+    if: ${{ !cancelled() && contains(fromJSON('["abandoned", "cancelled"]'), needs.check-2.result) }}
     runs-on: xcode-27
     steps: *simulator-build
 
