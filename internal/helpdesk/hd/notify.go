@@ -3,27 +3,23 @@ package hd
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/events"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/jobs"
 	"github.com/useopendesk/opendesk/internal/notifyprefs"
 )
 
-// pushJobs enqueues push deliveries in the notification's transaction. It is set at boot
-// (internal/app); without it notifications stay in-app.
-var pushJobs atomic.Pointer[river.Client[pgx.Tx]]
-
 // ConfigurePush makes Notify enqueue a push for every notification of a user with a
 // registered phone or a subscribed browser (contracts/native.md "Push", "Web Push"). nil
 // turns it off.
-func ConfigurePush(jc *river.Client[pgx.Tx]) { pushJobs.Store(jc) }
+func ConfigurePush(jc *river.Client[pgx.Tx]) { domain.ConfigurePush(jc) }
 
 // Notification types.
 const (
@@ -183,8 +179,6 @@ func TicketLeads(ctx context.Context, tx pgx.Tx, wid uuid.UUID, team *uuid.UUID,
 	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 }
 
-// enqueuePush queues the push for a stored notification when the user has a phone or a
-// subscribed browser.
 // DeleteNotifications runs query, a DELETE FROM notifications ... RETURNING id, user_id,
 // read_at IS NULL, and tells each recipient which of theirs are gone, so a bell or badge open
 // in another window or device drops them; a phone whose unread count fell gets its badge again.
@@ -218,7 +212,7 @@ func DeleteNotifications(ctx context.Context, tx pgx.Tx, wid uuid.UUID, query st
 			return err
 		}
 		if unread[uid] {
-			if err := enqueueBadge(ctx, tx, uid); err != nil {
+			if err := domain.EnqueueBadge(ctx, tx, uid); err != nil {
 				return err
 			}
 		}
@@ -226,22 +220,10 @@ func DeleteNotifications(ctx context.Context, tx pgx.Tx, wid uuid.UUID, query st
 	return nil
 }
 
-// enqueueBadge queues a badge update for a user with a phone.
-func enqueueBadge(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
-	jc := pushJobs.Load()
-	if jc == nil {
-		return nil
-	}
-	var phone bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM push_devices WHERE user_id = $1)`, userID).Scan(&phone); err != nil || !phone {
-		return err
-	}
-	_, err := jc.InsertTx(ctx, tx, jobs.PushBadgeArgs{UserID: userID}, &river.InsertOpts{MaxAttempts: 2})
-	return err
-}
-
+// enqueuePush queues the push for a stored notification when the user has a phone or a
+// subscribed browser.
 func enqueuePush(ctx context.Context, tx pgx.Tx, wid, userID, notificationID uuid.UUID) error {
-	jc := pushJobs.Load()
+	jc := domain.PushJobs()
 	if jc == nil {
 		return nil
 	}

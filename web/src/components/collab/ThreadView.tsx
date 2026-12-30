@@ -64,6 +64,7 @@ import { springs } from "@/lib/motion";
 import { qk, q } from "@/lib/queries";
 import { usePageCrumb } from "@/app/useBreadcrumbs";
 import { useDocumentTitle } from "@/app/RootLayout";
+import { useMarkNotificationsReadOnOpen } from "@/app/notificationRead";
 import { AvatarStack } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty";
@@ -298,6 +299,8 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
   // current conversation: a copy kept from an earlier visit can predate the new mail
   // that made it unread, so a stale copy waits for its refetch.
   const current = !!detail && !isFetching && (isFetchedAfterMount || !isStale);
+  // Seeing it reads its notifications (an assignment, a mention), whatever the mail's own unread state.
+  useMarkNotificationsReadOnOpen("thread", detail?.thread.id ?? "");
   // Opened on a waiting AI draft, it stays unread until a reply is sent (GH#592).
   const replied = useReadOnOpen({ detail, current, enabled: markReadOnOpen, onAction });
 

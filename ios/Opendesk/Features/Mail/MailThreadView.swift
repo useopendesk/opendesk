@@ -106,6 +106,7 @@ struct MailThreadScreen: View {
             store.start(realtime: env.realtime)
             await store.load()
             openInitial()
+            if store.detail != nil { await env.notifications.markRead(about: .mailThread(store.threadID)) }
         }
         .onDisappear { store.stop() }
         .sheet(item: $sheet) { sheet in sheetView(sheet) }

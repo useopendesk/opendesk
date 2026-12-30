@@ -671,6 +671,7 @@ struct WikiPageScreen: View {
         await load()
         if saver != nil {
             Task { await loadComments() }
+            Task { await env.notifications.markRead(about: .wikiPage(id)) }
             openRequestedComments()
         }
         // A page made a moment ago opens with its title ready to type.

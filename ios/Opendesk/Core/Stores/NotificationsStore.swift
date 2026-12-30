@@ -90,11 +90,14 @@ final class NotificationsStore {
         nextCursor = page.nextCursor
     }
 
+    /// Every unread one here, however old (up to 100); nil when they could not be loaded.
+    private func fetchUnread() async -> [AppNotification]? {
+        let page: Page<AppNotification>? = try? await api?.get("v1/notifications", query: [URLQueryItem(name: "unread", value: "true"), URLQueryItem(name: "limit", value: "100")])
+        return page?.data
+    }
+
     private func refreshUnread() async {
-        guard let api else { return }
-        if let page: Page<AppNotification> = try? await api.get("v1/notifications", query: [URLQueryItem(name: "unread", value: "true"), URLQueryItem(name: "limit", value: "100")]) {
-            unread = page.data.count
-        }
+        if let list = await fetchUnread() { unread = list.count }
     }
 
     /// The icon badge counts unread notifications in every workspace, like the server's push badge.
@@ -134,8 +137,22 @@ final class NotificationsStore {
         let _: EmptyBody? = try? await api?.post("v1/notifications/read", body: Body(ids: [notification.id]))
     }
 
-    func markRead(ticketID: String) async {
-        let ids = items.filter { $0.isUnread && $0.ticket?.id == ticketID }.map(\.id)
+    /// What was opened, whose notifications are read by seeing it.
+    enum Subject {
+        case ticket(String), mailThread(String), wikiPage(String)
+
+        func matches(_ notification: AppNotification) -> Bool {
+            switch self {
+            case let .ticket(id): notification.ticket?.id == id
+            case let .mailThread(id): notification.type.hasPrefix("collab_") && notification.data["thread_id"]?.string == id
+            case let .wikiPage(id): notification.data["page_id"]?.string == id
+            }
+        }
+    }
+
+    /// Looks at every unread one, not only the ones the list has loaded.
+    func markRead(about subject: Subject) async {
+        let ids = (await fetchUnread() ?? items.filter(\.isUnread)).filter(subject.matches).map(\.id)
         guard !ids.isEmpty else { return }
         setRead(ids: ids)
         struct Body: Encodable, Sendable { let ids: [String] }
@@ -231,7 +248,20 @@ final class NotificationsStore {
     }
 
     func handle(_ update: RealtimeUpdate) {
-        if case .resync = update { Task { await load() } }
+        switch update {
+        case .resync: Task { await load() }
+        // Read or removed in another window, or with the ticket they were about.
+        case let .envelope(envelope) where envelope.type == "notification.read" || envelope.type == "notification.deleted":
+            let ids = Set(envelope.data["ids"]?.array?.compactMap(\.string) ?? [])
+            if envelope.type == "notification.deleted" {
+                items.removeAll { ids.contains($0.id) }
+            } else {
+                let all = envelope.data["all"]?.bool == true
+                for index in items.indices where items[index].isUnread && (all || ids.contains(items[index].id)) { items[index].readAt = AppClock.now }
+            }
+            scheduleBadge()
+        default: break
+        }
     }
 
     /// Pushes changed the badge while the app was in the background.

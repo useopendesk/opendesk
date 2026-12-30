@@ -417,6 +417,12 @@ export const qk = {
   mailMessageSource: (id: string) => w(["collabMessageSource", id] as const),
 };
 
+/** The newest rows, then the unread ones older than them. */
+export function withOlderUnread<R extends { id: string }>(newest: R[], unread: R[]): R[] {
+  const known = new Set(newest.map((n) => n.id));
+  return [...newest, ...unread.filter((n) => !known.has(n.id))];
+}
+
 const list = <R>(key: readonly unknown[], fn: () => Promise<R[] | Page<R> | { data: R[] }>, opts: { staleTime?: number } = {}) =>
   queryOptions({ queryKey: key, queryFn: async () => rows(await fn()), ...opts });
 
@@ -595,7 +601,12 @@ export const q = {
       initialPageParam: null as string | null,
       getNextPageParam: (last) => last.next_cursor,
     }),
-  notifications: () => list(qk.notifications, () => api.notifications.list({ limit: 50 })),
+  // The newest, and every unread one however old: the bell's count is then the server's, as the phone's badge is.
+  notifications: () =>
+    list(qk.notifications, async () => {
+      const [newest, unread] = await Promise.all([api.notifications.list({ limit: 50 }), api.notifications.list({ unread: true, limit: 100 })]);
+      return withOlderUnread(newest.data, unread.data);
+    }),
   notificationPreferences: () => queryOptions({ queryKey: qk.notificationPreferences, queryFn: api.notifications.preferences }),
   assistantPeer: () => queryOptions({ queryKey: qk.assistantPeer, queryFn: api.assistantPeer.get, retry: false }),
   assistantPeerAsks: () =>

@@ -39,7 +39,7 @@ import { CheckBurst } from "../CheckBurst";
 import { intent } from "../motion";
 import { focusField, missingForSolve, useDisplay, useTicketFields } from "../fields";
 import { usePageCrumb } from "@/app/useBreadcrumbs";
-import { useMarkTicketNotificationsRead } from "@/app/notificationRead";
+import { useMarkNotificationsReadOnOpen } from "@/app/notificationRead";
 import { useTicketViewers } from "../presence";
 import { useDeleteTicket, useUpdateTicket } from "../useTicketActions";
 import { Timeline } from "./Timeline";
@@ -204,7 +204,7 @@ export default function TicketDetail({
   }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Seeing the ticket reads its notifications, so they are never emailed.
-  useMarkTicketNotificationsRead(realId);
+  useMarkNotificationsReadOnOpen("ticket", realId);
 
   useEffect(() => {
     if (!realId) return;

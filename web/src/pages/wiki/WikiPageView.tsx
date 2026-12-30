@@ -13,6 +13,7 @@ import type { Editor } from "@tiptap/react";
 import { AlertTriangle, ArrowLeftRight, Check, CloudOff, Columns2, FileUp, FolderInput, History, Link2, Maximize2, MoreHorizontal, Plus, SmilePlus, Tag, Type, ImageIcon, PanelRight, Link2 as BacklinkIcon, Star, Copy, LayoutTemplate, BookOpenCheck, Printer, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { useMarkNotificationsReadOnOpen } from "@/app/notificationRead";
 import { useDocumentTitle } from "@/app/RootLayout";
 import { usePageCrumb, usePageTrail } from "@/app/useBreadcrumbs";
 import { Toolbar, type RichEditorHandle } from "@/components/editor/RichEditor";
@@ -313,6 +314,7 @@ export function PageScreen({
   useSaver(saver);
   const draft = saver.draft;
   const { data: live = page } = useQuery(q.wikiPage(page.id));
+  useMarkNotificationsReadOnOpen("page", page.id);
   const look = useLook(live);
   // A locked page reads like a viewer's until someone unlocks it (contracts/wiki.md "Page settings").
   const canWrite = canEdit && !live.locked && !live.deleted_at;

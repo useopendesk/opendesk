@@ -1,6 +1,7 @@
 // Marking notifications read, optimistically in the cache the bell reads. Opening
-// a ticket marks its notifications read, so nobody is emailed about a ticket they
-// are already looking at.
+// a ticket, a mail conversation or a wiki page marks its notifications read, so nobody
+// is emailed about, or keeps a badge for, what they are already looking at. The server
+// reads those of a ticket taken care of without being opened (contracts/api.md).
 
 import { useMutation, useQueries, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
@@ -22,10 +23,20 @@ export function withRead(list: Notification[], b: ReadBody, now: string): Notifi
   return list.map((n) => (!n.read_at && (b.all || ids.has(n.id)) ? { ...n, read_at: now } : n));
 }
 
-/** The unread notifications about one ticket. */
-export function unreadForTicket(list: Notification[] | undefined, ticketId: string): string[] {
-  if (!list || !ticketId) return [];
-  return list.filter((n) => !n.read_at && n.ticket?.id === ticketId).map((n) => n.id);
+/** What a notification can be about: a ticket, a mail conversation or a wiki page. */
+export type Subject = "ticket" | "thread" | "page";
+
+function subjectId(n: Notification, kind: Subject): unknown {
+  if (kind === "ticket") return n.ticket?.id;
+  if (kind === "page") return n.data.page_id;
+  // A side conversation's or a wiki comment's thread_id is not a mail conversation's.
+  return n.type === "collab_assigned" || n.type === "collab_mention" ? n.data.thread_id : undefined;
+}
+
+/** The unread notifications about one ticket, conversation or page. */
+export function unreadAbout(list: Notification[] | undefined, kind: Subject, id: string): string[] {
+  if (!list || !id) return [];
+  return list.filter((n) => !n.read_at && subjectId(n, kind) === id).map((n) => n.id);
 }
 
 /** POST /v1/notifications/read, applied to the cache first and rolled back on failure. */
@@ -167,21 +178,21 @@ function subscribeVisibility(cb: () => void) {
 }
 
 /**
- * While a ticket is open in a visible tab, its unread notifications are marked
- * read: the ones there when it opens and any that arrive while it stays open.
+ * While a ticket, conversation or page is open in a visible tab, its unread notifications
+ * are marked read: the ones there when it opens and any that arrive while it stays open.
  * Each id is tried once per open, so a failed request never loops.
  */
-export function useMarkTicketNotificationsRead(ticketId: string) {
+export function useMarkNotificationsReadOnOpen(kind: Subject, id: string) {
   const { data } = useQuery(q.notifications());
   const visible = useSyncExternalStore(subscribeVisibility, () => document.visibilityState !== "hidden", () => true);
   const markRead = useMarkNotificationsRead();
   const tried = useRef(new Set<string>());
-  const ids = useMemo(() => unreadForTicket(data, ticketId), [data, ticketId]);
+  const ids = useMemo(() => unreadAbout(data, kind, id), [data, kind, id]);
   const key = ids.join(",");
 
   useEffect(() => {
     tried.current = new Set();
-  }, [ticketId]);
+  }, [kind, id]);
 
   useEffect(() => {
     if (!visible) return;

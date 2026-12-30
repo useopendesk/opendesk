@@ -1069,8 +1069,10 @@ func deleteTicket(ctx context.Context, tx pgx.Tx, wid, id uuid.UUID, by *auth.Pr
 	if _, err := domain.LogActivity(ctx, tx, wid, id, actor.Type, actor.UserID, "deleted", maps.Clone(actor.Meta)); err != nil {
 		return err
 	}
-	_, err = events.Publish(ctx, tx, events.Event{WorkspaceID: wid, Type: "ticket.deleted", TicketID: &id, Data: map[string]any{"ticket_id": id}})
-	return err
+	if _, err := events.Publish(ctx, tx, events.Event{WorkspaceID: wid, Type: "ticket.deleted", TicketID: &id, Data: map[string]any{"ticket_id": id}}); err != nil {
+		return err
+	}
+	return domain.SettleNotifications(ctx, tx, wid, id)
 }
 
 // mergeTickets moves src's messages and tags into dst and closes src.

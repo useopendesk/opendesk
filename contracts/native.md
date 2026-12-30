@@ -259,7 +259,8 @@ gets no arguments. With `push = "direct"` the alert
 also carries `subtitle` = the ticket subject. A notification without a ticket (billing, AI)
 has no `loc-args`, no `category`, and `thread-id` = its type. `apns-collapse-id` = notification id,
 `apns-push-type: alert`, priority 10 (5 for badge updates). `POST /v1/notifications/read`
-enqueues a badge update (`aps.badge` only) to the user's devices.
+enqueues a badge update (`aps.badge` only) to the user's devices, and so does a ticket change that
+settles their notifications (`domain.SettleNotifications`).
 
 APNs: token auth (ES256 provider JWT from `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, renewed
 every 50 minutes), HTTP/2 to `api.push.apple.com` or `api.sandbox.push.apple.com` by the

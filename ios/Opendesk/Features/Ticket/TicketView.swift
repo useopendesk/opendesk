@@ -143,7 +143,7 @@ struct TicketScreen: View {
         env.realtime.setActiveTicket(id, contactID: ticket.contact?.id)
         if !markedRead {
             markedRead = true
-            Task { await env.notifications.markRead(ticketID: id) }
+            Task { await env.notifications.markRead(about: .ticket(id)) }
         }
     }
 

@@ -1,0 +1,1 @@
+DROP INDEX notifications_ticket_unread_idx;

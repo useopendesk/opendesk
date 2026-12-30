@@ -1,8 +1,8 @@
 import type { Query } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { Membership, Notification } from "@/lib/api/types";
-import { scopeKey } from "@/lib/queries";
-import { bellItems, needsResync, unreadCount, unreadForTicket, withRead } from "./notificationRead";
+import { scopeKey, withOlderUnread } from "@/lib/queries";
+import { bellItems, needsResync, unreadAbout, unreadCount, withRead } from "./notificationRead";
 
 const n = (id: string, ticket: string | null, read_at: string | null = null): Notification => ({
   id,
@@ -13,12 +13,30 @@ const n = (id: string, ticket: string | null, read_at: string | null = null): No
   created_at: "2026-10-13T09:00:00Z",
 });
 
-describe("unreadForTicket", () => {
+describe("unreadAbout", () => {
   it("lists only the ticket's unread notifications", () => {
     const list = [n("1", "t1"), n("2", "t1", "2026-10-13T09:10:00Z"), n("3", "t2"), n("4", null), n("5", "t1")];
-    expect(unreadForTicket(list, "t1")).toEqual(["1", "5"]);
-    expect(unreadForTicket(list, "")).toEqual([]);
-    expect(unreadForTicket(undefined, "t1")).toEqual([]);
+    expect(unreadAbout(list, "ticket", "t1")).toEqual(["1", "5"]);
+    expect(unreadAbout(list, "ticket", "")).toEqual([]);
+    expect(unreadAbout(undefined, "ticket", "t1")).toEqual([]);
+  });
+  it("finds a mail conversation's and a wiki page's, which have no ticket", () => {
+    const about = (id: string, type: Notification["type"], data: Notification["data"], ticket: string | null = null): Notification => ({ ...n(id, ticket), type, data });
+    const list = [
+      about("1", "collab_mention", { thread_id: "c1" }),
+      about("2", "collab_assigned", { thread_id: "c2" }),
+      about("3", "thread_replied", { thread_id: "c1" }, "t1"),
+      about("4", "wiki_comment", { page_id: "p1", thread_id: "c1" }),
+    ];
+    expect(unreadAbout(list, "thread", "c1")).toEqual(["1"]);
+    expect(unreadAbout(list, "page", "p1")).toEqual(["4"]);
+  });
+});
+
+describe("withOlderUnread", () => {
+  it("keeps an unread notification older than the newest page, once", () => {
+    const newest = [n("9", "t9"), n("8", "t8", "2026-10-13T09:10:00Z")];
+    expect(withOlderUnread(newest, [n("9", "t9"), n("1", "t1")]).map((x) => x.id)).toEqual(["9", "8", "1"]);
   });
 });
 

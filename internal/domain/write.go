@@ -597,6 +597,7 @@ func CountsAsLastNote(kind string, thread *uuid.UUID, authorType string, ai bool
 }
 
 // PublishTicketUpdated reloads the ticket and publishes ticket.updated with the changed fields.
+// A change that takes care of the ticket reads its notifications too (SettleNotifications).
 func PublishTicketUpdated(ctx context.Context, tx pgx.Tx, wid, ticketID uuid.UUID, changes []string) error {
 	t, err := LoadTicket(ctx, tx, wid, ticketID)
 	if err != nil {
@@ -608,7 +609,10 @@ func PublishTicketUpdated(ctx context.Context, tx pgx.Tx, wid, ticketID uuid.UUI
 	}
 	_, err = events.Publish(ctx, tx, events.Event{WorkspaceID: wid, Type: "ticket.updated", Topics: topics,
 		TicketID: &t.ID, Data: map[string]any{"ticket": t, "changes": changes}})
-	return err
+	if err != nil || !settles(changes) {
+		return err
+	}
+	return SettleNotifications(ctx, tx, wid, ticketID)
 }
 
 // LogActivity records a timeline entry and publishes activity.created.
