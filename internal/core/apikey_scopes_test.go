@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -228,5 +229,54 @@ func TestAPIKeyMailOrganizationGrants(t *testing.T) {
 	}
 	if r := c.do("PATCH", path, map[string]any{"scopes": []string{"tickets:read"}}); r.Status != 200 || len(load()) != 0 {
 		t.Fatalf("remove scope and grants: %d %s, grants %v", r.Status, r.Raw, grants)
+	}
+}
+
+// A key limited to some accounts for drafting keeps that limit until its draft scope goes, and
+// the key behind an AI client's connection is none of the workspace's.
+func TestAPIKeyDraftAccounts(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c, email := e.signup("draftkeys")
+	wid := c.newWorkspace("Draft keys")
+	first, second := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{first, second} {
+		if _, err := e.d.DB.Pool.Exec(ctx, `INSERT INTO collab_accounts (id, workspace_id, owner_id, provider, email)
+			VALUES ($1, $2, (SELECT id FROM users WHERE email = $3), 'microsoft', $4)`, id, uuid.MustParse(wid), email, id.String()+"@example.test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := c.do("POST", "/v1/api-keys", map[string]any{"name": "Agent", "scopes": []string{"collab:draft"}})
+	path := "/v1/api-keys/" + r.str("id")
+	for _, step := range []struct {
+		name   string
+		body   map[string]any
+		status int
+		want   []string
+	}{
+		{"limit", map[string]any{"draft_account_ids": []uuid.UUID{first}}, 200, []string{first.String()}},
+		{"nothing picked", map[string]any{"draft_account_ids": []uuid.UUID{}}, 422, []string{first.String()}},
+		{"rename", map[string]any{"name": "Robot"}, 200, []string{first.String()}},
+		{"more scopes", map[string]any{"scopes": []string{"collab:draft", "tickets:read"}}, 200, []string{first.String()}},
+		{"another account", map[string]any{"draft_account_ids": []uuid.UUID{first, second}}, 200, []string{first.String(), second.String()}},
+		{"no draft scope", map[string]any{"scopes": []string{"tickets:read"}}, 200, nil},
+	} {
+		if r := c.do("PATCH", path, step.body); r.Status != step.status {
+			t.Fatalf("%s: %d %s", step.name, r.Status, r.Raw)
+		}
+		if r := c.do("GET", path, nil); !slices.Equal(r.strings("draft_account_ids"), step.want) {
+			t.Fatalf("%s: %s", step.name, r.Raw)
+		}
+	}
+	if _, err := e.d.DB.Pool.Exec(ctx, `UPDATE api_keys SET oauth_grant_id = $2 WHERE id = $1`, r.str("id"), uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	if r := c.do("GET", "/v1/api-keys", nil); strings.Contains(string(r.Raw), path[len("/v1/api-keys/"):]) {
+		t.Fatalf("listed: %s", r.Raw)
+	}
+	for _, method := range []string{"GET", "PATCH", "DELETE"} {
+		if r := c.do(method, path, map[string]any{"name": "Mine"}); r.Status != 404 {
+			t.Fatalf("%s: %d %s", method, r.Status, r.Raw)
+		}
 	}
 }

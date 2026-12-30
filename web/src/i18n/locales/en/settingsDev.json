@@ -165,6 +165,7 @@
     },
     "notes": "Add notes",
     "draft": "Draft replies and forwards",
+    "draftHint": "The key reads and drafts only in these accounts. They were picked when the agent connected.",
     "send": "Send mail, asking you first",
     "sendHint": "Choose the accounts this key can send from. Your AI app shows you each email and sends it only after you say yes.",
     "organize": {

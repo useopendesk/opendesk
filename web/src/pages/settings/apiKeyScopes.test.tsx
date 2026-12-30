@@ -51,9 +51,13 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function render(k: ApiKey) {
+async function render(k: ApiKey, accounts: { id: string; email: string }[] = []) {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   qc.setQueryData(qk.apiKeys, [k]);
+  if (accounts.length) {
+    qc.setQueryData(qk.collabStatus, { enabled: true } as never);
+    qc.setQueryData(qk.mailAccounts, accounts as never);
+  }
   const host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -92,6 +96,25 @@ describe("Edit permissions", () => {
     await click(button("Save permissions"));
     await settle();
     expect(update).toHaveBeenCalledWith("k1", { scopes: ["tickets:read"] });
+  });
+
+  it("changes the mail accounts an agent's key reads and drafts in, and needs one left", async () => {
+    update.mockImplementation(async (_id, b) => key(b as Partial<ApiKey>));
+    await render(key({ scopes: ["collab:draft"], draft_account_ids: ["a1"], created_by: { id: "me", name: "Me", email: "me@example.com", avatar_url: null } }), [
+      { id: "a1", email: "me@example.com" },
+      { id: "a2", email: "team@example.com" },
+    ]);
+    const account = (email: string) => [...document.querySelectorAll("label")].find((l) => l.textContent === email)!.querySelector("button")!;
+    expect(button("Save permissions").disabled).toBe(true);
+    await click(account("me@example.com"));
+    await click(button("Save permissions"));
+    expect(text()).toContain("Choose at least one mail account.");
+    expect(update).not.toHaveBeenCalled();
+    await click(account("team@example.com"));
+    expect(text()).toContain("Adding a permission asks for a recent sign-in");
+    await click(button("Save permissions"));
+    await settle();
+    expect(update).toHaveBeenCalledWith("k1", { scopes: ["collab:draft"], draft_account_ids: ["a2"] });
   });
 
   it("explains a refused addition and offers to sign in again, keeping the dialog open", async () => {

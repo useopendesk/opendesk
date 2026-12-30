@@ -41,10 +41,19 @@ func threadVisibleSQL(t, u string) string {
 		t, threadSharedSQL(t, u), AccountVisibleSQL("va", u))
 }
 
+// mailBoundSQL keeps an AI credential to its mail accounts: col is the account id, accounts
+// the SQL parameter with p.MailAccountIDs (NULL, no bound) and u the user. A conversation of
+// another account stays out even when it is shared with the member on its own.
+func mailBoundSQL(col, accounts, u string) string {
+	return `(` + accounts + `::uuid[] IS NULL OR ` + col + ` IN (SELECT ba.id FROM collab_accounts ba
+		WHERE ba.id = ANY(` + accounts + `) AND ` + AccountVisibleSQL("ba", u) + `))`
+}
+
 // visibleAccount loads an account the caller sees; anything else is not found.
 func visibleAccount(ctx context.Context, q db.Querier, p *auth.Principal, id uuid.UUID) (*accountRow, error) {
 	return scanAccount(q.QueryRow(ctx, `SELECT `+accountColumns+` FROM collab_accounts a
-		WHERE a.workspace_id = $1 AND a.id = $2 AND `+AccountVisibleSQL("a", "$3"), p.WorkspaceID, id, p.UserID))
+		WHERE a.workspace_id = $1 AND a.id = $2 AND `+AccountVisibleSQL("a", "$3")+` AND ($4::uuid[] IS NULL OR a.id = ANY($4))`,
+		p.WorkspaceID, id, p.UserID, p.MailAccountIDs))
 }
 
 // canManageAccount reports whether the caller manages the account: its owner, or for a
@@ -75,13 +84,15 @@ func manageableAccount(ctx context.Context, q db.Querier, p *auth.Principal, id 
 // visibleThread loads a conversation the caller sees.
 func visibleThread(ctx context.Context, q db.Querier, p *auth.Principal, id uuid.UUID) (*threadRow, error) {
 	return scanThread(q.QueryRow(ctx, `SELECT `+threadColumns+` FROM collab_threads t
-		WHERE t.workspace_id = $1 AND t.id = $2 AND `+threadVisibleSQL("t", "$3"), p.WorkspaceID, id, p.UserID))
+		WHERE t.workspace_id = $1 AND t.id = $2 AND `+threadVisibleSQL("t", "$3")+` AND `+mailBoundSQL("t.account_id", "$4", "$3"),
+		p.WorkspaceID, id, p.UserID, p.MailAccountIDs))
 }
 
 // visibleThreads loads the conversations the caller sees among ids, in no order.
 func visibleThreads(ctx context.Context, q db.Querier, p *auth.Principal, ids []uuid.UUID) ([]*threadRow, error) {
 	rows, err := q.Query(ctx, `SELECT `+threadColumns+` FROM collab_threads t
-		WHERE t.workspace_id = $1 AND t.id = ANY($2) AND `+threadVisibleSQL("t", "$3"), p.WorkspaceID, ids, p.UserID)
+		WHERE t.workspace_id = $1 AND t.id = ANY($2) AND `+threadVisibleSQL("t", "$3")+` AND `+mailBoundSQL("t.account_id", "$4", "$3"),
+		p.WorkspaceID, ids, p.UserID, p.MailAccountIDs)
 	if err != nil {
 		return nil, err
 	}

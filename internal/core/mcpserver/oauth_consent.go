@@ -16,6 +16,7 @@ import (
 
 	"github.com/useopendesk/opendesk/internal/audit"
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/collab"
 	"github.com/useopendesk/opendesk/internal/core/oauthgrant"
 	"github.com/useopendesk/opendesk/internal/crypto"
 	"github.com/useopendesk/opendesk/internal/db"
@@ -38,7 +39,9 @@ type OAuthWorkspaceChoice struct {
 	ID     uuid.UUID `json:"id"`
 	Name   string    `json:"name"`
 	Role   auth.Role `json:"role"`
-	Scopes []string  `json:"scopes" doc:"The requested scopes this role can use; empty means the role can use none"`
+	Scopes []string  `json:"scopes" doc:"The requested scopes this role can use, those over mail only with an account to pick; empty means none"`
+	// MailAccounts are the person's to pick from; empty when mail was not asked for or can't be used here.
+	MailAccounts []collab.ConnectableAccount `json:"mail_accounts" doc:"The mail accounts the person can let the client work in. Empty without mail scopes to grant"`
 }
 
 // OAuthRequest is a pending authorization request.
@@ -76,13 +79,15 @@ type AIClientServer struct {
 
 // AIClientConnection is an AI client a member connected with OAuth.
 type AIClientConnection struct {
-	ID         uuid.UUID       `json:"id"`
-	Client     OAuthClientInfo `json:"client"`
-	User       *domain.UserRef `json:"user"`
-	Mine       bool            `json:"mine" doc:"The caller connected it"`
-	Scopes     []string        `json:"scopes"`
-	CreatedAt  time.Time       `json:"created_at"`
-	LastUsedAt *time.Time      `json:"last_used_at"`
+	ID     uuid.UUID       `json:"id"`
+	Client OAuthClientInfo `json:"client"`
+	User   *domain.UserRef `json:"user"`
+	Mine   bool            `json:"mine" doc:"The caller connected it"`
+	Scopes []string        `json:"scopes"`
+	// MailAccounts are the accounts the caller picked for their own client; other members' stay with them.
+	MailAccounts []collab.ConnectableAccount `json:"mail_accounts"`
+	CreatedAt    time.Time                   `json:"created_at"`
+	LastUsedAt   *time.Time                  `json:"last_used_at"`
 }
 
 // approvePerMinute bounds consent decisions per user.
@@ -172,6 +177,19 @@ func (o *oauth) registerAPI(api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
+			for i := range choices {
+				c := &choices[i]
+				c.MailAccounts = []collab.ConnectableAccount{}
+				rest, mail := oauthgrant.SplitMail(c.Scopes)
+				if len(mail) > 0 {
+					if c.MailAccounts, err = collab.ConnectableAccounts(ctx, o.d, c.ID, p.UserID); err != nil {
+						return nil, httpx.Wrap(err)
+					}
+				}
+				if len(c.MailAccounts) == 0 {
+					c.Scopes = rest
+				}
+			}
 			return &struct{ Body OAuthRequest }{OAuthRequest{ID: pr.ID, Client: clientInfo(pr.Name, pr.URI, pr.Redirect),
 				Scopes: pr.Scopes, Workspaces: choices, ExpiresAt: pr.ExpiresAt}}, nil
 		})
@@ -182,7 +200,8 @@ func (o *oauth) registerAPI(api huma.API) {
 		func(ctx context.Context, in *struct {
 			ID   string `path:"id"`
 			Body struct {
-				WorkspaceID uuid.UUID `json:"workspace_id"`
+				WorkspaceID    uuid.UUID   `json:"workspace_id"`
+				MailAccountIDs []uuid.UUID `json:"mail_account_ids,omitempty" maxItems:"100" doc:"The mail accounts the client may work in. Without any, it gets none of the mail scopes"`
 			}
 		}) (*struct {
 			CacheControl string `header:"Cache-Control"`
@@ -216,6 +235,17 @@ func (o *oauth) registerAPI(api huma.API) {
 					return err
 				}
 				scopes = oauthgrant.Effective(pr.Scopes, role)
+				rest, mail := oauthgrant.SplitMail(scopes)
+				accounts, err := collab.PickAccounts(ctx, tx, o.d, wid, p.UserID, mail, in.Body.MailAccountIDs)
+				if err != nil {
+					return err
+				}
+				if len(accounts) == 0 {
+					scopes = rest
+				}
+				if len(scopes) == 0 && len(mail) > 0 {
+					return httpx.Validation("Choose at least one mail account.")
+				}
 				if len(scopes) == 0 {
 					return httpx.E(http.StatusUnprocessableEntity, "no_scopes", "Your role in this workspace can't use any of the access this app asks for.")
 				}
@@ -225,6 +255,11 @@ func (o *oauth) registerAPI(api huma.API) {
 					grantID, wid, p.UserID, pr.ClientID, scopes, pr.ID); err != nil {
 					return err
 				}
+				if len(accounts) > 0 {
+					if err := oauthgrant.SaveMail(ctx, tx, grantID, wid, p.UserID, pr.Name, mail, accounts); err != nil {
+						return err
+					}
+				}
 				code := crypto.RandomToken(32)
 				if _, err := tx.Exec(ctx, `UPDATE oauth_authorizations SET status = 'approved', user_id = $2, workspace_id = $3, grant_id = $4,
 					code_hash = $5, decided_at = now(), expires_at = $6 WHERE id = $1`,
@@ -233,7 +268,7 @@ func (o *oauth) registerAPI(api huma.API) {
 				}
 				ci := clientInfo(pr.Name, pr.URI, pr.Redirect)
 				if err := audit.Log(ctx, tx, p, wid, "oauth.grant_created", "oauth_grant", &grantID,
-					map[string]any{"client": pr.Name, "scopes": scopes, "redirect_host": ci.RedirectHost}); err != nil {
+					map[string]any{"client": pr.Name, "scopes": scopes, "redirect_host": ci.RedirectHost, "mail_account_ids": accounts}); err != nil {
 					return err
 				}
 				redirect = withParams(pr.Redirect, map[string]string{"code": code, "state": pr.State, "iss": o.issuer()})
@@ -334,6 +369,13 @@ func (o *oauth) registerAPI(api huma.API) {
 			})
 			if err != nil {
 				return nil, httpx.Wrap(err)
+			}
+			mail, err := collab.GrantAccounts(ctx, o.d.DB.Pool, p.WorkspaceID, p.UserID)
+			if err != nil {
+				return nil, httpx.Wrap(err)
+			}
+			for i := range list {
+				list[i].MailAccounts = append([]collab.ConnectableAccount{}, mail[list[i].ID]...)
 			}
 			out := &struct {
 				Body struct {

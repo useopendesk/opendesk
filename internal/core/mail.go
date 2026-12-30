@@ -232,6 +232,8 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[cleanupArgs]) err
 		`DELETE FROM oauth_authorizations WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM oauth_refresh_tokens WHERE expires_at < now() OR used_at < now() - interval '7 days'`,
 		`DELETE FROM oauth_grants WHERE revoked_at < now() - interval '30 days' OR (last_used_at IS NULL AND created_at < now() - interval '1 day')`,
+		`DELETE FROM api_keys k WHERE k.oauth_grant_id IS NOT NULL AND k.revoked_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.id = k.oauth_grant_id)`,
 		`DELETE FROM oauth_clients c WHERE COALESCE(c.last_used_at, c.created_at) < now() - interval '30 days'
 			AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = c.id)`,
 	} {

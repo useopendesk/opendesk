@@ -1,14 +1,14 @@
 // The MCP OAuth consent page (contracts/agent.md "OAuth"): an AI client asked to
 // connect through /oauth/authorize, which sent the browser here. The signed-in user
 // sees the client's name, where the browser returns to and what it asks for, picks
-// a workspace, and approves or denies. The API answers with the client's redirect
+// a workspace and the mail accounts it may work in, and approves or denies. The API answers with the client's redirect
 // URI (a code or an error, and state), and the browser goes there.
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConsentCard, ConsentIdentity, ConsentStatus, ConsentWarning, ScopeList, WorkspacePicker } from "@/components/auth/Consent";
+import { ConsentCard, ConsentIdentity, ConsentStatus, ConsentWarning, MailPicker, ScopeList, useMailPick, WorkspacePicker } from "@/components/auth/Consent";
 import { Notice } from "@/components/auth/parts";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -66,9 +66,10 @@ export function ConsentForm({ req }: { req: OAuthRequest }) {
   const [leaving, setLeaving] = useState(false);
   const ws = req.workspaces.find((w) => w.id === wid);
   const granted = new Set(ws?.scopes ?? []);
+  const mail = useMailPick(ws?.scopes ?? [], ws);
 
   const decide = useMutation({
-    mutationFn: (approve: boolean) => (approve ? api.oauth.approve(req.id, wid!) : api.oauth.deny(req.id)),
+    mutationFn: (approve: boolean) => (approve ? api.oauth.approve(req.id, wid!, mail.ids) : api.oauth.deny(req.id)),
     onSuccess: (d) => {
       if (!safeRedirect(d.redirect_to)) return;
       setLeaving(true);
@@ -93,12 +94,13 @@ export function ConsentForm({ req }: { req: OAuthRequest }) {
       </ConsentWarning>
       <WorkspacePicker value={wid} workspaces={req.workspaces} onChange={setWid} />
       <ScopeList scopes={req.scopes} granted={granted} />
+      <MailPicker name={req.client.name} asked={ws?.scopes ?? []} mail={mail} />
       {ws && !ws.scopes.length && <Notice tone="info">{t("consent.noScopes")}</Notice>}
       <div className="mt-auto flex gap-2 pt-1">
         <Button variant="secondary" size="lg" className="h-11 flex-1" disabled={leaving} loading={decide.isPending && decide.variables === false} onClick={() => decide.mutate(false)}>
           {t("consent.deny")}
         </Button>
-        <Button variant="primary" size="lg" className="h-11 flex-[1.4]" disabled={!ws || !ws.scopes.length || leaving} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
+        <Button variant="primary" size="lg" className="h-11 flex-[1.4]" disabled={!ws || !ws.scopes.length || (mail.required && !mail.ids.length) || leaving} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
           {leaving && decide.variables ? t("consent.returning", { name: req.client.name }) : t("consent.approve")}
         </Button>
       </div>

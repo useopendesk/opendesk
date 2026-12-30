@@ -47,7 +47,7 @@ func (s *service) registerCommentRoutes(api huma.API) {
 			var grants []uuid.UUID
 			var err error
 			key := auth.FromContext(ctx)
-			automation := key != nil && key.Kind == auth.KindAPIKey && !key.HasScope(auth.ScopeCollabDraft)
+			automation := aiCredential(key) && !key.HasScope(auth.ScopeCollabDraft)
 			if automation {
 				p, grants, err = s.collabKeyMember(ctx, s.d.DB.Pool, auth.RoleAgent, auth.ScopeCollabNotes, false)
 			} else {
@@ -72,7 +72,7 @@ func (s *service) registerCommentRoutes(api huma.API) {
 				return nil, err
 			}
 			var author *noteAuthor
-			if key.Kind == auth.KindAPIKey {
+			if aiCredential(key) {
 				if !s.allowKeyNote(p) {
 					return nil, httpx.RateLimited()
 				}

@@ -331,7 +331,8 @@ func (s *service) registerOutcomeRoutes(api huma.API) {
 				FROM collab_ai_drafts d JOIN collab_threads t ON t.id = d.thread_id
 				WHERE d.workspace_id = $1 AND d.api_key_id = $3 AND d.seq > $4
 					AND (d.outcome IS NOT NULL OR d.feedback_at IS NOT NULL) AND `+threadVisibleSQL("t", "$2")+`
-				ORDER BY d.seq LIMIT $5`, p.WorkspaceID, p.UserID, p.APIKeyID, after, limit+1)
+					AND `+mailBoundSQL("t.account_id", "$6", "$2")+`
+				ORDER BY d.seq LIMIT $5`, p.WorkspaceID, p.UserID, p.APIKeyID, after, limit+1, p.MailAccountIDs)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}

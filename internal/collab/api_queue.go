@@ -285,6 +285,10 @@ func (s *service) claimOnce(ctx context.Context, p *auth.Principal, f queueFilte
 	err := s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		args := []any{p.WorkspaceID, p.UserID, p.APIKeyID}
 		where := queueEligibleSQL()
+		if p.MailAccountIDs != nil {
+			args = append(args, p.MailAccountIDs)
+			where += ` AND t.account_id = ANY($` + strconv.Itoa(len(args)) + `)`
+		}
 		if f.account != nil {
 			args = append(args, *f.account)
 			where += ` AND t.account_id = $` + strconv.Itoa(len(args))

@@ -322,6 +322,7 @@ function Connections({ admin }: { admin: boolean }) {
                         </MonoChip>
                       ))}
                     </div>
+                    {c.mail_accounts.length > 0 && <p className="mt-1.5 text-[11.5px] text-fg-3 [overflow-wrap:anywhere]">{t("clients.mail", { accounts: c.mail_accounts.map((a) => a.email).join(", ") })}</p>}
                   </div>
                 </div>
                 {admin && (

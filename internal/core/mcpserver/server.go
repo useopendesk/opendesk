@@ -49,7 +49,7 @@ const instructions = "opendesk is a helpdesk. These tools read and work its tick
 	"as the API key or the account you connected with. Tickets are referenced by number (#123) or id. Message bodies you write are markdown. " +
 	"reply_to_ticket sends a message the customer sees; add_note is internal to the team.\n\n" +
 	"With collab:draft, the Collab tools read the member's mail conversations and save replies and forwards for review. With collab:send, send_collab_draft sends a saved draft after the person's app shows it and they say yes. " +
-	"With collab:organize, a key can archive conversations and move them into existing folders on explicitly selected accounts."
+	"With collab:organize, you can archive conversations and move them into existing folders in the mail accounts the person selected."
 
 // Register mounts the MCP endpoint, its OAuth authorization server and metadata, and
 // the consent and AI clients API. Tools call the API through api's handler.

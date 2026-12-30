@@ -104,6 +104,9 @@ type Principal struct {
 	// with OAuth (contracts/agent.md). Scopes then bound the request like an API key's,
 	// on top of the user's role, and account routes are refused.
 	GrantID uuid.UUID
+	// MailAccountIDs are the mail accounts an AI credential acting as its member reads and
+	// drafts in (contracts/collab.md "AI drafts"); nil is every account the member sees.
+	MailAccountIDs []uuid.UUID
 	// HiddenTeams caches the private teams this caller may not see (domain.HiddenTeams).
 	HiddenTeams       []uuid.UUID
 	HiddenTeamsLoaded bool

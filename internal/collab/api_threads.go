@@ -201,7 +201,7 @@ func (s *service) registerThreadRoutes(api huma.API) {
 	collabOp(api, huma.Operation{OperationID: "list-collab-threads", Method: http.MethodGet, Path: "/v1/collab/threads",
 		Summary: "List conversations"},
 		func(ctx context.Context, in *listThreadsInput) (*struct{ Body httpx.Page[MailThread] }, error) {
-			p, organizationAccounts, err := s.requireThreadReader(ctx)
+			p, err := s.requireThreadReader(ctx)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
@@ -227,8 +227,8 @@ func (s *service) registerThreadRoutes(api huma.API) {
 				return userArg
 			}
 			where := []string{`t.workspace_id = $1`}
-			if organizationAccounts != nil {
-				where = append(where, `t.account_id = ANY(`+arg(organizationAccounts)+`)`, `t.account_id IN `+visibleAccountsSQL(user()))
+			if p.MailAccountIDs != nil {
+				where = append(where, mailBoundSQL("t.account_id", arg(p.MailAccountIDs), user()))
 			}
 			if in.TeamID != "" {
 				var team string
@@ -255,9 +255,6 @@ func (s *service) registerThreadRoutes(api huma.API) {
 				if err != nil {
 					return nil, err
 				}
-				if organizationAccounts != nil && !slices.Contains(organizationAccounts, id) {
-					return nil, httpx.NotFound("Account")
-				}
 				if _, err := visibleAccount(ctx, s.d.DB.Pool, p, id); err != nil {
 					return nil, notFound(err, "Account")
 				}
@@ -272,9 +269,6 @@ func (s *service) registerThreadRoutes(api huma.API) {
 				f, err := loadFolder(ctx, s.d.DB.Pool, p.WorkspaceID, id)
 				if err != nil {
 					return nil, notFound(err, "Folder")
-				}
-				if organizationAccounts != nil && !slices.Contains(organizationAccounts, f.AccountID) {
-					return nil, httpx.NotFound("Folder")
 				}
 				if _, err := visibleAccount(ctx, s.d.DB.Pool, p, f.AccountID); err != nil || (accountID != nil && *accountID != f.AccountID) {
 					return nil, httpx.NotFound("Folder")
@@ -388,22 +382,13 @@ func (s *service) registerThreadRoutes(api huma.API) {
 		Summary: "Get a conversation with its messages and comments"},
 		func(ctx context.Context, in *threadIDInput) (*detailBody, error) {
 			// Reading changes no state: read and unread are actions (contracts/collab.md).
-			p, organizationAccounts, err := s.requireThreadReader(ctx)
+			p, err := s.requireThreadReader(ctx)
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
 			id, err := parseID(in.ID, "Conversation")
 			if err != nil {
 				return nil, err
-			}
-			if organizationAccounts != nil {
-				t, err := visibleThread(ctx, s.d.DB.Pool, p, id)
-				if err != nil {
-					return nil, notFound(err, "Conversation")
-				}
-				if _, err := grantedAccount(ctx, s.d.DB.Pool, p, organizationAccounts, t.AccountID); err != nil {
-					return nil, httpx.Wrap(err)
-				}
 			}
 			out, err := s.threadDetail(ctx, s.d.DB.Pool, p, id)
 			if err != nil {
@@ -432,7 +417,7 @@ func (s *service) registerThreadRoutes(api huma.API) {
 			var p *auth.Principal
 			var grants []uuid.UUID
 			var err error
-			key := caller != nil && caller.Kind == auth.KindAPIKey
+			key := aiCredential(caller)
 			if key {
 				if b.Action != ActionArchive && b.Action != ActionMove {
 					return nil, httpx.Wrap(auth.ErrForbidden)

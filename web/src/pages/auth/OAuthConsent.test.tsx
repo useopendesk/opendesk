@@ -10,6 +10,7 @@ import { resetAiClients } from "@/mock/handlers/aiClients";
 import { api } from "@/lib/api/endpoints";
 import type { OAuthRequest } from "@/lib/api/types";
 import { useSession } from "@/lib/session";
+import { useMailPick } from "@/components/auth/Consent";
 import { ConsentForm, initialWorkspace, leave, safeRedirect } from "./OAuthConsent";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +34,7 @@ describe("consent helpers", () => {
   });
 
   it("preselects the current workspace, else the first", () => {
-    const req = { workspaces: [{ id: "a", name: "A", role: "agent", scopes: [] }, { id: "b", name: "B", role: "viewer", scopes: [] }] } satisfies Pick<OAuthRequest, "workspaces">;
+    const req = { workspaces: [{ id: "a", name: "A", role: "agent", scopes: [], mail_accounts: [] }, { id: "b", name: "B", role: "viewer", scopes: [], mail_accounts: [] }] } satisfies Pick<OAuthRequest, "workspaces">;
     expect(initialWorkspace(req, "b")).toBe("b");
     expect(initialWorkspace(req, "zzz")).toBe("a");
     expect(initialWorkspace(req, null)).toBe("a");
@@ -138,6 +139,19 @@ describe("consent form", () => {
       );
     });
   };
+  const account = (email: string) => [...el.querySelectorAll("label")].find((l) => l.textContent?.includes(email))!.querySelector("button")!;
+  const ticked = () => [...el.querySelectorAll('[role="checkbox"][data-state="checked"]')];
+  /** useMailPick on its own, to change the workspace without the menu. */
+  const renderHook = (req: OAuthRequest) => {
+    const out = {} as { current: ReturnType<typeof useMailPick>; workspace: (i: number) => void };
+    function Probe({ i }: { i: number }) {
+      out.current = useMailPick(req.scopes, req.workspaces[i]);
+      return null;
+    }
+    out.workspace = (i) => act(() => root.render(<Probe i={i} />));
+    out.workspace(0);
+    return out;
+  };
   const button = (label: string) => [...el.querySelectorAll("button")].find((b) => b.textContent?.includes(label))!;
 
   it("shows the client, where it returns to, and what it may do", async () => {
@@ -155,7 +169,7 @@ describe("consent form", () => {
       id: REQ,
       client: { name: "Tool", uri: "", redirect_host: "127.0.0.1:4000", local: true },
       scopes: ["tickets:write"],
-      workspaces: [{ id: "w1", name: "Acme", role: "viewer", scopes: [] }],
+      workspaces: [{ id: "w1", name: "Acme", role: "viewer", scopes: [], mail_accounts: [] }],
       expires_at: new Date(Date.now() + 60_000).toISOString(),
     };
     await mount(req);
@@ -171,6 +185,60 @@ describe("consent form", () => {
     await act(async () => button("Approve").click());
     await vi.waitFor(() => expect(to).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(to.mock.calls[0][0]).toMatch(/\?code=mock_/);
+  });
+
+  it("gives no mail until an account is ticked, then only that one", async () => {
+    const to = vi.spyOn(leave, "to").mockImplementation(() => {});
+    const approve = vi.spyOn(api.oauth, "approve");
+    const req = await api.oauth.request(REQ);
+    const ws = req.workspaces.find((w) => w.mail_accounts.length > 1)!;
+    useSession.setState({ workspaceId: ws.id });
+    await mount(req);
+    expect(el.textContent).toContain("Send a draft, only after you say yes in the app");
+    expect(el.textContent).not.toContain("collab:");
+    expect(ticked()).toEqual([]);
+    await act(async () => account(ws.mail_accounts[0].email).click());
+    expect(ticked()).toHaveLength(1);
+    await act(async () => button("Approve").click());
+    await vi.waitFor(() => expect(to).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(approve).toHaveBeenCalledWith(REQ, ws.id, [ws.mail_accounts[0].id]);
+    const [conn] = (await api.aiClients.connections()).data;
+    expect(conn.scopes).toContain("collab:send");
+    expect(conn.mail_accounts.map((a) => a.id)).toEqual([ws.mail_accounts[0].id]);
+  });
+
+  it("connects without mail when no account is ticked", async () => {
+    const to = vi.spyOn(leave, "to").mockImplementation(() => {});
+    await mount(await api.oauth.request(REQ));
+    await act(async () => button("Approve").click());
+    await vi.waitFor(() => expect(to).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    const [conn] = (await api.aiClients.connections()).data;
+    expect(conn.scopes.filter((s) => s.startsWith("collab:"))).toEqual([]);
+    expect(conn.mail_accounts).toEqual([]);
+  });
+
+  it("drops the ticks when the workspace changes and needs one when only mail was asked for", async () => {
+    const mail = (id: string) => [{ id: `${id}1`, name: "Me", email: `me@${id}.com`, shared: false }, { id: `${id}2`, name: "Team", email: `team@${id}.com`, shared: true }];
+    const req: OAuthRequest = {
+      id: REQ,
+      client: { name: "Tool", uri: "", redirect_host: "tool.example", local: false },
+      scopes: ["collab:draft"],
+      workspaces: ["a", "b"].map((id) => ({ id, name: id, role: "agent", scopes: ["collab:draft"], mail_accounts: mail(id) })),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    };
+    const pick = renderHook(req);
+    expect(pick.current.required).toBe(true);
+    act(() => pick.current.set(["a1"]));
+    expect(pick.current.ids).toEqual(["a1"]);
+    pick.workspace(1);
+    expect(pick.current.ids).toEqual([]);
+    useSession.setState({ workspaceId: "a" });
+    await mount({ ...req });
+    expect(el.textContent).not.toContain("archive");
+    expect(button("Approve").disabled).toBe(true);
+    await act(async () => button("Select all").click());
+    expect(ticked()).toHaveLength(2);
+    expect(button("Approve").disabled).toBe(false);
   });
 
   it("denies and leaves with access_denied", async () => {

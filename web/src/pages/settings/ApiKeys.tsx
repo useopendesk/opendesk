@@ -579,8 +579,8 @@ export function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; o
           </Field>
         </div>
         <ScopeChecklist scopes={scopes} onChange={setScopes} />
-        {needsAccounts && <MailAccountsField value={mailAccounts} onChange={setMailAccounts} />}
-        {needsSend && <MailAccountsField send value={sendAccounts} onChange={setSendAccounts} />}
+        {needsAccounts && <MailAccountsField kind="organize" value={mailAccounts} onChange={setMailAccounts} />}
+        {needsSend && <MailAccountsField kind="send" value={sendAccounts} onChange={setSendAccounts} />}
         {speaks && (
           <Field label={t("apiKeys.bot.label")} hint={t("apiKeys.bot.hint")}>
             {(p) => <KeyBotSelect id={p.id} value={bot} onChange={setBot} />}
@@ -594,14 +594,20 @@ export function CreateKeyDialog({ onClose, onCreated }: { onClose: () => void; o
   );
 }
 
-function MailAccountsField({ value, onChange, send }: { send?: boolean; value: string[]; onChange: (value: string[]) => void }) {
+const mailFields = {
+  organize: { label: "apiKeys.organize.accounts", hint: "apiKeys.organize.hint" },
+  send: { label: "apiKeys.send", hint: "apiKeys.sendHint" },
+  draft: { label: "apiKeys.draft", hint: "apiKeys.draftHint" },
+} as const;
+
+function MailAccountsField({ value, onChange, kind }: { kind: keyof typeof mailFields; value: string[]; onChange: (value: string[]) => void }) {
   const { t } = useTranslation("settingsDev");
   const { data: accounts, isError } = useMailAccounts();
   const unavailable = accounts ? value.filter((id) => !accounts.some((a) => a.id === id)) : [];
   return (
     <fieldset className="flex flex-col gap-2 rounded-md border border-line p-3">
-      <legend className="px-1 text-[12.5px] font-medium">{t(send ? "apiKeys.send" : "apiKeys.organize.accounts")}</legend>
-      <p className="text-[12px] text-fg-3">{t(send ? "apiKeys.sendHint" : "apiKeys.organize.hint")}</p>
+      <legend className="px-1 text-[12.5px] font-medium">{t(mailFields[kind].label)}</legend>
+      <p className="text-[12px] text-fg-3">{t(mailFields[kind].hint)}</p>
       {isError && <p className="text-[12px] text-danger-fg">{t("apiKeys.organize.loadError")}</p>}
       {accounts?.length === 0 && <p className="text-[12px] text-fg-3">{t("apiKeys.organize.noAccounts")}</p>}
       {accounts?.map((a) => (
@@ -683,6 +689,12 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
   const sendBefore = apiKey.send_account_ids ?? [];
   const sendWidened = needsSend && sendAccounts.some((id) => !sendBefore.includes(id));
   const sendChanged = needsSend && (sendBefore.length !== sendAccounts.length || sendWidened);
+  // A key an agent got while connecting reads and drafts only in the accounts picked for it.
+  const draftBefore = apiKey.draft_account_ids ?? [];
+  const [draftAccounts, setDraftAccounts] = useState<string[]>(draftBefore);
+  const limitsDrafts = draftBefore.length > 0 && scopes.includes("collab:draft");
+  const draftWidened = limitsDrafts && draftAccounts.some((id) => !draftBefore.includes(id));
+  const draftChanged = limitsDrafts && (draftBefore.length !== draftAccounts.length || draftWidened);
   const before = apiKey.mail_account_ids ?? [];
   const mailChanged = needsAccounts && (before.length !== mailAccounts.length || mailAccounts.some((id) => !before.includes(id)));
   const mailWidened = needsAccounts && mailAccounts.some((id) => !before.includes(id));
@@ -691,7 +703,7 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
   const removed = apiKey.scopes.filter((s) => !scopes.includes(s));
 
   const save = useMutation({
-    mutationFn: () => api.apiKeys.update(apiKey.id, { scopes, ...(canGrantMail && needsAccounts ? { mail_account_ids: mailAccounts } : {}), ...(canGrantMail && needsSend ? { send_account_ids: sendAccounts } : {}) }),
+    mutationFn: () => api.apiKeys.update(apiKey.id, { scopes, ...(canGrantMail && needsAccounts ? { mail_account_ids: mailAccounts } : {}), ...(canGrantMail && needsSend ? { send_account_ids: sendAccounts } : {}), ...(canGrantMail && limitsDrafts ? { draft_account_ids: draftAccounts } : {}) }),
     onSuccess: (k) => {
       upsertInList(qc, qk.apiKeys, k);
       onClose();
@@ -704,7 +716,7 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
   const submit = () => {
     setError(null);
     if (!scopes.length) return setError(t("apiKeys.form.scopeRequired"));
-    if (canGrantMail && ((needsAccounts && !mailAccounts.length) || (needsSend && !sendAccounts.length))) return setError(t("apiKeys.organize.required"));
+    if (canGrantMail && ((needsAccounts && !mailAccounts.length) || (needsSend && !sendAccounts.length) || (limitsDrafts && !draftAccounts.length))) return setError(t("apiKeys.organize.required"));
     save.mutate();
   };
 
@@ -720,7 +732,7 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
           <Button variant="ghost" onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button variant="primary" loading={save.isPending} disabled={!added.length && !removed.length && !mailChanged && !sendChanged} onClick={submit}>
+          <Button variant="primary" loading={save.isPending} disabled={!added.length && !removed.length && !mailChanged && !sendChanged && !draftChanged} onClick={submit}>
             {t("apiKeys.scopes.save")}
           </Button>
         </>
@@ -728,8 +740,9 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
     >
       <div className="flex flex-col gap-3 pb-1">
         <ScopeChecklist scopes={scopes} onChange={setScopes} canGrantMail={canGrantMail} />
-        {needsAccounts && canGrantMail && <MailAccountsField value={mailAccounts} onChange={setMailAccounts} />}
-        {needsSend && canGrantMail && <MailAccountsField send value={sendAccounts} onChange={setSendAccounts} />}
+        {limitsDrafts && canGrantMail && <MailAccountsField kind="draft" value={draftAccounts} onChange={setDraftAccounts} />}
+        {needsAccounts && canGrantMail && <MailAccountsField kind="organize" value={mailAccounts} onChange={setMailAccounts} />}
+        {needsSend && canGrantMail && <MailAccountsField kind="send" value={sendAccounts} onChange={setSendAccounts} />}
         {(added.length > 0 || removed.length > 0) && (
           <div className="flex flex-wrap items-center gap-1" aria-label={t("apiKeys.scopes.changes")}>
             {added.map((s) => (
@@ -744,7 +757,7 @@ export function ScopesDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () 
             ))}
           </div>
         )}
-        {(added.length > 0 || mailWidened || sendWidened) && <p className="text-[12px] text-fg-3">{t("apiKeys.scopes.addingNeedsSignIn")}</p>}
+        {(added.length > 0 || mailWidened || sendWidened || draftWidened) && <p className="text-[12px] text-fg-3">{t("apiKeys.scopes.addingNeedsSignIn")}</p>}
         {isReauthError(save.error) && <ReauthNotice error={save.error} />}
       </div>
     </Dialog>

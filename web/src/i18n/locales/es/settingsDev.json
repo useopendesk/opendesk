@@ -166,6 +166,7 @@
     },
     "notes": "Añadir notas",
     "draft": "Redactar respuestas y reenvíos",
+    "draftHint": "La clave lee y redacta borradores solo en estas cuentas. Se eligieron al conectar el agente.",
     "send": "Enviar correos con tu permiso",
     "sendHint": "Elige las cuentas de envío. Tu aplicación de IA te muestra cada correo y solo lo envía cuando dices que sí.",
     "organize": {

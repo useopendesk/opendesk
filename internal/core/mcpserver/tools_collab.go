@@ -14,8 +14,8 @@ import (
 	"github.com/useopendesk/opendesk/internal/email"
 )
 
-// Collab tools (contracts/collab.md "AI drafts"): an API key with collab:draft reads the
-// conversations of the member who created it, saves reply drafts for a person to review
+// Collab tools (contracts/collab.md "AI drafts"): an API key with collab:draft, or an AI client
+// connected with it, reads the conversations of the member it acts as, saves reply drafts for a person to review
 // and send, and leaves the team AI notes. Sending is its own scope and always asks the
 // person first (tools_collab_send.go). Nothing here marks read or unread, moves or
 // assigns; the API refuses those routes to a key whatever a tool asks.
@@ -30,12 +30,12 @@ const (
 func collabTools() []*tool {
 	scopes := []string{auth.ScopeCollabDraft}
 	mailReader := func(p *auth.Principal) bool {
-		return p.Kind == auth.KindAPIKey && (p.HasScope(auth.ScopeCollabDraft) || p.HasScope(auth.ScopeCollabOrganize))
+		return p.HasScope(auth.ScopeCollabDraft) || p.HasScope(auth.ScopeCollabOrganize)
 	}
 	return []*tool{
 		{
 			Name: "list_collab_conversations", Title: "List mail conversations", Offer: mailReader, ReadOnly: true, Idempotent: true,
-			Description: "List the Collab email conversations the member who created your API key sees, newest activity first: " + collabBoxes + ". " +
+			Description: "List the Collab email conversations of the member you act for, in the accounts they gave you, newest activity first: " + collabBoxes + ". " +
 				"An organization-only key sees only its selected accounts. Reading changes nothing. Returns up to 50 (default 20) and next_cursor when there are more.",
 			Schema: obj(map[string]any{
 				"box":        enum("Which conversations (default inbox).", "inbox", "unread", "assigned", "shared", "starred", "all"),
@@ -57,7 +57,7 @@ func collabTools() []*tool {
 		{
 			Name: "upload_collab_attachment", Title: "Upload a file for a mail reply draft", Scopes: scopes, OpenWorld: true,
 			Description: "Upload a file for a mail reply draft: pass an https url (up to 25 MB) or its bytes as content_base64 (up to 6 MB). " +
-				"Pass the returned attachment_id in attachment_ids on draft_collab_reply using the same API key. " +
+				"Pass the returned attachment_id in attachment_ids on draft_collab_reply over the same connection. " +
 				"Executables and scripts are refused. Unused uploads are deleted after 24 hours.",
 			Schema: attachmentUploadSchema(),
 			Run:    uploadCollabAttachment,
@@ -76,9 +76,8 @@ func collabTools() []*tool {
 		},
 		{
 			Name: "send_collab_draft", Title: "Send a mail draft", Scopes: []string{auth.ScopeCollabSend},
-			Offer:       func(p *auth.Principal) bool { return p.Kind == auth.KindAPIKey },
 			Destructive: true, OpenWorld: true,
-			Description: "Send one saved version of a mail draft from an account this key may send from. The person is asked in their app first. " +
+			Description: "Send one saved version of a mail draft from an account you may send from. The person is asked in their app first. " +
 				"Before you call this, write the whole email in the chat, since some apps fold a long question. Then call it without asking them yourself. When their app cannot ask, nothing is sent and you get a link where they press Send themselves. " +
 				"If they say no, leave the draft and do not ask again unless they bring it up. Never repeat a send whose outcome is unknown.",
 			Schema: obj(map[string]any{"draft_id": str("Saved draft id."), "draft_version": str("Saved revision shown by the draft tool or conversation.")}, "draft_id", "draft_version"),

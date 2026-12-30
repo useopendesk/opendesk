@@ -167,6 +167,7 @@
     },
     "notes": "Přidat poznámky",
     "draft": "Připravovat odpovědi a přeposílání",
+    "draftHint": "Klíč čte a připravuje koncepty jen v těchto účtech. Byly vybrány při připojení agenta.",
     "send": "Odesílat e-maily po vašem potvrzení",
     "sendHint": "Vyberte účty pro odesílání. Vaše AI aplikace vám každý e-mail ukáže a odešle ho, až když souhlasíte.",
     "organize": {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/useopendesk/opendesk/internal/audit"
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/collab"
 	"github.com/useopendesk/opendesk/internal/core/oauthgrant"
 	"github.com/useopendesk/opendesk/internal/crypto"
 	"github.com/useopendesk/opendesk/internal/db"
@@ -47,10 +48,10 @@ const (
 	agentLookupPerUser   = 60
 )
 
-// agentScopes are what an agent may ask for: every API key scope but those over a member's
-// own mail, which need accounts picked in Settings > API keys.
+// agentScopes are what an agent may ask for: every API key scope but collab:notes, which
+// collab:draft covers. Mail scopes are granted for the accounts the person picks while approving.
 func agentScopes() []string {
-	return slices.DeleteFunc(slices.Clone(auth.AllScopes), func(s string) bool { return strings.HasPrefix(s, "collab:") })
+	return slices.DeleteFunc(slices.Clone(auth.AllScopes), func(s string) bool { return s == auth.ScopeCollabNotes })
 }
 
 func errAgentExpired() *httpx.Error {
@@ -118,6 +119,8 @@ type agentWorkspaceC struct {
 	Name       string    `json:"name"`
 	Role       auth.Role `json:"role"`
 	CanApprove bool      `json:"can_approve" doc:"Admins and owners approve agents"`
+	// MailAccounts are the approver's to pick from.
+	MailAccounts []collab.ConnectableAccount `json:"mail_accounts" doc:"The mail accounts the person can let the agent work in. Empty without mail scopes to grant"`
 }
 
 func (s *svc) registerAgentSignIn(api huma.API, r chi.Router) {
@@ -210,6 +213,15 @@ func (s *svc) registerAgentSignIn(api huma.API, r chi.Router) {
 			if list == nil {
 				list = []agentWorkspaceC{}
 			}
+			_, mail := oauthgrant.SplitMail(ar.Scopes)
+			for i := range list {
+				list[i].MailAccounts = []collab.ConnectableAccount{}
+				if list[i].CanApprove && len(mail) > 0 {
+					if list[i].MailAccounts, err = collab.ConnectableAccounts(ctx, s.d, list[i].ID, p.UserID); err != nil {
+						return nil, httpx.Wrap(err)
+					}
+				}
+			}
 			return &struct{ Body agentRequestInfo }{agentRequestInfo{UserCode: ar.UserCode, ClientName: ar.Client, Email: ar.Email,
 				IP: ar.IP, Scopes: ar.Scopes, Workspaces: list, ExpiresAt: ar.ExpiresAt}}, nil
 		})
@@ -219,7 +231,8 @@ func (s *svc) registerAgentSignIn(api huma.API, r chi.Router) {
 		Description: "Lets the agent collect an API key for the current workspace. Asks for what creating a key does: an admin, the second factor when on, and a recent sign-in."},
 		func(ctx context.Context, in *struct {
 			Body struct {
-				Code string `json:"code" maxLength:"40"`
+				Code           string      `json:"code" maxLength:"40"`
+				MailAccountIDs []uuid.UUID `json:"mail_account_ids,omitempty" maxItems:"100" doc:"The mail accounts the agent may work in. Without any, its key gets none of the mail scopes"`
 			}
 		}) (*struct{}, error) {
 			p, err := requireUserWorkspace(ctx, auth.RoleAdmin)
@@ -237,13 +250,21 @@ func (s *svc) registerAgentSignIn(api huma.API, r chi.Router) {
 				if err != nil {
 					return err
 				}
+				rest, mail := oauthgrant.SplitMail(ar.Scopes)
+				accounts, err := collab.PickAccounts(ctx, tx, s.d, p.WorkspaceID, p.UserID, mail, in.Body.MailAccountIDs)
+				if err != nil {
+					return err
+				}
+				if len(rest) == 0 && len(accounts) == 0 {
+					return httpx.Validation("Choose at least one mail account.")
+				}
 				// The agent gets the full time to collect, however late the approval came.
-				if _, err := tx.Exec(ctx, `UPDATE agent_requests SET status = 'approved', user_id = $2, workspace_id = $3, decided_at = now(), expires_at = $4 WHERE id = $1`,
-					ar.ID, p.UserID, p.WorkspaceID, time.Now().Add(agentRequestTTL)); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE agent_requests SET status = 'approved', user_id = $2, workspace_id = $3, decided_at = now(), expires_at = $4,
+					mail_account_ids = $5 WHERE id = $1`, ar.ID, p.UserID, p.WorkspaceID, time.Now().Add(agentRequestTTL), accounts); err != nil {
 					return err
 				}
 				return audit.Log(ctx, tx, p, p.WorkspaceID, "agent.approved", "agent_request", &ar.ID,
-					map[string]any{"name": ar.Client, "scopes": ar.Scopes})
+					map[string]any{"name": ar.Client, "scopes": agentGrant(ar.Scopes, accounts), "mail_account_ids": accounts})
 			})
 			if err != nil {
 				return nil, httpx.Wrap(err)
@@ -288,15 +309,16 @@ type agentRequest struct {
 	CodeHash                          []byte
 	Attempts                          int
 	UserID, WorkspaceID               *uuid.UUID
+	MailAccounts                      []uuid.UUID
 	ExpiresAt                         time.Time
 }
 
-const agentRequestSelect = `SELECT id, user_code, client_name, email, workspace_name, ip, scopes, status, code_hash, attempts, user_id, workspace_id, expires_at
+const agentRequestSelect = `SELECT id, user_code, client_name, email, workspace_name, ip, scopes, status, code_hash, attempts, user_id, workspace_id, mail_account_ids, expires_at
 	FROM agent_requests WHERE expires_at > now() AND `
 
 func scanAgentRequest(r pgx.Row) (*agentRequest, error) {
 	a := &agentRequest{}
-	err := r.Scan(&a.ID, &a.UserCode, &a.Client, &a.Email, &a.Name, &a.IP, &a.Scopes, &a.Status, &a.CodeHash, &a.Attempts, &a.UserID, &a.WorkspaceID, &a.ExpiresAt)
+	err := r.Scan(&a.ID, &a.UserCode, &a.Client, &a.Email, &a.Name, &a.IP, &a.Scopes, &a.Status, &a.CodeHash, &a.Attempts, &a.UserID, &a.WorkspaceID, &a.MailAccounts, &a.ExpiresAt)
 	if db.IsNotFound(err) {
 		return nil, errAgentExpired()
 	}
@@ -497,15 +519,16 @@ func (s *svc) verifyAgent(ctx context.Context, device, code, rawName string) (*a
 		if err != nil {
 			return err
 		}
-		// Reading a code aloud grants no more than an AI client gets with OAuth.
-		scopes := oauthgrant.Effective(ar.Scopes, auth.RoleOwner)
+		// Reading a code aloud grants no more than an AI client gets with OAuth, and no mail:
+		// a new account has none to pick.
+		scopes, _ := oauthgrant.SplitMail(oauthgrant.Effective(ar.Scopes, auth.RoleOwner))
 		if len(scopes) == 0 {
-			scopes = slices.Clone(oauthgrant.Scopes)
+			scopes, _ = oauthgrant.SplitMail(oauthgrant.Scopes)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agent_requests SET status = 'collected', user_id = $2, workspace_id = $3, decided_at = now() WHERE id = $1`, ar.ID, uid, w.ID); err != nil {
 			return err
 		}
-		out, err = s.agentKey(ctx, tx, p, w.ID, ar.Client, scopes)
+		out, err = s.agentKey(ctx, tx, p, w.ID, ar.Client, scopes, nil)
 		return err
 	})
 	if err != nil {
@@ -550,7 +573,7 @@ func (s *svc) pollAgent(ctx context.Context, device string) (*agentAccess, error
 		if _, err := tx.Exec(ctx, `UPDATE agent_requests SET status = 'collected' WHERE id = $1`, ar.ID); err != nil {
 			return err
 		}
-		out, err = s.agentKey(ctx, tx, userPrincipal(uid, ri), *ar.WorkspaceID, ar.Client, ar.Scopes)
+		out, err = s.agentKey(ctx, tx, userPrincipal(uid, ri), *ar.WorkspaceID, ar.Client, agentGrant(ar.Scopes, ar.MailAccounts), ar.MailAccounts)
 		return err
 	})
 	if err != nil {
@@ -562,16 +585,39 @@ func (s *svc) pollAgent(ctx context.Context, device string) (*agentAccess, error
 	return out, nil
 }
 
-// agentKey makes the API key an agent collects.
-func (s *svc) agentKey(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid uuid.UUID, client string, scopes []string) (*agentAccess, error) {
+// agentGrant is what an approved agent gets of the scopes it asked for: those over mail only
+// with the accounts picked for it.
+func agentGrant(asked []string, accounts []uuid.UUID) []string {
+	if len(accounts) > 0 {
+		return asked
+	}
+	rest, _ := oauthgrant.SplitMail(asked)
+	return rest
+}
+
+// agentKey makes the API key an agent collects. Its mail scopes reach accounts alone.
+func (s *svc) agentKey(ctx context.Context, tx pgx.Tx, p *auth.Principal, wid uuid.UUID, client string, scopes []string, accounts []uuid.UUID) (*agentAccess, error) {
+	var drafts []uuid.UUID
+	if accounts == nil {
+		accounts = []uuid.UUID{}
+	} else if slices.Contains(scopes, auth.ScopeCollabDraft) {
+		drafts = accounts
+	}
+	only := func(scope string) []uuid.UUID {
+		if slices.Contains(scopes, scope) {
+			return accounts
+		}
+		return []uuid.UUID{}
+	}
 	secret, hash, prefix := newAPIKey()
 	id, expires := ids.New(), time.Now().Add(agentKeyTTL)
-	if _, err := tx.Exec(ctx, `INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes, created_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		id, wid, client, prefix, hash, scopes, p.UserID, expires); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes, created_by, expires_at, draft_account_ids, mail_account_ids, send_account_ids)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, id, wid, client, prefix, hash, scopes, p.UserID, expires,
+		drafts, only(auth.ScopeCollabOrganize), only(auth.ScopeCollabSend)); err != nil {
 		return nil, err
 	}
 	if err := audit.Log(ctx, tx, p, wid, "api_key.created", "api_key", &id,
-		map[string]any{"name": client, "scopes": scopes, "prefix": prefix, "agent": true}); err != nil {
+		map[string]any{"name": client, "scopes": scopes, "prefix": prefix, "agent": true, "mail_account_ids": accounts}); err != nil {
 		return nil, err
 	}
 	out := &agentAccess{Status: "approved", APIKey: secret, Scopes: scopes, ExpiresAt: &expires, Workspace: &agentWorkspace{ID: wid},

@@ -896,12 +896,14 @@ export type AgentSetup = { steps: AgentSetupStep[]; done_count: number; total: n
 
 // AI clients and MCP OAuth (contracts/agent.md "opendesk MCP server").
 export type OAuthClientInfo = { name: string; uri: string; redirect_host: string; /** The redirect goes to an app on this computer. */ local: boolean };
+/** A mail account a person can let an AI client work in while they connect it (contracts/agent.md "Mail while connecting"). */
+export type ConnectableMailAccount = { id: string; name: string; email: string; shared: boolean };
 export type OAuthRequest = {
   id: string;
   client: OAuthClientInfo;
   scopes: string[];
-  /** Each workspace with the requested scopes the user's role there allows. */
-  workspaces: { id: string; name: string; role: Role; scopes: string[] }[];
+  /** Each workspace with the requested scopes the user's role there allows and the mail accounts they can pick for the client. */
+  workspaces: { id: string; name: string; role: Role; scopes: string[]; mail_accounts: ConnectableMailAccount[] }[];
   expires_at: string;
 };
 export type OAuthDecision = { redirect_to: string };
@@ -914,6 +916,8 @@ export type AIClientConnection = {
   /** The caller connected it. */
   mine: boolean;
   scopes: string[];
+  /** The mail accounts picked for the caller's own client; empty on a teammate's. */
+  mail_accounts: ConnectableMailAccount[];
   created_at: string;
   last_used_at: string | null;
 };
@@ -1240,6 +1244,8 @@ export type ApiKey = {
   scopes: string[];
   mail_account_ids?: string[];
   send_account_ids?: string[];
+  /** The only accounts collab:draft reads and drafts in; left out, every account the creator sees. */
+  draft_account_ids?: string[];
   last_used_at: string | null;
   expires_at: string | null;
   created_at: string;
@@ -1896,7 +1902,7 @@ export type AgentRequest = {
   email: string;
   ip: string;
   scopes: string[];
-  workspaces: { id: string; name: string; role: Role; can_approve: boolean }[];
+  workspaces: { id: string; name: string; role: Role; can_approve: boolean; mail_accounts: ConnectableMailAccount[] }[];
   expires_at: string;
 };
 export type ExchangeResponse = TokenResponse | MfaChallenge | LinkRequired;

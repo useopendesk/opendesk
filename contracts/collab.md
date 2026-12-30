@@ -893,7 +893,7 @@ Ollie off for an account they manage (`ai: false`) whatever the workspace locks.
 - A member removed from the workspace, or a deleted user, loses their accounts: private accounts
   are deleted with their mail (the job `collab.cleanup`), shared ones are kept with `owner: null`
   for admins to manage or disconnect.
-- API keys can access Collab through the explicitly granted scopes in "AI drafts" and "Mail organization" below. OAuth clients over MCP have no Collab scopes. Every
+- API keys can access Collab through the explicitly granted scopes in "AI drafts" and "Mail organization" below, and AI clients connected with OAuth in the accounts the member picked while connecting (contracts/agent.md "Mail while connecting"). There "the key" is the connection and its creator the member who connected it. Every
   other route needs a user session. Ollie has none either: every request it makes for a user
   carries `ViaAssistant` (reads included), and Collab refuses it.
 - The one exception is the owner's own consent: a member may let teammates' Ollie ask theirs
@@ -913,8 +913,9 @@ Any AI client, whatever model runs it (local or hosted), may draft replies and f
   key acts as the member who created it (`api_keys.created_by`), with their role and suspension
   checked on every request: it sees exactly the conversations that member sees ("Who sees what"),
   reads but cannot draft while they are a viewer, and stops working (`403`) the moment they leave
-  the workspace or are suspended. Revoking the key ends it at once. OAuth clients cannot hold
-  `collab:draft` yet; they may later, on the same rules.
+  the workspace or are suspended. Revoking the key ends it at once. A key with
+  `draft_account_ids` sees, claims and drafts in conversations of those accounts alone, whatever
+  else the member sees; without the list, it follows the member.
 - **Routes it may call**: `GET /v1/collab/threads`, `GET /v1/collab/threads/{id}` (messages and the
   team's internal comments), `POST /v1/collab/drafts` (mode `reply`, `reply_all` or `forward`) and
   `PUT /v1/collab/drafts/{id}` for a draft it saved that nobody has saved since (`403 ai_draft_not_own`
@@ -952,8 +953,8 @@ Any AI client, whatever model runs it (local or hosted), may draft replies and f
 A key with `collab:send` sends saved drafts, and the person is asked about each one in the AI app
 they already have open: they never sign in to opendesk to approve a mail.
 
-- **Credential**: `collab:send` is for API keys only, in no preset, and needs its own
-  `send_account_ids`. It grants no reads, no edits and none of the composer's send routes.
+- **Credential**: `collab:send` is in no API key preset and needs its own
+  `send_account_ids`; an OAuth connection has the accounts picked while connecting. It grants no reads, no edits and none of the composer's send routes.
 - **The question**: the MCP tool `send_collab_draft` takes `draft_id` and `draft_version`, never
   recipients or text. Its first call answers with a question (contracts/agent.md "Asking the
   person") that shows the saved draft. Clients may fold it after three lines, so those are the
@@ -980,7 +981,7 @@ they already have open: they never sign in to opendesk to approve a mail.
 
 ### Mail organization
 
-- `collab:organize` is an API-key-only scope, selected explicitly with one or more `mail_account_ids`. Only the key creator adds accounts. The API checks their current membership, role and account visibility. An organization-only key can list and read conversations on these accounts. A key with `collab:draft` also has that scope's usual conversation access.
+- `collab:organize` is selected explicitly with one or more `mail_account_ids` (for an OAuth connection, the accounts picked while connecting). Only the key creator adds accounts. The API checks their current membership, role and account visibility. An organization-only key can list and read conversations on these accounts. A key with `collab:draft` also has that scope's usual conversation access.
 - `GET /v1/collab/organize/accounts` lists selected accounts still visible to the creator. `GET /v1/collab/accounts/{id}/folders` lists eligible destinations for a selected account.
 - `POST /v1/collab/threads/actions` with this scope accepts `archive` or `move` for a single selected account, with an agent's role or above. A move uses an existing destination in that account. The same transaction applies the Mail UI action, queues provider sync and audits the actor key, account, conversation ids and destination.
 - Eligible destinations are regular folders (or Gmail labels), Inbox and Archive. Moving to a special folder that invokes another action requires a person in Mail.

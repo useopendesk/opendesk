@@ -165,6 +165,7 @@
     },
     "notes": "Notizen hinzufügen",
     "draft": "Antworten und Weiterleitungen entwerfen",
+    "draftHint": "Der Schlüssel liest und entwirft nur in diesen Konten. Sie wurden beim Verbinden des Agenten ausgewählt.",
     "send": "E-Mails nach Rückfrage senden",
     "sendHint": "Wählen Sie die Postfächer für den Versand aus. Ihre KI-App zeigt Ihnen jede E-Mail und sendet sie erst, wenn Sie zustimmen.",
     "organize": {

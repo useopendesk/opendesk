@@ -77,6 +77,8 @@ curl -sS {{.API}}/v1/workspace -H "Authorization: Bearer $OPENDESK_API_KEY"
 
 By default the key has these scopes: {{range $i, $s := .Scopes}}{{if $i}}, {{end}}`{{$s}}`{{end}}. You can read and answer tickets, update contacts, draft articles and write the wiki.
 
+The `collab:` scopes are for the person's own mail. They come only through the approval link, for the mail accounts the person ticks there: tell them to tick the ones you should work in. Without any, the key has no `collab:` scopes. Sending a mail draft always asks the person first.
+
 If the person wants more, such as changing settings, send `"scopes": ["settings:write", ...]` with every scope you need in step 1. Only the approval link can grant scopes outside the default. The full list: {{range $i, $s := .AllScopes}}{{if $i}}, {{end}}`{{$s}}`{{end}}.
 
 ## While you work

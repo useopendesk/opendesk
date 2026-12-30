@@ -291,7 +291,9 @@ export function registerWorkspace() {
     const before = key.scopes;
     const accounts = keyMailAccounts(ctx, key, scopes ?? before);
     const sendAccounts = keyMailAccounts(ctx, key, scopes ?? before, true);
-    if (scopes?.some((sc) => !before.includes(sc)) || sendAccounts?.some((id) => !key.send_account_ids?.includes(id)) || accounts?.some((id) => !key.mail_account_ids?.includes(id))) {
+    const drafts = strArr(ctx.body.draft_account_ids);
+    if (drafts && !drafts.length) throw invalid("Choose at least one mail account.");
+    if (scopes?.some((sc) => !before.includes(sc)) || drafts?.some((id) => !key.draft_account_ids?.includes(id)) || sendAccounts?.some((id) => !key.send_account_ids?.includes(id)) || accounts?.some((id) => !key.mail_account_ids?.includes(id))) {
       if (db.stepUp === "mfa_required") throw new HttpError(403, "mfa_required", "this action requires two-factor authentication");
       if (db.stepUp === "reauth_required") throw new HttpError(403, "reauth_required", "For your security, sign in again to do this. Your last sign-in is more than 12 hours old.");
     }
@@ -314,6 +316,8 @@ export function registerWorkspace() {
     key.send_account_ids = sendAccounts;
     if (scopes && (scopes.length !== before.length || scopes.some((sc) => !before.includes(sc))))
       audit(ctx.ws, "api_key.scopes_changed", "api_key", key.id, { from: before, to: key.scopes });
+    if (!key.scopes.includes("collab:draft")) key.draft_account_ids = undefined;
+    else if (drafts) key.draft_account_ids = drafts;
     if ("private_team_ids" in ctx.body) setGrants(ctx.ws, key, privateTeams(ctx, key.private_team_ids ?? []));
     if (typeof ctx.body.record_requests === "boolean") key.record_requests = ctx.body.record_requests;
     if ("bot_id" in ctx.body) key.bot_id = keyBot(ctx, key.scopes);

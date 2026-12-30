@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
 
 	"github.com/useopendesk/opendesk/internal/config"
@@ -155,6 +156,45 @@ func TestAgentApproval(t *testing.T) {
 	}
 }
 
+// An agent works in the mail accounts its approver picks, and in no mail without any.
+func TestAgentApprovalPicksMail(t *testing.T) {
+	e := newEnv(t, func(c *config.Config) { c.Collab = true })
+	owner, email := e.signup("mia")
+	wid := uuid.MustParse(owner.newWorkspace("Mia desk"))
+	ctx := context.Background()
+	account := uuid.New()
+	if _, err := e.d.DB.Pool.Exec(ctx, `INSERT INTO collab_accounts (id, workspace_id, owner_id, provider, email)
+		VALUES ($1, $2, (SELECT id FROM users WHERE email = $3), 'microsoft', 'mia@example.test')`, account, wid, email); err != nil {
+		t.Fatal(err)
+	}
+	agent := e.client()
+	for name, picked := range map[string][]uuid.UUID{"none": nil, "one": {account}} {
+		a := agent.startAgent(map[string]any{"client_name": "Claude Code"})
+		r := owner.do("POST", "/v1/agent-requests/lookup", map[string]any{"code": a.user})
+		if !strings.Contains(string(r.Raw), "mia@example.test") {
+			t.Fatalf("%s: lookup offers no account: %s", name, r.Raw)
+		}
+		if r := owner.do("POST", "/v1/agent-requests/approve", map[string]any{"code": a.user, "mail_account_ids": []uuid.UUID{uuid.New()}}); r.Status != 404 {
+			t.Fatalf("%s: unknown account: %d %s", name, r.Status, r.Raw)
+		}
+		if r := owner.do("POST", "/v1/agent-requests/approve", map[string]any{"code": a.user, "mail_account_ids": picked}); r.Status != 204 {
+			t.Fatalf("%s: approve: %d %s", name, r.Status, r.Raw)
+		}
+		r = agent.do("POST", "/v1/auth/agent/poll", map[string]any{"device_code": a.device})
+		if r.str("status") != "approved" || slices.Contains(r.strings("scopes"), "collab:draft") != (len(picked) > 0) {
+			t.Fatalf("%s: collect: %d %s", name, r.Status, r.Raw)
+		}
+		var draft, mail, send []uuid.UUID
+		if err := e.d.DB.Pool.QueryRow(ctx, `SELECT draft_account_ids, mail_account_ids, send_account_ids FROM api_keys WHERE key_hash = $1`,
+			crypto.HashToken(r.str("api_key"))).Scan(&draft, &mail, &send); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(draft, picked) || !slices.Equal(mail, picked) || !slices.Equal(send, picked) {
+			t.Fatalf("%s: accounts %v %v %v", name, draft, mail, send)
+		}
+	}
+}
+
 func TestAgentApprovalNeedsAnAdmin(t *testing.T) {
 	e := newEnv(t)
 	owner, email := e.signup("ida")
@@ -193,7 +233,7 @@ func TestAgentDeniedAndRefused(t *testing.T) {
 		t.Fatalf("after deny: %d %s", r.Status, r.Raw)
 	}
 	for name, body := range map[string]map[string]any{
-		"mail scope":    {"client_name": "Cursor", "scopes": []string{"collab:draft"}},
+		"notes scope":   {"client_name": "Cursor", "scopes": []string{"collab:notes"}},
 		"unknown scope": {"client_name": "Cursor", "scopes": []string{"everything"}},
 		"no name":       {"client_name": " "},
 		"a link":        {"client_name": "Go to https://spam.example"},

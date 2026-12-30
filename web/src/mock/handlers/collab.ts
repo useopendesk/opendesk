@@ -7,6 +7,7 @@ import { accountsForTeam } from "@/lib/collab/boxes";
 import type {
   Attachment,
   CollabStatus,
+  ConnectableMailAccount,
   MailAccount,
   MailAddress,
   MailAttachment,
@@ -699,6 +700,12 @@ export function ownMailAccounts(ws: WsData, uid: string): Pick<MailAccount, "id"
   return state(ws)
     .accounts.filter((a) => a.ownerId === uid)
     .map((a) => ({ id: a.id, email: a.email, name: a.name, provider: a.provider }));
+}
+
+/** The accounts I can let an AI client work in while connecting it; none while Mail is off. */
+export function connectableMailAccounts(ws: WsData): ConnectableMailAccount[] {
+  if (!status(ws).enabled) return [];
+  return visibleAccounts(ws).map((a) => ({ id: a.id, name: a.name, email: a.email, shared: a.visibility === "shared" }));
 }
 
 /** The workspace's mail accounts for the setup checklist: shared means shared with someone. */

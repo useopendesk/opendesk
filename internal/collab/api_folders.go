@@ -100,8 +100,7 @@ func (s *service) registerFolderRoutes(api huma.API) {
 			var p *auth.Principal
 			var grants []uuid.UUID
 			var err error
-			caller := auth.FromContext(ctx)
-			key := caller != nil && caller.Kind == auth.KindAPIKey
+			key := aiCredential(auth.FromContext(ctx))
 			if key {
 				p, grants, err = s.collabKeyMember(ctx, s.d.DB.Pool, auth.RoleViewer, auth.ScopeCollabOrganize, false)
 			} else {

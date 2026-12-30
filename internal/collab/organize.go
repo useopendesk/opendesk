@@ -15,16 +15,16 @@ import (
 )
 
 // A key with only the organization scope can find and read mail in its selected accounts.
-func (s *service) requireThreadReader(ctx context.Context) (*auth.Principal, []uuid.UUID, error) {
-	if p := auth.FromContext(ctx); p != nil && p.Kind == auth.KindAPIKey && !p.HasScope(auth.ScopeCollabDraft) {
+func (s *service) requireThreadReader(ctx context.Context) (*auth.Principal, error) {
+	if p := auth.FromContext(ctx); aiCredential(p) && !p.HasScope(auth.ScopeCollabDraft) {
 		member, accounts, err := s.collabKeyMember(ctx, s.d.DB.Pool, auth.RoleViewer, auth.ScopeCollabOrganize, false)
-		if accounts == nil {
-			accounts = []uuid.UUID{}
+		if err != nil {
+			return nil, err
 		}
-		return member, accounts, err
+		member.MailAccountIDs = append([]uuid.UUID{}, accounts...)
+		return member, nil
 	}
-	p, err := s.requireDrafter(ctx, auth.RoleViewer)
-	return p, nil, err
+	return s.requireDrafter(ctx, auth.RoleViewer)
 }
 
 func grantedAccount(ctx context.Context, q db.Querier, p *auth.Principal, accounts []uuid.UUID, id uuid.UUID) (*accountRow, error) {

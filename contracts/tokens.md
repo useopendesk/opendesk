@@ -37,7 +37,7 @@ and a consumer accepts exactly one purpose. `exp` is required.
 { "purpose": "passkey_register", "sub": "<user_id>", "sid": "<session_id>", "jti": "<uuid>", "iat": 0, "exp": 0 }
 { "purpose": "assistant_approval", "sub": "<user_id>", "sid": "<session_id>", "wid": "<workspace_id>", "jti": "<action_id>", "iat": 0, "exp": 0 }
 
-// mail_send: one version of one mail draft, for the API key that asked. Works once: the version is
+// mail_send: one version of one mail draft, for the API key that asked (an OAuth connection's own row, contracts/agent.md "Mail while connecting"). Works once: the version is
 // marked submitted before the provider is called.
 { "purpose": "mail_send", "sub": "<api_key_id>", "wid": "<workspace_id>", "jti": "<draft_id>", "data": { "version": "..." }, "iat": 0, "exp": 0 }
 

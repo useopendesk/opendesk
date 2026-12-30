@@ -804,20 +804,20 @@ no severity to filter on, set or create with.
 | `find_api` / `describe_api` | any | the API bridge (below): routes by keywords or area; one route's parameters, body and response |
 | `api_read` | any | the API bridge: a documented `GET` |
 | `api_write` | a write scope | the API bridge: a documented `POST`, `PUT`, `PATCH` or `DELETE`. Marked destructive |
-| `list_collab_conversations` | `collab:draft` or `collab:organize` (API keys only) | the Collab conversations of the key's creator (box, account, text), at most 50; reading changes no read state |
-| `get_collab_conversation` | `collab:draft` or `collab:organize` (API keys only) | a conversation with its messages and internal comments, as the creator sees it |
-| `upload_collab_attachment` | `collab:draft` (API keys only) | uploads a file by HTTPS `url` (through the same guard as `upload_attachment`, up to 25 MB) or `content_base64` (up to 6 MB) with `filename`; returns an `attachment_id` for `draft_collab_reply` with the same key |
-| `draft_collab_reply` | `collab:draft` (API keys only) | saves a reply (or reply-all) draft to `message_id` or the latest incoming message (latest sent in an outgoing-only conversation); the `body` is the reply in markdown, with the original's text quoted below it unless `include_quote: false`; an edit via `draft_id` keeps the original reply target and its quote. Optional `attachment_ids` add files uploaded by the same key; revising keeps existing attachments, and the result names the draft's files. The draft is labelled "AI draft by" the key's name and never sends (contracts/collab.md "AI drafts"). With the `claim_token` of a claim it reports back on it (refused once the claim has expired or passed on) and ends it. An optional `note` (markdown) is saved beside the draft as an AI note |
-| `draft_collab_forward` | `collab:draft` (API keys only) | forwards the selected `message_id` in `conversation` with its original files into a separate draft. Optional `body` (Markdown), `to` and `cc`. Both draft tools return `draft_id` and `draft_version` |
-| `send_collab_draft` | `collab:send` (API keys only) | asks the person (below), then sends one saved draft (`draft_id`, `draft_version`) once. Returns `{sent, outcome, message_id?, open_url?, note}` with `outcome` `sent`, `declined`, `dismissed`, `ask_in_mail` or `unknown` (contracts/collab.md "Sending from an AI client"). It takes no recipient, text, file or consent |
-| `claim_collab_conversation` | `collab:draft` (API keys only) | claims the conversation that has waited longest in Needs action with no draft, optionally only in `categories` (inbox category keys, at most 8; mail still waiting to be sorted is held back), for `minutes` (1..15, 5), and returns it like `get_collab_conversation` with its `claim_token`; `claimed: false` when nothing waits (contracts/collab.md "AI queue") |
-| `release_collab_conversation` | `collab:draft` (API keys only) | gives a claimed conversation back; `skip` (with a short `reason`) keeps it from the key until new mail arrives |
-| `add_collab_note` | `collab:draft` (API keys only) | an internal comment (`note` markdown, ≤4000) shown as an AI note under the key's name, never sent, mentioning no one (contracts/collab.md "AI notes") |
-| `list_collab_organization_accounts` | `collab:organize` (API keys only) | lists selected, visible mail accounts |
-| `list_collab_destination_folders` | `collab:organize` (API keys only) | eligible folders in a selected account |
-| `archive_collab_conversation` | `collab:organize` (API keys only) | archives a conversation in a selected account, queues provider sync |
-| `move_collab_conversation` | `collab:organize` (API keys only) | moves a conversation into an eligible folder within that account, queues provider sync |
-| `list_collab_draft_outcomes` | `collab:draft` (API keys only) | what became of the key's drafts after its `cursor` (contracts/collab.md "AI draft outcomes"): outcome, its own last text, `client_ref`, the sent message's id and any feedback, at most 50 |
+| `list_collab_conversations` | `collab:draft` or `collab:organize` | the Collab conversations of the key's creator (box, account, text), at most 50; reading changes no read state |
+| `get_collab_conversation` | `collab:draft` or `collab:organize` | a conversation with its messages and internal comments, as the creator sees it |
+| `upload_collab_attachment` | `collab:draft` | uploads a file by HTTPS `url` (through the same guard as `upload_attachment`, up to 25 MB) or `content_base64` (up to 6 MB) with `filename`; returns an `attachment_id` for `draft_collab_reply` with the same key |
+| `draft_collab_reply` | `collab:draft` | saves a reply (or reply-all) draft to `message_id` or the latest incoming message (latest sent in an outgoing-only conversation); the `body` is the reply in markdown, with the original's text quoted below it unless `include_quote: false`; an edit via `draft_id` keeps the original reply target and its quote. Optional `attachment_ids` add files uploaded by the same key; revising keeps existing attachments, and the result names the draft's files. The draft is labelled "AI draft by" the key's name and never sends (contracts/collab.md "AI drafts"). With the `claim_token` of a claim it reports back on it (refused once the claim has expired or passed on) and ends it. An optional `note` (markdown) is saved beside the draft as an AI note |
+| `draft_collab_forward` | `collab:draft` | forwards the selected `message_id` in `conversation` with its original files into a separate draft. Optional `body` (Markdown), `to` and `cc`. Both draft tools return `draft_id` and `draft_version` |
+| `send_collab_draft` | `collab:send` | asks the person (below), then sends one saved draft (`draft_id`, `draft_version`) once. Returns `{sent, outcome, message_id?, open_url?, note}` with `outcome` `sent`, `declined`, `dismissed`, `ask_in_mail` or `unknown` (contracts/collab.md "Sending from an AI client"). It takes no recipient, text, file or consent |
+| `claim_collab_conversation` | `collab:draft` | claims the conversation that has waited longest in Needs action with no draft, optionally only in `categories` (inbox category keys, at most 8; mail still waiting to be sorted is held back), for `minutes` (1..15, 5), and returns it like `get_collab_conversation` with its `claim_token`; `claimed: false` when nothing waits (contracts/collab.md "AI queue") |
+| `release_collab_conversation` | `collab:draft` | gives a claimed conversation back; `skip` (with a short `reason`) keeps it from the key until new mail arrives |
+| `add_collab_note` | `collab:draft` | an internal comment (`note` markdown, ≤4000) shown as an AI note under the key's name, never sent, mentioning no one (contracts/collab.md "AI notes") |
+| `list_collab_organization_accounts` | `collab:organize` | lists selected, visible mail accounts |
+| `list_collab_destination_folders` | `collab:organize` | eligible folders in a selected account |
+| `archive_collab_conversation` | `collab:organize` | archives a conversation in a selected account, queues provider sync |
+| `move_collab_conversation` | `collab:organize` | moves a conversation into an eligible folder within that account, queues provider sync |
+| `list_collab_draft_outcomes` | `collab:draft` | what became of the key's drafts after its `cursor` (contracts/collab.md "AI draft outcomes"): outcome, its own last text, `client_ref`, the sent message's id and any feedback, at most 50 |
 
 #### API bridge
 
@@ -890,8 +890,9 @@ token, secret or verifier.
   browser goes to `{APP_URL}/oauth/consent?request=<id>`.
 - **Consent** (web app, signed-in session required): `GET /v1/oauth/requests/{id}` shows the
   client's name, its redirect host (and whether it is an app on this computer), the requested
-  scopes and the user's workspaces, each with the scopes their role there allows.
-  `POST /v1/oauth/requests/{id}/approve` `{workspace_id}` creates the **grant** (audit
+  scopes and the user's workspaces, each with the scopes their role there allows and the
+  `mail_accounts` they can pick ("Mail while connecting").
+  `POST /v1/oauth/requests/{id}/approve` `{workspace_id, mail_account_ids?}` creates the **grant** (audit
   `oauth.grant_created`) and answers `{redirect_to}`: the redirect URI with `code`, `state` and
   `iss`. `POST /v1/oauth/requests/{id}/deny` answers `{redirect_to}` with `error=access_denied`.
   A request is decided once (`410 request_expired` after that or after 10 minutes).
@@ -905,8 +906,8 @@ token, secret or verifier.
   narrow `scope`, never widen it. Connecting the same client to the same workspace again replaces
   the earlier grant.
 - **Scopes**: `tickets:read`, `tickets:write`, `contacts:read`, `contacts:write`, `kb:read`,
-  `kb:write`, `wiki:read`, `wiki:write`, `settings:read` (never `settings:write`, `realtime` or,
-  for now, `collab:draft`, `collab:send` and `collab:organize`). On every MCP request the grant is loaded: the tools offered and the
+  `kb:write`, `wiki:read`, `wiki:write`, `settings:read`, and with picked mail accounts
+  `collab:draft`, `collab:organize` and `collab:send` (never `settings:write` or `realtime`). On every MCP request the grant is loaded: the tools offered and the
   API checks use the user's **current** role and the granted scopes together (viewers read only;
   agents and up also write tickets, contacts, articles and wiki pages). Account routes and routes
   API keys may not call refuse a grant.
@@ -915,6 +916,27 @@ token, secret or verifier.
   workspace, or the user's password changes or is reset (every grant of the user ends, like their
   other sessions). All are audit-logged as `oauth.grant_revoked` with a reason. Revocation takes
   effect on the next request.
+
+### Mail while connecting
+
+A person lets an AI client work in their mail while they connect it, on the same approval page
+(`internal/collab/connectable.go`). One rule for clients that sign in with OAuth and agents that ask for a key:
+
+- **The person picks accounts.** `collab:draft`, `collab:organize` and `collab:send` are asked for
+  like any scope, and granted together for the accounts the person ticks. None is ticked at first. Without a pick the client connects with
+  its other scopes and no mail (`422` when mail was all it asked for).
+- **What they can pick**: `mail_accounts` (`{id, name, email, shared}`), the accounts they see in that
+  workspace. It is empty where Mail is off, for viewers, and when no mail scope was asked for. An id
+  that is not one of them is `404`.
+- **The pick is a limit.** The client reads, drafts, organizes and sends only in these accounts,
+  each also checked on every request against what the person sees now (contracts/collab.md). A
+  conversation of another account is `404` to it, also one the person was given on its own.
+  Connecting again picks anew.
+- **Sending still asks each time** (contracts/collab.md "Sending from an AI client").
+- **Where it is kept**: an agent's key has the pick as its `draft_account_ids`, `mail_account_ids` and
+  `send_account_ids`, which its creator changes in Settings > API keys. An OAuth grant has one `api_keys` row of its own
+  (`oauth_grant_id`), so drafts, notes, claims and limits work as for keys. Nobody holds its secret, no
+  API keys route lists, changes or deletes it, and it ends with the grant.
 
 ### Sign-up from an agent
 
@@ -928,8 +950,8 @@ and points at `GET /auth.md` on the API host, the instance's own guide for agent
 | POST | `/v1/auth/agent/start` | `{client_name, email?, workspace_name?, scopes?}` → `{device_code, user_code, verification_uri, verification_uri_complete, code_emailed, scopes, expires_in, interval}` |
 | POST | `/v1/auth/agent/verify` | `{device_code, code, name?}` → `AgentAccess` |
 | POST | `/v1/auth/agent/poll` | `{device_code}` → `AgentAccess` |
-| POST | `/v1/agent-requests/lookup` | `{code}` → `{user_code, client_name, email, ip, scopes, workspaces: [{id, name, role, can_approve}], expires_at}` |
-| POST | `/v1/agent-requests/approve` | `{code}` with `OD-Workspace` → 204 |
+| POST | `/v1/agent-requests/lookup` | `{code}` → `{user_code, client_name, email, ip, scopes, workspaces: [{id, name, role, can_approve, mail_accounts}], expires_at}` |
+| POST | `/v1/agent-requests/approve` | `{code, mail_account_ids?}` with `OD-Workspace` → 204 |
 | POST | `/v1/agent-requests/deny` | `{code}` → 204 |
 
 `AgentAccess = {status: "pending"|"approved"|"denied", api_key?, scopes?, expires_at?, workspace?: {id, name},
@@ -939,14 +961,15 @@ email?, mcp_url?, api_url?, app_url?}`; `api_key` is in it once.
   not a human. It is limited instead: 20 an hour per IP, 5 a day per address, 300 an hour for the
   instance. It answers the same for every address.
 - **A code opens a new account only.** `verify` takes the 6-digit code emailed to a new address and
-  opens the account, its workspace and the key, with at most the scopes OAuth grants by default. An
+  opens the account, its workspace and the key, with at most the scopes OAuth grants by default and no mail, as a new
+  account has none to pick. An
   address that has an account gets the approval link by email, never a code, and `verify` answers
   `409 agent_approval_required`.
 - **An approval is an admin's.** `verification_uri_complete` is `APP_URL/connect?code=<user_code>`: the
   page shows the agent's name, where the request came from, the code to compare and the scopes.
   Approving takes the same as creating a key (admin of the workspace, `403 mfa_required`,
   `403 reauth_required`), and the approver has to be an admin still when the agent collects the key.
-- `collab:*` scopes are refused: they need accounts picked in Settings > API keys.
+- Mail scopes are for the accounts the approver picks ("Mail while connecting"). `collab:notes` is refused: `collab:draft` covers notes.
 - A request lasts 10 minutes and is answered once; after that, `410 request_expired`. `device_code` is
   stored hashed. Limits per IP and hour: `verify` 60; `poll` 120 a minute; `lookup` 60 an hour per user.
 - The key is a normal API key that ends after 365 days, listed and deleted in Settings > API keys.
@@ -958,6 +981,6 @@ email?, mcp_url?, api_url?, app_url?}`; `api_key` is in it once.
 `resource_metadata`, `authorization_server`, `scopes` and every tool with its scopes (all needed for the tool to be
 offered; an empty list, never null, for a tool that needs none of its own, such as the API bridge's).
 `GET /v1/ai-clients/connections` lists connected clients (your own; admins see every member's):
-client name, redirect host, user, scopes, created and last used. `DELETE
+client name, redirect host, user, scopes, created and last used, and on your own the `mail_accounts` you picked. `DELETE
 /v1/ai-clients/connections/{id}` disconnects one. Clients that send a header instead of OAuth
 (Cursor, VS Code, Claude Desktop through `mcp-remote`) use an API key with the scopes they need.

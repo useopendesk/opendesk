@@ -12,15 +12,46 @@ import (
 
 	"github.com/useopendesk/opendesk/internal/audit"
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/crypto"
+	"github.com/useopendesk/opendesk/internal/ids"
 )
 
 // Scopes an AI client may ask for: the API key scopes the MCP tools use. Settings
 // writes and realtime are never granted over OAuth.
 var Scopes = []string{auth.ScopeTicketsRead, auth.ScopeTicketsWrite, auth.ScopeContactsRead, auth.ScopeContactsWrite,
-	auth.ScopeKBRead, auth.ScopeKBWrite, auth.ScopeWikiRead, auth.ScopeWikiWrite, auth.ScopeSettingsRead}
+	auth.ScopeKBRead, auth.ScopeKBWrite, auth.ScopeWikiRead, auth.ScopeWikiWrite, auth.ScopeSettingsRead,
+	auth.ScopeCollabDraft, auth.ScopeCollabOrganize, auth.ScopeCollabSend}
+
+// MailScopes are the part of Scopes over a person's own mail. They are granted only for the
+// accounts the person picks while connecting (SaveMail).
+var MailScopes = []string{auth.ScopeCollabDraft, auth.ScopeCollabOrganize, auth.ScopeCollabSend}
+
+// SplitMail divides scopes into those over the workspace and those over mail.
+func SplitMail(scopes []string) (rest, mail []string) {
+	rest, mail = []string{}, []string{}
+	for _, s := range scopes {
+		if slices.Contains(MailScopes, s) {
+			mail = append(mail, s)
+		} else {
+			rest = append(rest, s)
+		}
+	}
+	return rest, mail
+}
+
+// SaveMail stores which mail accounts a grant reaches: one key per grant, whose secret is
+// never kept or shown, so the client's drafts, notes and claims are attributed and limited
+// like any other AI credential's. It is no key of the workspace: Settings > API keys and its
+// routes leave it out, and Revoke ends it with the grant.
+func SaveMail(ctx context.Context, tx pgx.Tx, gid, wid, uid uuid.UUID, client string, scopes []string, accounts []uuid.UUID) error {
+	_, err := tx.Exec(ctx, `INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes, created_by, oauth_grant_id,
+			draft_account_ids, mail_account_ids, send_account_ids)
+		VALUES ($1, $2, $3, '', $4, $5, $6, $7, $8, $8, $8)`, ids.New(), wid, client, crypto.HashToken(crypto.RandomToken(32)), scopes, uid, gid, accounts)
+	return err
+}
 
 // ForRole is the part of Scopes a member with role can use: viewers read, agents and
-// up also write tickets, contacts, articles and wiki pages.
+// up also write tickets, contacts, articles and wiki pages, and work in their mail.
 func ForRole(r auth.Role) []string {
 	switch {
 	case r.AtLeast(auth.RoleAgent):
@@ -100,7 +131,7 @@ func Revoke(ctx context.Context, tx pgx.Tx, p *auth.Principal, uid, wid, gid uui
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	ids := make([]uuid.UUID, 0, len(revoked))
+	gone := make([]uuid.UUID, 0, len(revoked))
 	for _, r := range revoked {
 		actor := p
 		if actor == nil {
@@ -110,9 +141,14 @@ func Revoke(ctx context.Context, tx pgx.Tx, p *auth.Principal, uid, wid, gid uui
 			map[string]any{"client": r.client, "user_id": r.uid, "reason": reason}); err != nil {
 			return nil, err
 		}
-		ids = append(ids, r.id)
+		gone = append(gone, r.id)
 	}
-	return ids, nil
+	if len(gone) > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE api_keys SET revoked_at = now() WHERE oauth_grant_id = ANY($1) AND revoked_at IS NULL`, gone); err != nil {
+			return nil, err
+		}
+	}
+	return gone, nil
 }
 
 func nullable(id uuid.UUID) *uuid.UUID {

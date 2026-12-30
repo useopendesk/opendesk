@@ -209,48 +209,65 @@ func (s *service) member(ctx context.Context, min auth.Role) (*auth.Principal, e
 	return p, nil
 }
 
-// requireDrafter allows members and keys explicitly granted access to draft replies.
+// aiCredential reports a caller that reaches mail through the collab scopes: an API key, or
+// an AI client a member connected with OAuth.
+func aiCredential(p *auth.Principal) bool {
+	return p != nil && (p.Kind == auth.KindAPIKey || p.GrantID != uuid.Nil)
+}
+
+// requireDrafter allows members and credentials explicitly granted access to draft replies.
 func (s *service) requireDrafter(ctx context.Context, min auth.Role) (*auth.Principal, error) {
-	if p := auth.FromContext(ctx); p != nil && p.Kind == auth.KindAPIKey {
+	if aiCredential(auth.FromContext(ctx)) {
 		member, _, err := s.collabKeyMember(ctx, s.d.DB.Pool, min, auth.ScopeCollabDraft, false)
 		return member, err
 	}
 	return s.require(ctx, min)
 }
 
-// collabKeyMember resolves a key to its creator's current role. Writes can hold the
-// key and membership until the resulting transaction commits.
+// collabKeyMember resolves a key to its creator's current role, and an AI client connected
+// with OAuth to the member who connected it, through the key that holds the connection's mail
+// access (oauthgrant.SaveMail). Writes can hold the key and membership until the resulting
+// transaction commits.
 func (s *service) collabKeyMember(ctx context.Context, q db.Querier, min auth.Role, scope string, lock bool) (*auth.Principal, []uuid.UUID, error) {
 	p, err := auth.RequireWorkspace(ctx, min, scope)
 	if err != nil {
 		return nil, nil, err
 	}
-	if p.Kind != auth.KindAPIKey {
+	if !aiCredential(p) {
 		return nil, nil, auth.ErrForbidden
+	}
+	credential, id := "k.id", p.APIKeyID
+	if p.GrantID != uuid.Nil {
+		credential, id = "k.oauth_grant_id", p.GrantID
 	}
 	if err := products.RequireMail(ctx, q, s.d.Plan, s.d.Cfg.Collab, p.WorkspaceID); err != nil {
 		return nil, nil, err
 	}
-	query := `SELECT m.user_id, m.role, CASE WHEN $3 = 'collab:send' THEN k.send_account_ids ELSE k.mail_account_ids END FROM api_keys k
+	query := `SELECT k.id, m.user_id, m.role, CASE $3 WHEN 'collab:send' THEN k.send_account_ids WHEN 'collab:draft' THEN k.draft_account_ids
+			ELSE k.mail_account_ids END FROM api_keys k
 		JOIN members m ON m.workspace_id = k.workspace_id AND m.user_id = k.created_by
 		JOIN users u ON u.id = m.user_id AND u.suspended_at IS NULL
-		WHERE k.id = $1 AND k.workspace_id = $2 AND k.revoked_at IS NULL
+		WHERE ` + credential + ` = $1 AND k.workspace_id = $2 AND k.revoked_at IS NULL
 		AND (k.expires_at IS NULL OR k.expires_at > now()) AND $3 = ANY(k.scopes)`
 	if lock {
 		query += " FOR SHARE OF k, m, u"
 	}
-	var member uuid.UUID
+	var key, member uuid.UUID
 	var role string
-	accounts := []uuid.UUID{}
-	err = q.QueryRow(ctx, query, p.APIKeyID, p.WorkspaceID, scope).Scan(&member, &role, &accounts)
+	var accounts []uuid.UUID
+	err = q.QueryRow(ctx, query, id, p.WorkspaceID, scope).Scan(&key, &member, &role, &accounts)
 	if db.IsNotFound(err) || (err == nil && !auth.Role(role).AtLeast(min)) {
 		return nil, nil, auth.ErrForbidden
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	return &auth.Principal{Kind: auth.KindUser, UserID: member, Role: auth.Role(role), WorkspaceID: p.WorkspaceID,
-		APIKeyID: p.APIKeyID, Scopes: p.Scopes, IP: p.IP, UserAgent: p.UserAgent, ResolvedAt: p.ResolvedAt}, accounts, nil
+	out := &auth.Principal{Kind: auth.KindUser, UserID: member, Role: auth.Role(role), WorkspaceID: p.WorkspaceID,
+		APIKeyID: key, Scopes: p.Scopes, IP: p.IP, UserAgent: p.UserAgent, ResolvedAt: p.ResolvedAt}
+	if scope == auth.ScopeCollabDraft {
+		out.MailAccountIDs = accounts
+	}
+	return out, accounts, nil
 }
 
 // viaAIClient reports a request an AI credential makes as a member (requireDrafter).

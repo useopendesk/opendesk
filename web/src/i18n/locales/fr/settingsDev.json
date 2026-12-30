@@ -166,6 +166,7 @@
     },
     "notes": "Ajouter des notes",
     "draft": "Préparer des réponses et des transferts",
+    "draftHint": "La clé lit et rédige des brouillons uniquement dans ces comptes. Ils ont été choisis lors de la connexion de l’agent.",
     "send": "Envoyer des e-mails après votre accord",
     "sendHint": "Choisissez les comptes autorisés pour l’envoi. Votre application d’IA vous montre chaque e-mail et ne l’envoie qu’après votre accord.",
     "organize": {

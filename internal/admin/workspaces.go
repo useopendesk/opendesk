@@ -221,7 +221,7 @@ func (s *svc) loadWorkspace(ctx context.Context, q db.Querier, wid uuid.UUID) (A
 		(SELECT count(*) FROM tickets WHERE workspace_id = $1 AND status IN ('open', 'pending', 'on_hold')),
 		(SELECT count(*) FROM contacts WHERE workspace_id = $1),
 		(SELECT count(*) FROM kb_articles WHERE workspace_id = $1),
-		(SELECT count(*) FROM api_keys WHERE workspace_id = $1 AND revoked_at IS NULL),
+		(SELECT count(*) FROM api_keys WHERE workspace_id = $1 AND revoked_at IS NULL AND oauth_grant_id IS NULL),
 		(SELECT count(*) FROM webhooks WHERE workspace_id = $1),
 		(SELECT count(*) FROM brands WHERE workspace_id = $1)`, wid).
 		Scan(&w.PendingInvitations, &c.Tickets, &c.OpenTickets, &c.Contacts, &c.KBArticles, &c.APIKeys, &c.Webhooks, &c.Brands); err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/collab"
 	"github.com/useopendesk/opendesk/internal/core/oauthgrant"
 	"github.com/useopendesk/opendesk/internal/crypto"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hdtest"
@@ -267,7 +268,7 @@ func TestOAuthFullFlow(t *testing.T) {
 	var r OAuthRequest
 	e.Do("GET", "/v1/oauth/requests/"+req.String(), e.WS.Agent.As(e.WS), nil).Want(t, 200).JSON(t, &r)
 	if r.Client.Name != "Claude" || r.Client.RedirectHost != "client.example.com" || r.Client.Local || len(r.Workspaces) != 1 ||
-		r.Workspaces[0].ID != e.WS.ID || r.Workspaces[0].Role != auth.RoleAgent || len(r.Scopes) != 9 || len(r.Workspaces[0].Scopes) != 9 {
+		r.Workspaces[0].ID != e.WS.ID || r.Workspaces[0].Role != auth.RoleAgent || len(r.Scopes) != 12 || len(r.Workspaces[0].Scopes) != 9 {
 		t.Fatalf("request: %+v", r)
 	}
 	// Only a workspace the user belongs to.
@@ -653,13 +654,136 @@ func TestOAuthScopesFollowRoleAndGrant(t *testing.T) {
 	}
 }
 
-// collab:draft is an API key scope for now (contracts/collab.md "AI drafts"): an OAuth
-// client that asks for it is not granted it and gets no Collab tools.
-func TestOAuthNoCollabDraft(t *testing.T) {
+// Mail comes with a connection only for the accounts its person picks (contracts/agent.md
+// "Mail while connecting"), and goes with it.
+func TestOAuthMail(t *testing.T) {
 	e := newEnv(t)
-	_, ct := e.connectAs(e.WS.Agent, "collab:draft tickets:read")
+	me := e.WS.Agent
+	account := func(owner uuid.UUID, email string) (uuid.UUID, string) {
+		t.Helper()
+		id, err := collab.CreateDemoAccount(e.Ctx, e.D, e.WS.ID, collab.DemoAccount{OwnerID: owner, Email: email})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := collab.AddDemoThreads(e.Ctx, e.D, e.WS.ID, id, []collab.DemoThread{{Messages: []collab.DemoMessage{{
+			From: collab.Address{Email: "buyer@example.invalid"}, To: []collab.Address{{Email: email}},
+			Subject: "To " + email, HTML: "<p>Hello</p>", Folders: []string{"inbox"}}}}}); err != nil {
+			t.Fatal(err)
+		}
+		var thread string
+		e.Scalar(`SELECT id::text FROM collab_threads WHERE account_id = $1`, &thread, id)
+		return id, thread
+	}
+	picked, mine := account(me.ID, "picked@example.invalid")
+	_, unpicked := account(me.ID, "unpicked@example.invalid")
+	foreign, _ := account(e.WS.Owner.ID, "owner@example.invalid")
+
+	// Nothing picked: no mail, whatever the client asked for.
+	_, ct := e.connectAs(me, "collab:draft collab:send tickets:read")
 	if got := toolNames(t, e.session(ct.AccessToken)); slices.Contains(got, "list_collab_conversations") || strings.Contains(ct.Scope, "collab") {
-		t.Fatalf("collab:draft over OAuth: %q %v", ct.Scope, got)
+		t.Fatalf("mail without a picked account: %q %v", ct.Scope, got)
+	}
+
+	c := e.publicClient()
+	verifier, challenge := pkce()
+	req := e.authorize(c.ClientID, challenge, "")
+	var asked OAuthRequest
+	e.Do("GET", "/v1/oauth/requests/"+req.String(), me.As(e.WS), nil).Want(t, 200).JSON(t, &asked)
+	var offered []string
+	for _, a := range asked.Workspaces[0].MailAccounts {
+		offered = append(offered, a.Email)
+	}
+	if !slices.Equal(offered, []string{"picked@example.invalid", "unpicked@example.invalid"}) {
+		t.Fatalf("offered accounts: %v", offered)
+	}
+	approve := func(req uuid.UUID, accounts ...uuid.UUID) *hdtest.Resp {
+		return e.Do("POST", "/v1/oauth/requests/"+req.String()+"/approve", me.As(e.WS), map[string]any{"workspace_id": e.WS.ID, "mail_account_ids": accounts})
+	}
+	approve(req, picked, foreign).Want(t, 404)
+	approve(e.authorize(c.ClientID, challenge, "tickets:read"), picked).Want(t, 422)
+	approve(e.authorize(c.ClientID, challenge, "collab:draft")).Want(t, 422)
+	var d OAuthDecision
+	approve(req, picked).Want(t, 200).JSON(t, &d)
+	loc, _ := url.Parse(d.RedirectTo)
+	res, ct := e.exchange(c, loc.Query().Get("code"), verifier)
+	res.Want(t, 200)
+
+	s := e.session(ct.AccessToken)
+	for _, name := range []string{"list_collab_conversations", "draft_collab_reply", "archive_collab_conversation", "send_collab_draft"} {
+		if !slices.Contains(toolNames(t, s), name) {
+			t.Fatalf("%s not offered", name)
+		}
+	}
+	var inbox struct {
+		Conversations []outConversation `json:"conversations"`
+	}
+	call(t, s, "list_collab_conversations", map[string]any{"box": "all"}, &inbox)
+	if len(inbox.Conversations) != 1 || inbox.Conversations[0].ID != mine {
+		t.Fatalf("conversations: %+v", inbox)
+	}
+	// A conversation of an account they did not pick stays out, even one assigned to them.
+	e.Exec(`INSERT INTO collab_assignees (thread_id, user_id) VALUES ($1, $2)`, unpicked, me.ID)
+	for _, box := range []string{"all", "assigned", "shared"} {
+		call(t, s, "list_collab_conversations", map[string]any{"box": box}, &inbox)
+		for _, o := range inbox.Conversations {
+			if o.ID == unpicked {
+				t.Fatalf("%s lists an account that was not picked", box)
+			}
+		}
+	}
+	for tool, args := range map[string]map[string]any{
+		"get_collab_conversation":     {},
+		"draft_collab_reply":          {"body": "Hi"},
+		"add_collab_note":             {"note": "Hi"},
+		"archive_collab_conversation": {},
+	} {
+		args["conversation"] = unpicked
+		if r := call(t, s, tool, args, nil); !r.IsError {
+			t.Fatalf("%s reached an account that was not picked: %s", tool, text(r))
+		}
+	}
+
+	var draft collabDraftResult
+	call(t, s, "draft_collab_reply", map[string]any{"conversation": mine, "body": "On it."}, &draft)
+	if draft.DraftedByAI != "Claude" {
+		t.Fatalf("draft: %+v", draft)
+	}
+	call(t, s, "draft_collab_reply", map[string]any{"conversation": mine, "body": "On it today.", "draft_id": draft.DraftID}, &draft)
+	var sent collabSendResult
+	call(t, s, "send_collab_draft", map[string]any{"draft_id": draft.DraftID, "draft_version": draft.DraftVersion}, &sent)
+	if sent.Sent || sent.Outcome != "ask_in_mail" {
+		t.Fatalf("send without a question: %+v", sent)
+	}
+	call(t, s, "add_collab_note", map[string]any{"conversation": mine, "note": "Check the date."}, &struct{}{})
+
+	// The connection names its accounts to its person alone, and its key is no key of the workspace.
+	accounts := func(u hdtest.User) (out []string) {
+		var list struct {
+			Data []AIClientConnection `json:"data"`
+		}
+		e.Do("GET", "/v1/ai-clients/connections", u.As(e.WS), nil).Want(t, 200).JSON(t, &list)
+		for _, conn := range list.Data {
+			for _, a := range conn.MailAccounts {
+				out = append(out, a.Email)
+			}
+		}
+		return out
+	}
+	if got := accounts(me); !slices.Equal(got, []string{"picked@example.invalid"}) || len(accounts(e.WS.Owner)) != 0 {
+		t.Fatalf("accounts shown: %v, to an admin %v", got, accounts(e.WS.Owner))
+	}
+
+	// What the role or the account no longer allows ends at once.
+	e.Exec(`UPDATE members SET role = 'viewer' WHERE user_id = $1 AND workspace_id = $2`, me.ID, e.WS.ID)
+	if got := toolNames(t, e.session(ct.AccessToken)); slices.Contains(got, "list_collab_conversations") {
+		t.Fatalf("a viewer's client kept mail: %v", got)
+	}
+	e.Exec(`UPDATE members SET role = 'agent' WHERE user_id = $1 AND workspace_id = $2`, me.ID, e.WS.ID)
+	e.form("/oauth/revoke", url.Values{"token": {ct.RefreshToken}, "client_id": {c.ClientID}}).Want(t, 200)
+	var live int
+	e.Scalar(`SELECT count(*) FROM api_keys WHERE oauth_grant_id IS NOT NULL AND workspace_id = $1 AND revoked_at IS NULL`, &live, e.WS.ID)
+	if live != 0 {
+		t.Fatal("mail access outlived the connection")
 	}
 }
 

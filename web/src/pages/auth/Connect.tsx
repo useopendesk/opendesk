@@ -9,7 +9,7 @@ import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentMark } from "@/components/aiClients/AgentLogos";
-import { ConsentCard, ConsentIdentity, ConsentStatus, ConsentWarning, ScopeList, WorkspacePicker } from "@/components/auth/Consent";
+import { ConsentCard, ConsentIdentity, ConsentStatus, ConsentWarning, MailPicker, ScopeList, useMailPick, WorkspacePicker } from "@/components/auth/Consent";
 import { AuthField, FieldError, Notice } from "@/components/auth/parts";
 import { isReauthError, ReauthNotice } from "@/components/settings/ReauthNotice";
 import { Button } from "@/components/ui/button";
@@ -149,9 +149,10 @@ export function ApproveAgent({ req }: { req: AgentRequest }) {
   const mine = req.workspaces.filter((w) => w.can_approve);
   const [wid, setWid] = useState(() => mine.find((w) => w.id === current)?.id ?? mine[0]?.id);
   const name = req.client_name;
+  const mail = useMailPick(req.scopes, mine.find((w) => w.id === wid));
 
   const decide = useMutation({
-    mutationFn: (approve: boolean) => (approve ? api.agentRequests.approve(req.user_code, wid!) : api.agentRequests.deny(req.user_code)),
+    mutationFn: (approve: boolean) => (approve ? api.agentRequests.approve(req.user_code, wid!, mail.ids) : api.agentRequests.deny(req.user_code)),
     onSuccess: (_, approve) => {
       if (approve) void qc.invalidateQueries({ queryKey: qk.apiKeys });
     },
@@ -187,6 +188,7 @@ export function ApproveAgent({ req }: { req: AgentRequest }) {
         <>
           <WorkspacePicker value={wid} workspaces={mine} onChange={setWid} />
           <ScopeList scopes={req.scopes} granted={new Set(req.scopes)} />
+          <MailPicker name={name} asked={req.scopes} mail={mail} />
           <p className="text-[12px] leading-[18px] text-fg-3">{t("connect.keyNote")}</p>
         </>
       ) : (
@@ -197,7 +199,7 @@ export function ApproveAgent({ req }: { req: AgentRequest }) {
         <Button variant="secondary" size="lg" className="h-11 flex-1" disabled={decide.isPending} loading={decide.isPending && decide.variables === false} onClick={() => decide.mutate(false)}>
           {t("consent.deny")}
         </Button>
-        <Button variant="primary" size="lg" className="h-11 flex-[1.4]" disabled={!wid || decide.isPending} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
+        <Button variant="primary" size="lg" className="h-11 flex-[1.4]" disabled={!wid || (mail.required && !mail.ids.length) || decide.isPending} loading={decide.isPending && decide.variables === true} onClick={() => decide.mutate(true)}>
           {t("consent.approve")}
         </Button>
       </div>

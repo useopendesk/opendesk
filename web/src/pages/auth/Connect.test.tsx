@@ -77,9 +77,20 @@ describe("approving an agent", () => {
     expect(el.textContent).toContain("Reply to and update tickets");
     await act(async () => button("Approve").click());
     await vi.waitFor(() => expect(el.textContent).toContain("Claude Code is connected"), { timeout: 2000 });
-    expect(approve).toHaveBeenCalledWith("K7QF-2MXP", wid);
+    expect(approve).toHaveBeenCalledWith("K7QF-2MXP", wid, []);
     expect(db.workspaces[0].audit[0].action).toBe("agent.approved");
     await expect(api.agentRequests.lookup("K7QF-2MXP")).rejects.toMatchObject({ code: "request_expired" });
+  });
+
+  it("sends the mail accounts ticked for the agent", async () => {
+    useSession.setState({ workspaceId: db.workspaces[0].workspace.id });
+    const approve = vi.spyOn(api.agentRequests, "approve");
+    const req = await api.agentRequests.lookup("K7QF-2MXP");
+    const accounts = req.workspaces.find((w) => w.id === db.workspaces[0].workspace.id)!.mail_accounts;
+    await mount(req);
+    await act(async () => button("Select all").click());
+    await act(async () => button("Approve").click());
+    await vi.waitFor(() => expect(approve).toHaveBeenCalledWith("K7QF-2MXP", db.workspaces[0].workspace.id, accounts.map((a) => a.id)), { timeout: 2000 });
   });
 
   it("denies", async () => {
@@ -90,7 +101,7 @@ describe("approving an agent", () => {
 
   it("leaves approving to admins", async () => {
     const req = await api.agentRequests.lookup("K7QF-2MXP");
-    await mount({ ...req, workspaces: [{ id: "w", name: "Acme", role: "agent", can_approve: false }] });
+    await mount({ ...req, workspaces: [{ id: "w", name: "Acme", role: "agent", can_approve: false, mail_accounts: [] }] });
     expect(el.textContent).toContain("Ask an admin of Acme");
     expect(button("Approve").disabled).toBe(true);
   });

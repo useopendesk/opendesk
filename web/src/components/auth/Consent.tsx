@@ -4,13 +4,15 @@
 
 import { Outlet } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, Minus, ShieldAlert } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { Archive, Check, FilePen, Minus, Send, ShieldAlert } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentMark } from "@/components/aiClients/AgentLogos";
 import { MEADOW } from "@/components/auth/PaintingPanel";
 import { Lockup, Mark } from "@/components/brand";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
+import type { ConnectableMailAccount } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { springs } from "@/lib/motion";
 import { tone } from "@/lib/tones";
@@ -99,15 +101,90 @@ export function WorkspacePicker({ value, workspaces, onChange }: { value: string
   );
 }
 
-/** What is asked for, in words. Anything the person's role can't give is marked. */
+const MAIL_SCOPES = [
+  { scope: "collab:draft", icon: FilePen, text: "consent.mail.draft" },
+  { scope: "collab:organize", icon: Archive, text: "consent.mail.organize" },
+  { scope: "collab:send", icon: Send, text: "consent.mail.send" },
+] as const;
+
+const isMailScope = (s: string) => MAIL_SCOPES.some((m) => m.scope === s);
+
+/** The mail accounts picked for the client: none until the person ticks one, and none kept from another workspace. */
+export function useMailPick(asked: string[], workspace: { id: string; mail_accounts: ConnectableMailAccount[] } | undefined) {
+  const [pick, setPick] = useState<{ wid?: string; ids: string[] }>({ ids: [] });
+  const accounts = asked.some(isMailScope) ? (workspace?.mail_accounts ?? []) : [];
+  const ids = pick.wid === workspace?.id ? pick.ids : [];
+  return {
+    accounts,
+    ids,
+    set: (next: string[]) => setPick({ wid: workspace?.id, ids: next }),
+    /** Mail is all this client can get here, so it needs an account. */
+    required: accounts.length > 0 && asked.every(isMailScope),
+  };
+}
+
+/** The person's mail accounts, each off until they tick it, and what the client may do in those they do. */
+export function MailPicker({ name, asked, mail }: { name: string; asked: string[]; mail: ReturnType<typeof useMailPick> }) {
+  const { t } = useTranslation("aiSetup");
+  const id = useId();
+  const { accounts, ids, set } = mail;
+  if (!accounts.length) return null;
+  const all = ids.length === accounts.length;
+  return (
+    <section className="flex flex-col gap-1.5" aria-labelledby={id}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={id} className="text-[12.5px] font-medium text-fg">
+          {t("consent.mail.title")}
+        </h2>
+        {accounts.length > 1 && (
+          <button
+            type="button"
+            className="shrink-0 rounded-sm text-[12px] text-fg-3 outline-none hover:text-fg focus-visible:shadow-[0_0_0_3px_var(--focus)]"
+            onClick={() => set(all ? [] : accounts.map((a) => a.id))}
+          >
+            {t(all ? "consent.mail.none" : "consent.mail.all")}
+          </button>
+        )}
+      </div>
+      <p className="text-[12px] leading-[18px] text-fg-3">{t("consent.mail.hint", { name })}</p>
+      <div className="overflow-hidden rounded-lg border border-line">
+        <ul className="max-h-[228px] overflow-y-auto">
+          {accounts.map((a) => (
+            <li key={a.id} className="border-b border-line-soft last:border-0">
+              <label className="flex cursor-pointer items-center gap-2.5 px-3 py-2 transition-colors hover:bg-hover">
+                <Checkbox checked={ids.includes(a.id)} onCheckedChange={(on) => set(on ? [...ids, a.id] : ids.filter((x) => x !== a.id))} />
+                <span dir="ltr" className="min-w-0 flex-1 truncate text-start text-[12.5px] text-fg">
+                  {a.email}
+                </span>
+                <span className="shrink-0 text-[11.5px] text-fg-4">{t(a.shared ? "consent.mail.shared" : "consent.mail.private")}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <ul className="flex flex-col gap-1.5 border-t border-line bg-sunken px-3 py-2.5" aria-label={t("consent.mail.access")}>
+          {MAIL_SCOPES.filter((m) => asked.includes(m.scope)).map(({ scope, icon: Icon, text }) => (
+            <li key={scope} data-scope={scope} className={cn("flex items-start gap-2.5 text-[12px] leading-[17px] transition-colors", ids.length ? "text-fg-2" : "text-fg-4")}>
+              <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              <span>{t(text)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** What is asked for, in words. Anything the person's role can't give is marked. Mail is MailPicker's. */
 export function ScopeList({ scopes, granted }: { scopes: string[]; granted: ReadonlySet<string> }) {
   const { t } = useTranslation("aiSetup");
   const reduce = useReducedMotion();
+  const listed = scopes.filter((s) => !isMailScope(s));
+  if (!listed.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[12.5px] font-medium text-fg">{t("consent.access")}</span>
       <ul className="overflow-hidden rounded-lg border border-line" aria-label={t("consent.access")}>
-        {scopes.map((s, i) => {
+        {listed.map((s, i) => {
           const on = granted.has(s);
           return (
             <motion.li
