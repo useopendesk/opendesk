@@ -9,6 +9,8 @@ type ListQuery = { limit?: number; cursor?: string | null };
 
 export type TicketListQuery = ListQuery & {
   status?: T.TicketStatus[];
+  /** Tickets in any of these: states, or ids of the workspace's own statuses. */
+  state?: T.StateFilter[];
   priority?: T.Priority[];
   /** "none": tickets without a severity. */
   severity?: (T.Severity | "none")[];
@@ -833,6 +835,13 @@ export const api = {
     ...pictureRoutes<T.Company>("/v1/companies"),
   },
   /** Labels (contracts/api.md "Labels and custom fields"). Writes need admin. */
+  ticketStatuses: {
+    list: () => http.get<T.Page<T.OwnStatus>>("/v1/ticket-statuses"),
+    create: (b: { name: string; state: T.TicketState; color?: string }) => http.create<T.OwnStatus>("/v1/ticket-statuses", b),
+    update: (id: string, b: { name?: string; color?: string }) => http.patch<T.OwnStatus>(`/v1/ticket-statuses/${id}`, b),
+    remove: (id: string) => http.del(`/v1/ticket-statuses/${id}`),
+    reorder: (state: T.TicketState, ids: string[]) => http.post<T.Page<T.OwnStatus>>("/v1/ticket-statuses/reorder", { state, ids }),
+  },
   tags: {
     ...crud<T.Tag, T.TagInput>("/v1/tags"),
     list: (q?: { q?: string; group_id?: string | "none"; archived?: boolean | "any"; applies_to?: T.LabelScope }) =>

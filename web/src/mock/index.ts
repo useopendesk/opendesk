@@ -42,6 +42,7 @@ import { registerTemplates } from "./handlers/templates";
 import { registerResources } from "./handlers/resources";
 import { registerSpaces } from "./handlers/spaces";
 import { registerTickets } from "./handlers/tickets";
+import { registerTicketStatuses } from "./handlers/ticketStatuses";
 import { registerWorkspace } from "./handlers/workspace";
 import { registerWiki } from "./handlers/wiki";
 import { pauseLive, resumeLive, startLive } from "./live";
@@ -102,6 +103,7 @@ export function installMock(): void {
   registerAuth();
   registerWorkspace();
   registerTickets();
+  registerTicketStatuses();
   registerLabels();
   registerResources();
   registerChangelog();

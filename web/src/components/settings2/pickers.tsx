@@ -21,9 +21,9 @@ import {
   severityHint,
   severityLabel,
   severityOrder,
-  statusLabel,
-  statusOrder,
 } from "@/components/tickets/bits";
+import { useDisplay } from "@/components/tickets/fields";
+import { statusPickerItems } from "@/components/tickets/status";
 import { i18n } from "@/i18n";
 import { api } from "@/lib/api/endpoints";
 import type { AutomationTrigger, Channel, Company, Contact } from "@/lib/api/types";
@@ -32,11 +32,14 @@ import { sentimentLabel, sentiments, triggerLabel, triggerTone } from "./automat
 import { q, qk } from "@/lib/queries";
 import { cn } from "@/lib/cn";
 
-export const statusItems = (): PickerItem[] => statusOrder.map((s) => ({
-  value: s,
-  label: statusLabel(s),
-  icon: <StatusIcon status={s} />,
-}));
+/** Every status, by state or own status id; `open` adds the status that is new and in progress together. */
+export function useStatusItems(open?: boolean): PickerItem[] {
+  const display = useDisplay();
+  const items = statusPickerItems(display.allChoices);
+  if (!open) return items;
+  const hint = `${display.status("new")}, ${display.status("in_progress")}`;
+  return [{ value: "open", label: display.status("open"), hint, icon: <StatusIcon status="open" hue={display.statusTone("open")} /> }, ...items];
+}
 export const priorityItems = (): PickerItem[] => priorityOrder.map((p) => ({
   value: p,
   label: priorityLabel(p),

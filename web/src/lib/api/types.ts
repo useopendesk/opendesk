@@ -97,7 +97,7 @@ export type WorkspaceSettings = {
   /** Tickets have a severity beside their priority. Default true; false leaves it out of the app, and AI never sets it. The API still reads and writes it. */
   severity_enabled?: boolean;
   /** Display-only names and colours for the fixed statuses and priorities. */
-  status_labels?: Partial<Record<TicketStatus, DisplayOverride>>;
+  status_labels?: Partial<Record<TicketStatus | TicketState, DisplayOverride>>;
   priority_labels?: Partial<Record<Priority, DisplayOverride>>;
   /** A snoozed ticket leaves the ticket lists and counts until it wakes, waiting in a Snoozed folder (default false). */
   snooze_hides?: boolean;
@@ -418,6 +418,16 @@ export type Company = {
 };
 
 export type TicketStatus = "open" | "pending" | "on_hold" | "solved" | "closed";
+/** Open tickets are new until a person starts on them, then in progress. */
+export type TicketProgress = "new" | "in_progress";
+/** Where a ticket can be: its status, with open split by progress (contracts/api.md "Ticket statuses"). */
+export type TicketState = TicketProgress | Exclude<TicketStatus, "open">;
+/** A workspace's own status, as a ticket carries it. */
+export type TicketStatusRef = { id: string; name: string; color: string };
+/** A status the workspace made itself; it belongs to one state for good. */
+export type OwnStatus = TicketStatusRef & { state: TicketState; position: number };
+/** A state, or the id of one of the workspace's own statuses. */
+export type StateFilter = TicketState | (string & {});
 export type Priority = "low" | "normal" | "high" | "urgent";
 /** Business impact; sev1 is the most severe. A ticket may have none. */
 export type Severity = "sev1" | "sev2" | "sev3" | "sev4";
@@ -523,6 +533,10 @@ export type Ticket = {
   alias?: string | null;
   subject: string;
   status: TicketStatus;
+  /** Open tickets only. */
+  progress: TicketProgress | null;
+  /** The workspace's own status it is in; null in the built-in one. */
+  custom_status: TicketStatusRef | null;
   priority: Priority;
   severity: Severity | null;
   channel: Channel;
@@ -689,6 +703,8 @@ export type AIActionStatus = "pending" | "confirmed" | "declined" | "expired" | 
 export type AIAction = { id: string; title: string; summary: string; status: AIActionStatus; tool: string };
 export type ActivityType =
   | "status_changed"
+  /** data: {from, to} with TicketState, and from_custom/to_custom with TicketStatusRef: marked by hand within one status. */
+  | "state_changed"
   | "priority_changed"
   /** data: {from, to} with Severity | null. */
   | "severity_changed"
@@ -773,6 +789,8 @@ export type SavedReply = {
 export type SavedReplyActions = { add_tags?: string[]; remove_tags?: string[]; team_id?: string | null; assignee_id?: string | null };
 export type TicketFilters = {
   status?: TicketStatus[];
+  /** Tickets in any of these: states, each with the workspace's own statuses in it, or ids of its own statuses. */
+  state?: StateFilter[];
   priority?: Priority[];
   /** "none" matches tickets without a severity. */
   severity?: (Severity | "none")[];
@@ -1920,6 +1938,11 @@ export type TicketCounts = {
   unassigned: number;
   mine: number;
   open: number;
+  /** The open ones no person has started on, and the rest. */
+  new: number;
+  in_progress: number;
+  /** Tickets in each of the workspace's own statuses that has any, by status id. */
+  custom?: Record<string, number>;
   pending: number;
   on_hold: number;
   solved: number;
@@ -1928,13 +1951,21 @@ export type TicketCounts = {
   snoozed?: number;
   views: Record<string, number>;
   /** Every team the caller can see. */
-  teams?: Record<string, { open: number; unassigned: number }>;
-  my_teams?: { open: number; unassigned: number };
+  teams?: Record<string, TeamCount>;
+  my_teams?: TeamCount;
   /** Each reply address's folders, for a ticket inbox shown as a section of its own. */
   mailboxes?: Record<string, MailboxCount>;
   /** Per sidebar row id (ticket_folder:<id>, team:<id>, team:mine, view:<id>, mailbox:<id>:<folder>), over the row's own tickets. */
   stats?: Record<string, TicketStats>;
+  /** Per sidebar row that mixes statuses (ticket_folder:<unassigned|mine>, mailbox:<id>:<unassigned|mine>), its tickets by status. */
+  states?: Record<string, StatusCounts>;
 };
+
+/** A team's tickets: open and pending, those of them nobody has, and each step's (pending with on hold). */
+export type TeamCount = { open: number; unassigned: number; new: number; in_progress?: number; pending?: number };
+
+/** Tickets by status, keyed by state or by the id of the workspace's own status; statuses with none are left out. */
+export type StatusCounts = Record<string, number>;
 
 /** POST /v1/collab/accounts/{id}/use-for-tickets: how the ticket inbox starts. */
 export type UseForTicketsBody = {
@@ -1949,7 +1980,7 @@ export type UseForTicketsBody = {
 };
 
 /** A ticket inbox's folder counts (pending with on hold), as TicketCounts counts the whole inbox's. */
-export type MailboxCount = { unassigned: number; mine: number; open: number; pending: number };
+export type MailboxCount = { unassigned: number; mine: number; open: number; new: number; in_progress: number; pending: number };
 
 /** A sidebar row's tickets awaiting a reply (the customer wrote last), urgent, and overdue. */
 export type TicketStats = { awaiting: number; urgent: number; overdue: number };
@@ -1958,7 +1989,7 @@ export type TicketStats = { awaiting: number; urgent: number; overdue: number };
  * A whole ticket list, every page of it (GET /v1/tickets/summary). `complete` is false, with
  * every count 0, when the server did not count it: too many tickets match, or it is a search.
  */
-export type TicketListSummary = TicketStats & { complete: boolean; total: number; due_soon: number };
+export type TicketListSummary = TicketStats & { complete: boolean; total: number; due_soon: number; states?: StatusCounts };
 
 /** `wiki_pages` is left out by servers without the wiki and for callers without `wiki:read`. */
 export type SearchResults = { tickets: Ticket[]; contacts: Contact[]; articles: KbArticle[]; wiki_pages?: WikiSearchHit[] };
@@ -2506,6 +2537,10 @@ export type TicketPatch = {
   /** Optional workspace-unique reference; null clears it. */
   alias?: string | null;
   status?: TicketStatus;
+  /** Marks the ticket new or in progress; it opens one in another status. */
+  progress?: TicketProgress;
+  /** One of the workspace's own statuses, which sets status and progress too; null goes back to the built-in one. */
+  custom_status_id?: string | null;
   priority?: Priority;
   /** null clears. */
   severity?: Severity | null;

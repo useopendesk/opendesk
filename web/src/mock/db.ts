@@ -24,6 +24,7 @@ import type {
   KbCollection,
   Mailbox,
   Message,
+  OwnStatus,
   Notification,
   Role,
   SavedReply,
@@ -120,6 +121,8 @@ export type WsData = {
   whatsappThreads: Record<string, string>;
   tags: Tag[];
   tagGroups: TagGroup[];
+  /** The workspace's own ticket statuses. */
+  statuses: OwnStatus[];
   customFields: CustomField[];
   savedReplies: SavedReply[];
   views: View[];

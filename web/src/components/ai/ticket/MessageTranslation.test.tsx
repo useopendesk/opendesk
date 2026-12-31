@@ -15,6 +15,8 @@ const ticket=(language:string|null):Ticket=>({
   number: 1042,
   subject: "Order 1042",
   status: "open",
+  progress: "in_progress",
+  custom_status: null,
   priority: "high",
   severity: null,
   channel: "email",

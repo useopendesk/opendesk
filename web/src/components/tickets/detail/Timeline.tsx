@@ -6,8 +6,9 @@ import { Trans, useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useReducedMotion } from "motion/react";
 import { create } from "zustand";
-import type { Activity, Mailbox, Member, Message, Priority, Tag, Team, Thread, TicketStatus, UserRef } from "@/lib/api/types";
+import type { Activity, Mailbox, Member, Message, Priority, Tag, Team, Thread, TicketState, TicketStatus, TicketStatusRef, UserRef } from "@/lib/api/types";
 import { dayLabel, fullDate, relShort, shortDate } from "@/lib/format";
+import { inSentence } from "@/i18n";
 import { q } from "@/lib/queries";
 import { useRealtime, isCustomerTyping } from "@/lib/realtime/store";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +16,7 @@ import { TagChip } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { AI_TONE, tone } from "@/lib/tones";
 import { Tooltip } from "@/components/ui/tooltip";
-import { PriorityIcon, priorityOrder, SeverityChip, severityLabel, StatusIcon, statusOrder } from "../bits";
+import { isState, PriorityIcon, priorityOrder, SeverityChip, severityLabel, StatusIcon, statusOrder } from "../bits";
 import { isSeverity, pct } from "@/lib/decisions";
 import { MessageItem, type ThreadActions } from "./MessageItem";
 import { LiveAgentReply } from "./AgentReply";
@@ -109,6 +110,15 @@ function addressOf(v: unknown, mailboxes: Mailbox[] | undefined): string | null 
   return null;
 }
 
+/** The status an activity moved the ticket to: the workspace's own when it was one, by the name it had then. */
+function markedAs(d: Record<string, unknown>, display: Ctx["display"]): { icon: ReactNode; name: string } {
+  const to = d.to as TicketStatus | TicketState;
+  if (!statusOrder.includes(to as TicketStatus) && !isState(to)) return { icon: <CircleDot />, name: String(d.to) };
+  const own = d.to_custom as TicketStatusRef | undefined;
+  if (own?.name) return { icon: <StatusIcon status={to} label={own.name} hue={own.color} className="size-3" />, name: own.name };
+  return { icon: <StatusIcon status={to} hue={display.statusTone(to)} className="size-3" />, name: inSentence(display.status(to)) };
+}
+
 function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fields, mailboxes, display, ollie }: Ctx): Line {
   const who = actorName(a, t, ollie);
   const d = a.data;
@@ -130,6 +140,10 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
       return { icon: <Undo2 />, text: line("activity.messageRestored") };
     case "note_sent_as_reply":
       return { icon: <Reply />, text: line("activity.noteSentAsReply") };
+    case "state_changed": {
+      const to = markedAs(d, display);
+      return { icon: to.icon, text: line("activity.status", { status: to.name }) };
+    }
     case "status_changed": {
       const to = d.to as TicketStatus;
       if (d.reason === "thread_replied") {
@@ -148,10 +162,8 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
           text: line("activity.statusKept", { status: statusOrder.includes(to) ? display.status(to) : String(d.to) }),
         };
       }
-      return {
-        icon: statusOrder.includes(to) ? <StatusIcon status={to} className="size-3" /> : <CircleDot />,
-        text: line("activity.status", { status: (statusOrder.includes(to) ? display.status(to) : String(d.to)).toLowerCase() }),
-      };
+      const marked = markedAs(d, display);
+      return { icon: marked.icon, text: line("activity.status", { status: marked.name }) };
     }
     case "priority_changed": {
       const to = d.to as Priority;

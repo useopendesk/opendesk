@@ -62,6 +62,8 @@ Conditions on `field.<key>` (the ticket's custom field) and `contact.field.<key>
 
 `merge_into_open_ticket` runs on `ticket_created` only (another trigger is `422`). Its `value` is a window in days, `"1"` to `"30"` (`""` stores `"7"`), and `same_subject` (stored, `true` by default) requires the same subject once reply prefixes and ticket tags are dropped. It merges the new ticket into the contact's most recent earlier open, pending or on hold ticket as [`POST /v1/tickets/{id}/merge`](/api/resources/tickets/) does, by actor `automation`; see [Merge follow-ups](/guides/automations/#merge-follow-ups) for which tickets qualify.
 
+A `status` condition and `set_status` take a status, `new`, `in_progress` or the id of [one of your own statuses](/api/resources/tickets/#ticket-statuses).
+
 The `time` trigger runs every 5 minutes on tickets that are not closed, spam or deleted, once per ticket until the ticket changes again. Its conditions take durations in whole hours, `"1"` to `"8760"`, with `gt` (more than) or `lt` (less than): `hours_since_update`, `hours_since_status`, `hours_since_customer_reply` and `hours_since_agent_reply`. A time automation needs one with `gt` and takes no `ai_decide`; durations on another trigger are `422`. For example, to reopen a pending ticket nobody answered for 3 days:
 
 ```json

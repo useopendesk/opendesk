@@ -146,6 +146,29 @@ func applyFilters(b *sqlBuilder, wid uuid.UUID, me *uuid.UUID, f listQuery) erro
 	if len(f.Status) > 0 {
 		b.add("t.status = ANY(" + b.arg(f.Status) + ")")
 	}
+	if len(f.State) > 0 {
+		var any []string
+		var own []uuid.UUID
+		for _, s := range f.State {
+			if slices.Contains(domain.States, s) {
+				any = append(any, domain.StateSQL("t", s))
+				continue
+			}
+			if only, ok := strings.CutPrefix(s, domain.OnlyState); ok && slices.Contains(domain.States, only) {
+				any = append(any, "("+domain.StateSQL("t", only)+" AND t.custom_status_id IS NULL)")
+				continue
+			}
+			id, err := uuid.Parse(s)
+			if err != nil {
+				return httpx.Validation("state must be one of " + strings.Join(domain.States, ", ") + ", or the id of one of the workspace's own statuses")
+			}
+			own = append(own, id)
+		}
+		if len(own) > 0 {
+			any = append(any, "t.custom_status_id = ANY("+b.arg(own)+")")
+		}
+		b.add("(" + strings.Join(any, " OR ") + ")")
+	}
 	if len(f.Priority) > 0 {
 		b.add("t.priority = ANY(" + b.arg(f.Priority) + ")")
 	}
@@ -608,8 +631,9 @@ func loadView(ctx context.Context, q db.Querier, p *auth.Principal, id string) (
 // mergeFilters overlays explicitly requested filters on a view's filters.
 func mergeFilters(view, req hd.TicketFilters) hd.TicketFilters {
 	out := view
-	if len(req.Status) > 0 {
-		out.Status = req.Status
+	// Statuses and states asked for replace the view's of either kind.
+	if len(req.Status) > 0 || len(req.State) > 0 {
+		out.Status, out.State = req.Status, req.State
 	}
 	if len(req.Priority) > 0 {
 		out.Priority = req.Priority
@@ -637,24 +661,31 @@ func mergeFilters(view, req hd.TicketFilters) hd.TicketFilters {
 
 // Counts is the sidebar badge set.
 type TicketCounts struct {
-	Unassigned int            `json:"unassigned"`
-	Mine       int            `json:"mine"`
-	Open       int            `json:"open"`
-	Pending    int            `json:"pending"`
-	OnHold     int            `json:"on_hold"`
-	Solved     int            `json:"solved"`
-	Spam       int            `json:"spam"`
-	Snoozed    int            `json:"snoozed" doc:"Snoozed tickets (spam excluded): the Snoozed folder"`
-	Views      map[string]int `json:"views"`
+	Unassigned int `json:"unassigned"`
+	Mine       int `json:"mine"`
+	Open       int `json:"open"`
+	New        int `json:"new" doc:"Open tickets no person has started on"`
+	InProgress int `json:"in_progress" doc:"The other open tickets"`
+	// Custom counts the tickets of each of the workspace's own statuses, finished ones included.
+	Custom  map[string]int `json:"custom" doc:"Tickets in each of the workspace's own statuses that has any, keyed by status id"`
+	Pending int            `json:"pending"`
+	OnHold  int            `json:"on_hold"`
+	Solved  int            `json:"solved"`
+	Spam    int            `json:"spam"`
+	Snoozed int            `json:"snoozed" doc:"Snoozed tickets (spam excluded): the Snoozed folder"`
+	Views   map[string]int `json:"views"`
 	// Teams counts every team the caller can see; MyTeams the tickets of the caller's teams.
 	Teams   map[string]TeamCount `json:"teams" doc:"Every team the caller can see"`
 	MyTeams TeamCount            `json:"my_teams" doc:"Tickets of the caller's teams"`
 	// Mailboxes counts the folders of each reply address with tickets the caller can see, keyed by
 	// mailbox id: a ticket inbox shown as a section of its own in the sidebar.
 	Mailboxes map[string]MailboxCount `json:"mailboxes" doc:"Per reply address, its inbox folders' counts"`
-	// Stats breaks each sidebar row's tickets down, keyed by row id: ticket_folder:<unassigned|mine|open|pending>,
-	// team:<id>, team:mine, view:<id> and mailbox:<id>:<unassigned|mine|open|pending>, over the same tickets as the row's count.
+	// Stats breaks each sidebar row's tickets down, keyed by row id: ticket_folder:<unassigned|mine|open|new|in_progress|pending>,
+	// team:<id>, team:mine, view:<id> and mailbox:<id>:<unassigned|mine|open|new|in_progress|pending>, over the same tickets as the row's count.
 	Stats map[string]TicketStats `json:"stats" doc:"Per sidebar row: awaiting a reply, urgent and overdue tickets"`
+	// States breaks the rows that mix statuses down by status, keyed by row id: ticket_folder:<unassigned|mine>
+	// and mailbox:<id>:<unassigned|mine>. A row's numbers add up to its count.
+	States map[string]map[string]int `json:"states" doc:"Per sidebar row that mixes statuses: its tickets by status, keyed by state or by the id of the workspace's own status"`
 }
 
 // MailboxCount counts a reply address's inbox folders, as TicketCounts counts the whole inbox's.
@@ -662,13 +693,19 @@ type MailboxCount struct {
 	Unassigned int `json:"unassigned"`
 	Mine       int `json:"mine"`
 	Open       int `json:"open"`
+	New        int `json:"new"`
+	InProgress int `json:"in_progress"`
 	Pending    int `json:"pending" doc:"Pending and on hold, as the Pending folder lists them"`
 }
 
-// TeamCount counts a team's open and pending tickets (spam excluded).
+// TeamCount counts a team's tickets (spam excluded): Open is open and pending, Unassigned those of
+// them nobody has.
 type TeamCount struct {
 	Open       int `json:"open"`
 	Unassigned int `json:"unassigned"`
+	New        int `json:"new" doc:"Open tickets no person has started on"`
+	InProgress int `json:"in_progress" doc:"The other open tickets"`
+	Pending    int `json:"pending" doc:"Pending and on hold, as the Pending tab lists them"`
 }
 
 // TicketStats are the numbers a sidebar row can show besides its count.
@@ -694,7 +731,7 @@ func statCols(a, cond string) string {
 func (s *TicketStats) dest() []any { return []any{&s.Awaiting, &s.Urgent, &s.Overdue} }
 
 func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketCounts, error) {
-	c := TicketCounts{Views: map[string]int{}, Teams: map[string]TeamCount{}, Mailboxes: map[string]MailboxCount{}, Stats: map[string]TicketStats{}}
+	c := TicketCounts{Views: map[string]int{}, Teams: map[string]TeamCount{}, Mailboxes: map[string]MailboxCount{}, Custom: map[string]int{}, Stats: map[string]TicketStats{}, States: map[string]map[string]int{}}
 	// With settings.snooze_hides a snoozed ticket counts in the Snoozed folder alone until it wakes.
 	var hides bool
 	if err := q.QueryRow(ctx, `SELECT COALESCE((settings ->> 'snooze_hides')::boolean, false) FROM workspaces WHERE id = $1`,
@@ -709,12 +746,15 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 		unassigned = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id IS NULL` + awake
 		mine       = `NOT spam AND status IN ('open','pending','on_hold') AND assignee_id = $2` + awake
 		open       = `NOT spam AND status = 'open'`
+		isNew      = open + ` AND started_at IS NULL`
+		inProgress = open + ` AND started_at IS NOT NULL`
 		pending    = `NOT spam AND status IN ('pending','on_hold')` + awake
-		myTeams    = `NOT spam AND status IN ('open','pending') AND team_id IN (SELECT mt.team_id FROM team_members mt WHERE mt.user_id = $2)`
+		inMyTeams  = `team_id IN (SELECT mt.team_id FROM team_members mt WHERE mt.user_id = $2)`
+		myTeams    = `NOT spam AND status IN ('open','pending') AND ` + inMyTeams
 	)
-	var sUnassigned, sMine, sOpen, sPending, sMyTeams TicketStats
-	dest := []any{&c.Unassigned, &c.Mine, &c.Open, &c.Pending, &c.OnHold, &c.Spam, &c.Snoozed, &c.MyTeams.Open, &c.MyTeams.Unassigned}
-	for _, s := range []*TicketStats{&sUnassigned, &sMine, &sOpen, &sPending, &sMyTeams} {
+	var sUnassigned, sMine, sOpen, sNew, sInProgress, sPending, sMyTeams TicketStats
+	dest := []any{&c.Unassigned, &c.Mine, &c.Open, &c.New, &c.InProgress, &c.Pending, &c.OnHold, &c.Spam, &c.Snoozed, &c.MyTeams.Open, &c.MyTeams.Unassigned, &c.MyTeams.New, &c.MyTeams.InProgress, &c.MyTeams.Pending}
+	for _, s := range []*TicketStats{&sUnassigned, &sMine, &sOpen, &sNew, &sInProgress, &sPending, &sMyTeams} {
 		dest = append(dest, s.dest()...)
 	}
 	// Folder totals count only tickets the caller may see: a private team's are left out
@@ -729,15 +769,22 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 		count(*) FILTER (WHERE `+unassigned+`),
 		count(*) FILTER (WHERE `+mine+`),
 		count(*) FILTER (WHERE `+open+`),
+		count(*) FILTER (WHERE `+isNew+`),
+		count(*) FILTER (WHERE `+inProgress+`),
 		count(*) FILTER (WHERE NOT spam AND status = 'pending'),
 		count(*) FILTER (WHERE NOT spam AND status = 'on_hold'`+awake+`),
 		count(*) FILTER (WHERE spam),
 		count(*) FILTER (WHERE NOT spam AND snoozed_until IS NOT NULL),
 		count(*) FILTER (WHERE `+myTeams+`),
 		count(*) FILTER (WHERE `+myTeams+` AND assignee_id IS NULL),
+		count(*) FILTER (WHERE `+isNew+` AND `+inMyTeams+`),
+		count(*) FILTER (WHERE `+inProgress+` AND `+inMyTeams+`),
+		count(*) FILTER (WHERE `+pending+` AND `+inMyTeams+`),
 		`+statCols("", unassigned)+`,
 		`+statCols("", mine)+`,
 		`+statCols("", open)+`,
+		`+statCols("", isNew)+`,
+		`+statCols("", inProgress)+`,
 		`+statCols("", pending)+`,
 		`+statCols("", myTeams)+`
 		FROM tickets WHERE workspace_id = $1 AND deleted_at IS NULL AND status IN ('open','pending','on_hold')
@@ -759,13 +806,19 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 	c.Stats["ticket_folder:unassigned"] = sUnassigned
 	c.Stats["ticket_folder:mine"] = sMine
 	c.Stats["ticket_folder:open"] = sOpen
+	c.Stats["ticket_folder:new"] = sNew
+	c.Stats["ticket_folder:in_progress"] = sInProgress
 	c.Stats["ticket_folder:pending"] = sPending
 	c.Stats["team:mine"] = sMyTeams
+	const teamOpen = `t.status IN ('open','pending')`
 	rows, err := q.Query(ctx, `SELECT tm.id,
-		count(t.id) FILTER (WHERE t.id IS NOT NULL), count(t.id) FILTER (WHERE t.assignee_id IS NULL),
-		`+statCols("t.", "t.id IS NOT NULL")+`
+		count(t.id) FILTER (WHERE `+teamOpen+`), count(t.id) FILTER (WHERE `+teamOpen+` AND t.assignee_id IS NULL),
+		count(t.id) FILTER (WHERE t.status = 'open' AND t.started_at IS NULL),
+		count(t.id) FILTER (WHERE t.status = 'open' AND t.started_at IS NOT NULL),
+		count(t.id) FILTER (WHERE t.status IN ('pending','on_hold')`+awake+`),
+		`+statCols("t.", teamOpen)+`
 		FROM teams tm LEFT JOIN tickets t ON t.workspace_id = tm.workspace_id AND t.team_id = tm.id AND t.deleted_at IS NULL
-			AND NOT t.spam AND t.status IN ('open', 'pending')
+			AND NOT t.spam AND t.status IN ('open','pending','on_hold')
 		WHERE tm.workspace_id = $1 AND NOT tm.id = ANY($2::uuid[]) GROUP BY tm.id`, p.WorkspaceID, hidden)
 	if err != nil {
 		return c, err
@@ -774,7 +827,7 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 		var id uuid.UUID
 		var tc TeamCount
 		var st TicketStats
-		if err := rows.Scan(append([]any{&id, &tc.Open, &tc.Unassigned}, st.dest()...)...); err != nil {
+		if err := rows.Scan(append([]any{&id, &tc.Open, &tc.Unassigned, &tc.New, &tc.InProgress, &tc.Pending}, st.dest()...)...); err != nil {
 			rows.Close()
 			return c, err
 		}
@@ -785,15 +838,38 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 	if err := rows.Err(); err != nil {
 		return c, err
 	}
+	rows, err = q.Query(ctx, `SELECT s.id, count(*) FROM ticket_statuses s JOIN tickets t ON t.custom_status_id = s.id AND t.workspace_id = s.workspace_id
+		WHERE s.workspace_id = $1 AND t.deleted_at IS NULL AND NOT t.spam AND `+domain.VisibleSQLUser("t", 2, 3)+` GROUP BY s.id`,
+		p.WorkspaceID, hidden, p.ActorUserID())
+	if err != nil {
+		return c, err
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			rows.Close()
+			return c, err
+		}
+		c.Custom[id.String()] = n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return c, err
+	}
 	// Each reply address's folders, read once through the status index like the inbox's own.
 	rows, err = q.Query(ctx, `SELECT mailbox_id,
 		count(*) FILTER (WHERE `+unassigned+`),
 		count(*) FILTER (WHERE `+mine+`),
 		count(*) FILTER (WHERE `+open+`),
+		count(*) FILTER (WHERE `+isNew+`),
+		count(*) FILTER (WHERE `+inProgress+`),
 		count(*) FILTER (WHERE `+pending+`),
 		`+statCols("", unassigned)+`,
 		`+statCols("", mine)+`,
 		`+statCols("", open)+`,
+		`+statCols("", isNew)+`,
+		`+statCols("", inProgress)+`,
 		`+statCols("", pending)+`
 		FROM tickets WHERE workspace_id = $1 AND deleted_at IS NULL AND status IN ('open','pending','on_hold') AND mailbox_id IS NOT NULL
 			AND `+domain.VisibleSQLUser("tickets", 3, 2)+` GROUP BY mailbox_id`, p.WorkspaceID, p.ActorUserID(), hidden)
@@ -803,8 +879,8 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 	for rows.Next() {
 		var id uuid.UUID
 		var mc MailboxCount
-		var st [4]TicketStats
-		dest := []any{&id, &mc.Unassigned, &mc.Mine, &mc.Open, &mc.Pending}
+		var st [6]TicketStats
+		dest := []any{&id, &mc.Unassigned, &mc.Mine, &mc.Open, &mc.New, &mc.InProgress, &mc.Pending}
 		for i := range st {
 			dest = append(dest, st[i].dest()...)
 		}
@@ -813,8 +889,46 @@ func ticketCounts(ctx context.Context, q db.Querier, p *auth.Principal) (TicketC
 			return c, err
 		}
 		c.Mailboxes[id.String()] = mc
-		for i, f := range []string{"unassigned", "mine", "open", "pending"} {
+		for i, f := range []string{"unassigned", "mine", "open", "new", "in_progress", "pending"} {
 			c.Stats["mailbox:"+id.String()+":"+f] = st[i]
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return c, err
+	}
+	// My tickets and Unassigned by status, the inbox's and each reply address's, read once.
+	rows, err = q.Query(ctx, `SELECT mailbox_id, `+domain.StateKeySQL("tickets")+`,
+		count(*) FILTER (WHERE `+unassigned+`), count(*) FILTER (WHERE `+mine+`)
+		FROM tickets WHERE workspace_id = $1 AND deleted_at IS NULL AND status IN ('open','pending','on_hold')
+			AND (assignee_id IS NULL OR assignee_id = $2) AND `+domain.VisibleSQLUser("tickets", 3, 2)+` GROUP BY 1, 2`,
+		p.WorkspaceID, p.ActorUserID(), hidden)
+	if err != nil {
+		return c, err
+	}
+	c.States["ticket_folder:unassigned"], c.States["ticket_folder:mine"] = map[string]int{}, map[string]int{}
+	add := func(row, state string, n int) {
+		if n == 0 {
+			return
+		}
+		if c.States[row] == nil {
+			c.States[row] = map[string]int{}
+		}
+		c.States[row][state] += n
+	}
+	for rows.Next() {
+		var mailbox *uuid.UUID
+		var state string
+		var nUnassigned, nMine int
+		if err := rows.Scan(&mailbox, &state, &nUnassigned, &nMine); err != nil {
+			rows.Close()
+			return c, err
+		}
+		add("ticket_folder:unassigned", state, nUnassigned)
+		add("ticket_folder:mine", state, nMine)
+		if mailbox != nil {
+			add("mailbox:"+mailbox.String()+":unassigned", state, nUnassigned)
+			add("mailbox:"+mailbox.String()+":mine", state, nMine)
 		}
 	}
 	rows.Close()
@@ -889,10 +1003,12 @@ type TicketListSummary struct {
 	Urgent   int  `json:"urgent" doc:"Urgent priority"`
 	Overdue  int  `json:"overdue" doc:"Not solved or closed, past its due time or with an SLA breach recorded"`
 	DueSoon  int  `json:"due_soon" doc:"Not solved, closed or overdue, and its due time is within the hour"`
+	// States adds up to Total.
+	States map[string]int `json:"states" doc:"The list's tickets by status, keyed by state or by the id of the workspace's own status; without those it has none in"`
 }
 
-// summaryCols are the columns statCols and summaryDueSoon read.
-const summaryCols = `t.status, t.priority, t.last_message_at, t.last_customer_message_at, t.first_responded_at,
+// summaryCols are the columns statCols, summaryDueSoon and domain.StateKeySQL read.
+const summaryCols = `t.status, t.started_at, t.custom_status_id, t.priority, t.last_message_at, t.last_customer_message_at, t.first_responded_at,
 	t.first_response_due_at, t.resolution_due_at, t.sla_first_response_breached_at, t.sla_resolution_breached_at, t.sla_paused_at`
 
 // summaryDueSoon is the due time that applies (as in statCols) falling within the next hour,
@@ -907,7 +1023,7 @@ const summaryDueSoon = `t.status NOT IN ('solved','closed') AND t.sla_paused_at 
 // at most summaryCap+1 of them: one more means the list is too long to count, and the summary
 // is left incomplete. A full-text search is never counted: its matches are read message by message.
 func ticketListSummary(ctx context.Context, q db.Querier, wid uuid.UUID, me *uuid.UUID, f listQuery) (TicketListSummary, error) {
-	var s TicketListSummary
+	s := TicketListSummary{States: map[string]int{}}
 	var err error
 	if f, err = prepareListQuery(ctx, q, wid, f, ""); err != nil {
 		return s, err
@@ -919,16 +1035,32 @@ func ticketListSummary(ctx context.Context, q db.Querier, wid uuid.UUID, me *uui
 	if strings.TrimSpace(f.Q) != "" {
 		return s, nil
 	}
-	var st TicketStats
-	dest := append(append([]any{&s.Total}, st.dest()...), &s.DueSoon)
-	err = q.QueryRow(ctx, `SELECT count(*), `+statCols("t.", "true")+`, count(*) FILTER (WHERE `+summaryDueSoon+`)
-		FROM (SELECT `+summaryCols+` FROM tickets t`+b.sql()+` LIMIT `+strconv.Itoa(summaryCap+1)+`) t`, b.args...).Scan(dest...)
+	rows, err := q.Query(ctx, `SELECT `+domain.StateKeySQL("t")+`, count(*), `+statCols("t.", "true")+`, count(*) FILTER (WHERE `+summaryDueSoon+`)
+		FROM (SELECT `+summaryCols+` FROM tickets t`+b.sql()+` LIMIT `+strconv.Itoa(summaryCap+1)+`) t GROUP BY 1`, b.args...)
 	if err != nil {
 		return s, err
 	}
-	if s.Total > summaryCap {
-		return TicketListSummary{}, nil
+	defer rows.Close()
+	for rows.Next() {
+		var state string
+		var n, dueSoon int
+		var st TicketStats
+		if err := rows.Scan(append(append([]any{&state, &n}, st.dest()...), &dueSoon)...); err != nil {
+			return s, err
+		}
+		s.States[state] = n
+		s.Total += n
+		s.Awaiting += st.Awaiting
+		s.Urgent += st.Urgent
+		s.Overdue += st.Overdue
+		s.DueSoon += dueSoon
 	}
-	s.Complete, s.Awaiting, s.Urgent, s.Overdue = true, st.Awaiting, st.Urgent, st.Overdue
+	if err := rows.Err(); err != nil {
+		return s, err
+	}
+	if s.Total > summaryCap {
+		return TicketListSummary{States: map[string]int{}}, nil
+	}
+	s.Complete = true
 	return s, nil
 }

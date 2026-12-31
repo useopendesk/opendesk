@@ -6,12 +6,13 @@
 // everywhere row (assigned to me, all mail) spans every workspace and opens its list.
 
 import { Link, useRouterState, type NavigateOptions } from "@tanstack/react-router";
-import { AlarmClock, BarChart3, BookOpen, CircleCheck, CircleDashed, Clock, FileText, Inbox, Layers, Lock, Mails, NotebookText, ShieldAlert, User, UserCheck, Users } from "lucide-react";
+import { AlarmClock, BarChart3, BookOpen, CircleCheck, CircleDashed, CircleDot, CirclePlay, Clock, FileText, Inbox, Layers, Lock, Mails, NotebookText, ShieldAlert, User, UserCheck, Users } from "lucide-react";
 import { forwardRef, type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivePill, Count, givesWay, Label, markOpener, NavTip, rowActive, rowBase, rowIdle, rowShape, useOpener, WaitingBadge } from "@/app/sidebarParts";
 import { AccountTags } from "@/components/collab/AccountTags";
 import { AccountDot, boxIcon, FolderGlyph } from "@/components/collab/bits";
+import { hasStatuses, RowStatuses } from "@/components/tickets/RowStatuses";
 import { TeamDot } from "@/components/tickets/teams";
 import { ViewIcon, viewName } from "@/components/tickets/ViewIcon";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -24,7 +25,7 @@ import { accountView, useAccountViews } from "@/lib/collab/accountView";
 import { accountName, isMailBox, isTabBox, type MailSearch } from "@/lib/collab/boxes";
 import { badgeFor, hid, pickCount, type BadgeKind, type BadgeNumbers, type MailBadge, type TicketBadge } from "@/lib/collab/sidebarPrefs";
 import { cn } from "@/lib/cn";
-import { folderById, type FolderId, type TeamTab } from "@/lib/folders";
+import { folderById, useFolderName, type FolderId, type TeamTab } from "@/lib/folders";
 import { canSeeTeam, type WorkspaceData } from "@/lib/spaces/hooks";
 import { isEverywhereList, isSpacePage, type EverywhereList, type SpacePage } from "@/lib/spaces/model";
 import { useOpenInWorkspace } from "@/lib/workspaces";
@@ -123,6 +124,8 @@ export const ticketFolderIcons: Record<FolderId, ReactNode> = {
   unassigned: <CircleDashed />,
   mine: <User />,
   open: <Inbox />,
+  new: <CircleDot />,
+  in_progress: <CirclePlay />,
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
@@ -149,17 +152,17 @@ export type RowLabels = {
 };
 
 export function useRowLabels(): RowLabels {
-  const { t: tNav } = useTranslation("navigation");
   const { t: tShell } = useTranslation("shell");
   const { t: tc } = useTranslation("collab");
   const { t: tw } = useTranslation("workspaces");
   const { t: tWiki } = useTranslation("wiki");
   const collab = useCollab();
+  const folderLabel = useFolderName();
   return {
     everywhere: (l) => (l === "mine" ? tw("everywhere.mineTitle") : tw("everywhere.mailTitle")),
     folder: (id) => {
       const f = folderById(id);
-      return f ? tNav(f.labelKey) : id;
+      return f ? folderLabel(f) : id;
     },
     box: (b) => tc(`box.${b}`),
     allInboxes: tc("nav.allInboxes"),
@@ -561,6 +564,7 @@ export function NavItemRow({
   nested,
   emoji,
   place,
+  yields,
 }: {
   model: RowModel;
   rail: boolean;
@@ -580,6 +584,8 @@ export function NavItemRow({
   emoji?: string;
   /** Where the row sits ("favorites", "section:<id>"): clicked, it lights up alone among rows of the same target. */
   place?: string;
+  /** One of its statuses is the one open and lights up instead (components/tickets/RowStatuses.tsx). */
+  yields?: boolean;
 }) {
   const { t } = useTranslation("shell");
   const who = useOpener();
@@ -595,7 +601,7 @@ export function NavItemRow({
       link={model.link}
       ws={ws}
       active={model.active}
-      away={place ? givesWay(who, target, place) : false}
+      away={yields || (place ? givesWay(who, target, place) : false)}
       onClick={place ? () => markOpener(target, place) : undefined}
       className={cn(rowBase, rowShape(rail), rowIdle, nested && "ps-[22px]")}
       label={rail ? name : undefined}
@@ -624,6 +630,17 @@ export function NavItemRow({
     <NavTip rail={rail} label={name}>
       {menu ? menu(link) : link}
     </NavTip>
+  );
+}
+
+/** A row and, under one that mixes statuses (My tickets, Unassigned), its tickets by status. */
+export function WithStatuses({ model, place, rail, name, ws, children }: { model: RowModel; place: string; rail: boolean; name: string; ws?: string; children: (yields: boolean) => ReactElement }) {
+  const l = model.link;
+  if (ws || l.kind !== "inbox" || !hasStatuses(l.folder)) return children(false);
+  return (
+    <RowStatuses folder={l.folder} mailbox={l.mailbox} place={place} rail={rail} name={name}>
+      {children}
+    </RowStatuses>
   );
 }
 

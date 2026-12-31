@@ -4,7 +4,9 @@
 
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import type { TicketListQuery } from "./api/endpoints";
-import type { Page, Priority, Severity, Team, Ticket, TicketFilters, TicketRelation, View } from "./api/types";
+import type { Page, Priority, Severity, StateFilter, Team, Ticket, TicketFilters, TicketRelation, View } from "./api/types";
+import { stateOf } from "@/components/indicators";
+import { ONLY_STATE } from "./folders";
 import { labelsMatch } from "./labelFilter";
 import { keyBody, qk } from "./queries";
 import { currentMembership } from "./session";
@@ -20,9 +22,16 @@ export function effectiveFilters(query: TicketListQuery, views: View[] | undefin
   if (query.view_id) {
     const v = views?.find((x) => x.id === query.view_id);
     if (!v) return null;
-    return { ...v.filters, ...query, view_id: undefined };
+    // Statuses or states asked for replace the view's of either kind (contracts/api.md "Tickets").
+    const asked = query.status?.length || query.state?.length ? { status: undefined, state: undefined } : {};
+    return { ...v.filters, ...asked, ...query, view_id: undefined };
   }
   return query;
+}
+
+/** Whether a ticket is in one of these states (only:<state>: without the workspace's own statuses in it) or of the workspace's own statuses, by id. */
+export function stateMatches(states: StateFilter[], t: Pick<Ticket, "status" | "progress" | "custom_status">): boolean {
+  return t.custom_status ? states.includes(stateOf(t)) || states.includes(t.custom_status.id) : states.includes(stateOf(t)) || states.includes(ONLY_STATE + stateOf(t));
 }
 
 /** The teams someone is on (any role). */
@@ -68,6 +77,7 @@ export function ticketMatches(query: TicketListQuery, t: Ticket, me: string, vie
     if (snoozeHides) return false;
   }
   if (f.status?.length && !f.status.includes(t.status)) return false;
+  if (f.state?.length && !stateMatches(f.state, t)) return false;
   if (f.priority?.length && !f.priority.includes(t.priority)) return false;
   if (f.severity?.length && !f.severity.includes(t.severity ?? "none")) return false;
   if (f.assignee) {

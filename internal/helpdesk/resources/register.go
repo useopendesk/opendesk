@@ -17,6 +17,7 @@ import (
 func Register(d *deps.Deps, api huma.API, r chi.Router) {
 	registerTags(d, api)
 	registerTagGroups(d, api)
+	registerTicketStatuses(d, api)
 	registerCustomFields(d, api)
 	registerSavedReplies(d, api)
 	registerViews(d, api)

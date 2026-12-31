@@ -197,7 +197,7 @@ struct EverywhereListView: View {
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 5) {
                 Text(Format.relShort(ticket.lastMessageAt)).font(ODFont.mono(11)).foregroundStyle(Theme.fg4)
-                StatusPill(status: ticket.status)
+                StatusPill(choice: StatusDisplay(nil).of(ticket))
             }
         }
         .padding(.horizontal, 16)

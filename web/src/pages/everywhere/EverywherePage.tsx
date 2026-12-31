@@ -9,7 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Mail, Paperclip, RotateCw, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout";
-import { PriorityIcon, StatusPill } from "@/components/indicators";
+import { PriorityIcon, StatusPill, stateOf } from "@/components/indicators";
 import { EmptyState } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WorkspaceBadge } from "@/components/workspaces/WorkspaceBadge";
@@ -232,7 +232,7 @@ function TicketLine({ t: tk, ws }: { t: Ticket; ws: Membership["workspace"] }) {
           )}
         </span>
       </span>
-      <StatusPill status={tk.status} />
+      <StatusPill status={stateOf(tk)} label={tk.custom_status?.name} hue={tk.custom_status?.color} />
       <span className="mono w-10 shrink-0 text-end text-[11px] text-fg-4">{relShort(tk.last_message_at)}</span>
     </button>
   );

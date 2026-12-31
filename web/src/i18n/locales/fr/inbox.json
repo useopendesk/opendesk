@@ -221,6 +221,14 @@
       "title": "Boîte de réception vide",
       "description": "Aucune conversation ouverte. Les messages des clients apparaîtront ici."
     },
+    "new": {
+      "title": "Rien de nouveau",
+      "description": "Un ticket est nouveau tant que personne dans l’équipe n’y a répondu ou ne l’a pris. Les nouveaux arrivent ici."
+    },
+    "in_progress": {
+      "title": "Rien en cours",
+      "description": "Les tickets arrivent ici dès qu’un membre de l’équipe y répond ou les prend."
+    },
     "pending": {
       "title": "Aucun ticket en attente de réponse du client",
       "description": "Ce statut signifie que vous avez répondu et attendez le client. Son prochain message rouvrira le ticket."
@@ -286,6 +294,8 @@
     "team": {
       "unassigned": "Aucun ticket non attribué dans {{team}}",
       "open": "Aucun ticket ouvert dans {{team}}",
+      "new": "Aucun nouveau ticket dans {{team}}",
+      "in_progress": "Aucun ticket en cours dans {{team}}",
       "pending": "Aucun ticket en attente de réponse du client dans {{team}}",
       "all": "Aucun ticket dans {{team}} pour le moment",
       "description": "Les nouvelles conversations arrivent ici lorsqu’une adresse, un widget ou une règle de routage les envoie à cette équipe.",
@@ -1100,6 +1110,8 @@
     "tab": {
       "unassigned": "Non attribués",
       "open": "Ouverts",
+      "new": "Nouveaux",
+      "in_progress": "En cours",
       "pending": "En attente de réponse du client",
       "all": "Tous"
     }

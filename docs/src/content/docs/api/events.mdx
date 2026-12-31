@@ -57,6 +57,8 @@ Every state change that someone else should see is written as an event, in the s
 | `tag.created`, `tag.updated` | agents | | `{ tag }` |
 | `tag.deleted` | agents | | `{ tag_id }` |
 | `tag.merged` | agents | | `{ tag_id, into }` (records that carried it change without their own events; refetch lists) |
+| `ticket_status.created`, `ticket_status.updated` | agents | | `{ ticket_status }`. Tickets in it change without their own events |
+| `ticket_status.deleted` | agents | | `{ ticket_status_id }` |
 | `tag_group.created`, `tag_group.updated` | agents | | `{ tag_group }` |
 | `tag_group.deleted` | agents | | `{ tag_group_id }` |
 | `custom_field.created`, `custom_field.updated` | agents | | `{ custom_field }` |

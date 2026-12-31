@@ -200,6 +200,7 @@ func integer(desc string, lo, hi, def int) map[string]any {
 }
 
 var (
+	progresses = []string{"new", "in_progress"}
 	statuses   = []string{"open", "pending", "on_hold", "solved", "closed"}
 	priorities = []string{"low", "normal", "high", "urgent"}
 	severities = []string{"sev1", "sev2", "sev3", "sev4"}
@@ -233,10 +234,14 @@ type tagRef struct {
 
 // apiTicket is the part of the API Ticket the tools read.
 type apiTicket struct {
-	ID               string         `json:"id"`
-	Number           int64          `json:"number"`
-	Subject          string         `json:"subject"`
-	Status           string         `json:"status"`
+	ID           string  `json:"id"`
+	Number       int64   `json:"number"`
+	Subject      string  `json:"subject"`
+	Status       string  `json:"status"`
+	Progress     *string `json:"progress"`
+	CustomStatus *struct {
+		Name string `json:"name"`
+	} `json:"custom_status"`
 	Priority         string         `json:"priority"`
 	Severity         *string        `json:"severity"`
 	Channel          string         `json:"channel"`
@@ -288,19 +293,23 @@ type outSLA struct {
 }
 
 type outTicket struct {
-	ID       string     `json:"id"`
-	Number   int64      `json:"number"`
-	Subject  string     `json:"subject"`
-	Status   string     `json:"status"`
-	Priority string     `json:"priority"`
-	Severity *string    `json:"severity,omitempty"`
-	Channel  string     `json:"channel"`
-	Contact  *outPerson `json:"contact,omitempty"`
-	Assignee *outPerson `json:"assignee,omitempty"`
-	TeamID   *string    `json:"team_id,omitempty"`
-	Team     string     `json:"team,omitempty"`
-	BrandID  string     `json:"brand_id,omitempty"`
-	Brand    string     `json:"brand,omitempty"`
+	ID      string `json:"id"`
+	Number  int64  `json:"number"`
+	Subject string `json:"subject"`
+	Status  string `json:"status"`
+	// Progress is new or in_progress on an open ticket, left out otherwise.
+	Progress *string `json:"progress,omitempty"`
+	// CustomStatus names the workspace's own status the ticket is in, if any.
+	CustomStatus string     `json:"custom_status,omitempty"`
+	Priority     string     `json:"priority"`
+	Severity     *string    `json:"severity,omitempty"`
+	Channel      string     `json:"channel"`
+	Contact      *outPerson `json:"contact,omitempty"`
+	Assignee     *outPerson `json:"assignee,omitempty"`
+	TeamID       *string    `json:"team_id,omitempty"`
+	Team         string     `json:"team,omitempty"`
+	BrandID      string     `json:"brand_id,omitempty"`
+	Brand        string     `json:"brand,omitempty"`
 	// ReceivedAt is the address the customer wrote to; ReplyFrom the address replies go out from.
 	ReceivedAt    string         `json:"received_at,omitempty"`
 	ReplyFrom     *outAddress    `json:"reply_from,omitempty"`
@@ -326,9 +335,12 @@ type outAddress struct {
 // compactTicket keeps the fields an AI client acts on. full adds custom fields, CSAT
 // and the stored summary.
 func compactTicket(t apiTicket, full bool) outTicket {
-	o := outTicket{ID: t.ID, Number: t.Number, Subject: t.Subject, Status: t.Status, Priority: t.Priority, Severity: t.Severity,
+	o := outTicket{ID: t.ID, Number: t.Number, Subject: t.Subject, Status: t.Status, Progress: t.Progress, Priority: t.Priority, Severity: t.Severity,
 		Channel: t.Channel, TeamID: t.TeamID, BrandID: t.BrandID, ReceivedAt: t.ReceivedAt, Spam: t.Spam, SnoozedUntil: t.SnoozedUntil,
 		MessageCount: t.MessageCount, LastMessage: clip(t.Preview, 200), LastMessageAt: t.LastMessageAt, CreatedAt: t.CreatedAt, SolvedAt: t.SolvedAt}
+	if t.CustomStatus != nil {
+		o.CustomStatus = t.CustomStatus.Name
+	}
 	if t.MailboxID != nil {
 		o.ReplyFrom = &outAddress{MailboxID: *t.MailboxID}
 	}

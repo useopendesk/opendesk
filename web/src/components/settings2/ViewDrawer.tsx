@@ -21,12 +21,12 @@ import { ViewIcon } from "@/components/tickets/ViewIcon";
 import { Segmented } from "@/components/ui/tabs";
 import { viewAudience, viewAudienceHint } from "@/components/settings2/viewAudience";
 import { canWriteView, copyPersonalNote, copyView, makeRoom, viewRights } from "@/components/settings2/viewCopy";
-import { cleanFilters, clearField, fieldOps, filterOp, hasFilter, joinList, splitList, withOp, type FilterOp, type OpField } from "@/components/settings2/viewFilters";
-import { CompaniesPick, ContactsPick, MultiPick, SinglePick, ValueButton, channelItems, priorityItems, severityFilterItems, statusItems, useMailboxItems, useMemberItems, useTagItems, useTeamItems } from "@/components/settings2/pickers";
+import { cleanFilters, clearField, fieldOps, filterOp, hasFilter, joinList, pickedStates, splitList, withOp, withStates, type FilterOp, type OpField } from "@/components/settings2/viewFilters";
+import { CompaniesPick, ContactsPick, MultiPick, SinglePick, ValueButton, channelItems, priorityItems, severityFilterItems, useStatusItems, useMailboxItems, useMemberItems, useTagItems, useTeamItems } from "@/components/settings2/pickers";
 import { useDisplay } from "@/components/tickets/fields";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { Channel, Priority, Severity, TicketFilters, TicketStatus, View, ViewIcon as ViewIconValue } from "@/lib/api/types";
+import type { Channel, Priority, Severity, TicketFilters, View, ViewIcon as ViewIconValue } from "@/lib/api/types";
 import { q, qk, upsertInList } from "@/lib/queries";
 import { atLeast, useRole, useUser } from "@/lib/session";
 import { cn } from "@/lib/cn";
@@ -75,6 +75,8 @@ export function ViewDrawer({ view, copyOf, views, nextPosition, onClose }: { vie
   const teams = useTeamItems();
   const mailboxes = useMailboxItems();
   const tagItems = useTagItems();
+  const statuses = useStatusItems();
+  const states = pickedStates(f);
   // Stored names match labels in any case; show them as the label is spelled.
   const tagValues = (list: string | undefined) => splitList(list).map((n) => tagItems.find((i) => i.value.toLowerCase() === n.toLowerCase())?.value ?? n);
   // Every address tickets can be written to: each mailbox's own and its aliases.
@@ -269,11 +271,11 @@ export function ViewDrawer({ view, copyOf, views, nextPosition, onClose }: { vie
           <div>
             <div className="label-caps mb-2">{t("views.showWhere")}</div>
             <div className="flex flex-col rounded-lg border border-line bg-surface">
-              <FilterRow label={t("views.filters.status")} onClear={f.status?.length ? () => set("status", undefined) : undefined}>
+              <FilterRow label={t("views.filters.status")} onClear={states.length ? () => setF((x) => withStates(x, [])) : undefined}>
                 <MultiPick
-                  items={statusItems()}
-                  values={f.status ?? []}
-                  onChange={(v) => set("status", v as TicketStatus[])}
+                  items={statuses}
+                  values={states}
+                  onChange={(v) => setF((x) => withStates(x, v))}
                   placeholder={t("views.any.status")}
                 />
               </FilterRow>

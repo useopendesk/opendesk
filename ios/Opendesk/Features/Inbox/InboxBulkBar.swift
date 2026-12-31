@@ -85,11 +85,11 @@ struct InboxBulkBar: View {
             action("Assign", symbol: "person.crop.circle") { sheet = .assign }
             Menu {
                 let display = env.statusDisplay
-                ForEach(display.offered()) { status in
+                ForEach(display.choices()) { choice in
                     Button {
-                        run(TicketPatch(status: status), done: "Marked \(things) \(display.title(status).lowercased())")
+                        run(display.patch(choice), done: "Marked \(things) as \(choice.label)")
                     } label: {
-                        Label(display.title(status), systemImage: symbol(status))
+                        Label(choice.label, systemImage: choice.state.symbol)
                     }
                 }
             } label: {
@@ -189,15 +189,6 @@ struct InboxBulkBar: View {
     private var commonTeam: String? {
         let ids = Set(tickets.map(\.teamID))
         return ids.count == 1 ? ids.first ?? nil : nil
-    }
-
-    private func symbol(_ status: TicketStatus) -> String {
-        switch status {
-        case .open: "circle"
-        case .pending: "circle.lefthalf.filled"
-        case .onHold: "pause.circle"
-        case .solved, .closed: "checkmark.circle"
-        }
     }
 
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {

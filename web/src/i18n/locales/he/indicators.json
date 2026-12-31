@@ -1,6 +1,8 @@
 {
   "status": {
     "open": "פתוחה",
+    "new": "חדשה",
+    "in_progress": "בטיפול",
     "pending": "ממתינה",
     "on_hold": "בהמתנה",
     "solved": "נפתרה",

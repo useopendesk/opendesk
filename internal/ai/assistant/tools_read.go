@@ -409,6 +409,8 @@ func listViews(ctx context.Context, rc *runCtx, _ json.RawMessage) (output, erro
 		Unassigned int            `json:"unassigned"`
 		Mine       int            `json:"mine"`
 		Open       int            `json:"open"`
+		New        int            `json:"new"`
+		InProgress int            `json:"in_progress"`
 		Pending    int            `json:"pending"`
 		OnHold     int            `json:"on_hold"`
 		Solved     int            `json:"solved"`
@@ -419,8 +421,8 @@ func listViews(ctx context.Context, rc *runCtx, _ json.RawMessage) (output, erro
 		return output{}, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "folders: unassigned %d, mine %d, open %d, pending %d, on hold %d, solved %d, spam %d\n",
-		counts.Unassigned, counts.Mine, counts.Open, counts.Pending, counts.OnHold, counts.Solved, counts.Spam)
+	fmt.Fprintf(&b, "folders: unassigned %d, mine %d, open %d (new %d, in progress %d), pending %d, on hold %d, solved %d, spam %d\n",
+		counts.Unassigned, counts.Mine, counts.Open, counts.New, counts.InProgress, counts.Pending, counts.OnHold, counts.Solved, counts.Spam)
 	out := output{Summary: plural(len(views.Data), "view", "views")}
 	for _, v := range views.Data {
 		raw, _ := json.Marshal(v.Filters)

@@ -16,7 +16,7 @@ import { type ReactElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivePill, Count, givesWay, Label, markOpener, NavTip, rowActive, rowBase, rowIdle, rowShape, Section, useOpener } from "@/app/sidebarParts";
 import { useFoldedSections, useOpenView, ViewSectionGroup } from "@/app/ViewSectionGroup";
-import { buildRow, NavItemRow, RowEmoji, rowNumber, useMailLocation, useRowLabels, type MailHere, type RowModel } from "@/components/spaces/rows";
+import { buildRow, NavItemRow, RowEmoji, rowNumber, useMailLocation, useRowLabels, WithStatuses, type MailHere, type RowModel } from "@/components/spaces/rows";
 import { useWaitingFor } from "@/components/tickets/useUrgentChats";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { MailAccount, MailBox, MailCounts, MailFolder, SidebarPin, SidebarPrefs, SidebarSectionId, View, ViewIcon } from "@/lib/api/types";
@@ -568,16 +568,19 @@ export function FavoritesSection({ prefs, shown = prefs, rail, first }: { prefs:
       {pins.map(({ pin, target }, i) => {
         if (target.kind === "row")
           return (
+            <WithStatuses key={`${pin.kind}:${pin.id}`} model={target.model} place="favorites" rail={rail} name={prefs.names[target.model.key] || target.model.label}>
+            {(yields) => (
             <SidebarRow
-              key={`${pin.kind}:${pin.id}`}
               id={`favorites|${pin.kind}:${pin.id}`}
               source={{ kind: "row", from: "favorites", key: `${pin.kind}:${pin.id}`, pin, row: pin.kind === "view_section" ? undefined : { kind: pin.kind, id: pin.id } }}
               label={prefs.names[target.model.key] || target.model.label}
               edit={rowEdit(target.model.key, target.model.label)}
               rail={rail}
             >
-              <NavItemRow model={target.model} rail={rail} prefs={prefs} place="favorites" menu={menuFor(target.model, pin)} />
+              <NavItemRow model={target.model} rail={rail} prefs={prefs} place="favorites" yields={yields} menu={menuFor(target.model, pin)} />
             </SidebarRow>
+            )}
+            </WithStatuses>
           );
         return (
           <ViewSectionGroup

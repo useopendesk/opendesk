@@ -429,6 +429,10 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
     var alias: String?
     var subject: String
     var status: TicketStatus
+    /// Set on open tickets only.
+    var progress: TicketProgress?
+    /// The status of the workspace's own the ticket is in, nil in a built-in one.
+    var customStatus: CustomStatus?
     var priority: Priority
     var severity: Severity?
     var channel: Channel
@@ -457,7 +461,8 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
     var updatedAt: Date
 
     enum CodingKeys: String, CodingKey {
-        case id, number, alias, subject, status, priority, severity, channel, contact, assignee, tags, fields, sla, spam, csat, custom
+        case id, number, alias, subject, status, progress, priority, severity, channel, contact, assignee, tags, fields, sla, spam, csat, custom
+        case customStatus = "custom_status"
         case requiredSkills = "required_skills"
         case mailboxID = "mailbox_id"
         case brandID = "brand_id"
@@ -481,6 +486,8 @@ struct Ticket: Codable, Hashable, Sendable, Identifiable {
         alias = c.lenient(String.self, forKey: .alias).flatMap { $0.isEmpty ? nil : $0 }
         subject = c.lenient(String.self, forKey: .subject) ?? ""
         status = c.lenient(TicketStatus.self, forKey: .status) ?? .open
+        progress = c.lenient(TicketProgress.self, forKey: .progress)
+        customStatus = c.lenient(CustomStatus.self, forKey: .customStatus)
         priority = c.lenient(Priority.self, forKey: .priority) ?? .normal
         severity = c.lenient(Severity.self, forKey: .severity)
         channel = c.lenient(Channel.self, forKey: .channel) ?? .email
@@ -535,6 +542,10 @@ struct TicketPatch: Encodable, Sendable {
     }
 
     var status: TicketStatus?
+    /// Implies `status: open`.
+    var progress: TicketProgress?
+    /// One of the workspace's own statuses (sent as its id); `.clear` goes back to the built-in one.
+    var customStatus: Reference<CustomStatus>?
     var priority: Priority?
     var severity: Reference<Severity>?
     var assigneeID: Reference<String>?
@@ -551,7 +562,8 @@ struct TicketPatch: Encodable, Sendable {
     var fields: [String: JSONValue]?
 
     enum CodingKeys: String, CodingKey {
-        case status, priority, severity, spam, tags, subject, fields, alias
+        case status, progress, priority, severity, spam, tags, subject, fields, alias
+        case customStatusID = "custom_status_id"
         case assigneeID = "assignee_id"
         case teamID = "team_id"
         case snoozedUntil = "snoozed_until"
@@ -562,6 +574,12 @@ struct TicketPatch: Encodable, Sendable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(status, forKey: .status)
+        try c.encodeIfPresent(progress, forKey: .progress)
+        switch customStatus {
+        case let .set(own)?: try c.encode(own.id, forKey: .customStatusID)
+        case .clear?: try c.encodeNil(forKey: .customStatusID)
+        case nil: break
+        }
         try c.encodeIfPresent(priority, forKey: .priority)
         try Self.encode(severity, forKey: .severity, in: &c)
         try Self.encode(assigneeID, forKey: .assigneeID, in: &c)
@@ -588,7 +606,7 @@ struct TicketPatch: Encodable, Sendable {
     func applied(to ticket: Ticket, me: UserRef?, members: [Member]) -> Ticket {
         var next = ticket
         if let status {
-            next.status = status
+            next.move(to: status, progress: progress)
             if status != .onHold { next.snoozedUntil = nil }
         }
         if let priority { next.priority = priority }
@@ -599,7 +617,11 @@ struct TicketPatch: Encodable, Sendable {
         }
         switch assigneeID {
         case let .set(id)?:
-            if let me, me.id == id { next.assignee = me }
+            if let me, me.id == id {
+                next.assignee = me
+                // Taking a new ticket starts it.
+                if status == nil, next.progress == .new { next.move(to: .open, progress: .inProgress) }
+            }
             else if let member = members.first(where: { $0.id == id }) { next.assignee = member.ref }
         case .clear?: next.assignee = nil
         case nil: break
@@ -612,8 +634,13 @@ struct TicketPatch: Encodable, Sendable {
         switch snoozedUntil {
         case let .set(date)?:
             next.snoozedUntil = date
-            if status == nil { next.status = .onHold }
+            if status == nil { next.move(to: .onHold) }
         case .clear?: next.snoozedUntil = nil
+        case nil: break
+        }
+        switch customStatus {
+        case let .set(own)?: next.customStatus = own
+        case .clear?: next.customStatus = nil
         case nil: break
         }
         if let spam { next.spam = spam }
@@ -634,21 +661,38 @@ struct TicketCounts: Codable, Hashable, Sendable {
     var unassigned: Int
     var mine: Int
     var open: Int
+    /// Open tickets nobody replied to or took, and the rest of them; nil from an older server.
+    var new: Int?
+    var inProgress: Int?
     var pending: Int
     var onHold: Int
     var solved: Int
     var spam: Int
     var views: [String: Int]
+    /// Tickets in each of the workspace's own statuses, by its id, finished ones included.
+    var custom: [String: Int] = [:]
     /// Open and unassigned tickets per team the caller can see, and summed over the caller's teams.
     var teams: [String: TeamCount] = [:]
     var myTeams: TeamCount?
     /// The folders of each ticket inbox (reply address) with tickets the caller can see, for an
     /// inbox shown as a section of its own; an address without such tickets is left out.
     var mailboxes: [String: MailboxCount] = [:]
+    /// The rows that mix statuses, by status: `ticket_folder:mine`, `mailbox:<id>:unassigned`… to a
+    /// step's name or an own status's id to how many; nil from an older server (`InboxScope.statusKey`).
+    var states: [String: [String: Int]]?
 
+    /// One team's tabs, `pending` with on hold.
     struct TeamCount: Codable, Hashable, Sendable {
         var open: Int
         var unassigned: Int
+        var new: Int?
+        var inProgress: Int?
+        var pending: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case open, unassigned, new, pending
+            case inProgress = "in_progress"
+        }
     }
 
     /// One inbox's folders, `pending` with on hold.
@@ -656,9 +700,14 @@ struct TicketCounts: Codable, Hashable, Sendable {
         var unassigned = 0
         var mine = 0
         var open = 0
+        var new: Int?
+        var inProgress: Int?
         var pending = 0
 
-        enum CodingKeys: String, CodingKey { case unassigned, mine, open, pending }
+        enum CodingKeys: String, CodingKey {
+            case unassigned, mine, open, new, pending
+            case inProgress = "in_progress"
+        }
 
         init(unassigned: Int = 0, mine: Int = 0, open: Int = 0, pending: Int = 0) {
             self.unassigned = unassigned
@@ -672,12 +721,15 @@ struct TicketCounts: Codable, Hashable, Sendable {
             unassigned = c.lenient(Int.self, forKey: .unassigned) ?? 0
             mine = c.lenient(Int.self, forKey: .mine) ?? 0
             open = c.lenient(Int.self, forKey: .open) ?? 0
+            new = c.lenient(Int.self, forKey: .new)
+            inProgress = c.lenient(Int.self, forKey: .inProgress)
             pending = c.lenient(Int.self, forKey: .pending) ?? 0
         }
     }
 
     enum CodingKeys: String, CodingKey {
-        case unassigned, mine, open, pending, solved, spam, views, teams, mailboxes
+        case unassigned, mine, open, new, pending, solved, spam, views, teams, mailboxes, custom, states
+        case inProgress = "in_progress"
         case onHold = "on_hold"
         case myTeams = "my_teams"
     }
@@ -687,14 +739,18 @@ struct TicketCounts: Codable, Hashable, Sendable {
         unassigned = c.lenient(Int.self, forKey: .unassigned) ?? 0
         mine = c.lenient(Int.self, forKey: .mine) ?? 0
         open = c.lenient(Int.self, forKey: .open) ?? 0
+        new = c.lenient(Int.self, forKey: .new)
+        inProgress = c.lenient(Int.self, forKey: .inProgress)
         pending = c.lenient(Int.self, forKey: .pending) ?? 0
         onHold = c.lenient(Int.self, forKey: .onHold) ?? 0
         solved = c.lenient(Int.self, forKey: .solved) ?? 0
         spam = c.lenient(Int.self, forKey: .spam) ?? 0
         views = c.lenient([String: Int].self, forKey: .views) ?? [:]
+        custom = c.lenient([String: Int].self, forKey: .custom) ?? [:]
         teams = c.lenient([String: TeamCount].self, forKey: .teams) ?? [:]
         myTeams = c.lenient(TeamCount.self, forKey: .myTeams)
         mailboxes = c.lenient([String: MailboxCount].self, forKey: .mailboxes) ?? [:]
+        states = c.lenient([String: [String: Int]].self, forKey: .states)
     }
 }
 
@@ -708,6 +764,8 @@ struct FieldFilter: Codable, Hashable, Sendable {
 /// saving a view from the app never drops what the web set.
 struct TicketFilters: Codable, Hashable, Sendable {
     var status: [String]?
+    /// Steps (`new`, `in_progress`, `pending`…) and ids of the workspace's own statuses: tickets in any of them.
+    var state: [String]?
     var priority: [String]?
     var severity: [String]?
     var assignee: String?
@@ -738,7 +796,7 @@ struct TicketFilters: Codable, Hashable, Sendable {
     var channelNot: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case status, priority, severity, assignee, tag, channel, q, fields, untagged
+        case status, state, priority, severity, assignee, tag, channel, q, fields, untagged
         case teamID = "team_id"
         case mailboxID = "mailbox_id"
         case receivedAt = "received_at"

@@ -11,6 +11,8 @@ export function ticket(over: Partial<Ticket> = {}): Ticket {
     number: 1,
     subject: "Hello",
     status: "open",
+    progress: "in_progress",
+    custom_status: null,
     priority: "normal",
     severity: null,
     channel: "email",

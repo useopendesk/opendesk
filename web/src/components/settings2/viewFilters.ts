@@ -3,7 +3,8 @@
 // TicketFilters (contracts/api.md): tag / tag_not / untagged, team_id / team_not,
 // mailbox_id / mailbox_not, channel / channel_not.
 
-import type { Channel, TicketFilters } from "@/lib/api/types";
+import { isState, stateOrder, stateStatus, statusOrder } from "@/components/indicators";
+import type { Channel, StateFilter, TicketFilters, TicketState } from "@/lib/api/types";
 
 export type FilterOp = "is" | "not" | "empty";
 export type OpField = "tag" | "team" | "mailbox" | "channel";
@@ -92,10 +93,26 @@ export function withOp(f: TicketFilters, field: OpField, op: FilterOp): TicketFi
   }
 }
 
+/** The states and own statuses a view lists, whichever key says so: status open is new and in progress. */
+export function pickedStates(f: TicketFilters): StateFilter[] {
+  const states = f.status?.length ? stateOrder.filter((s) => f.status!.includes(stateStatus(s))) : undefined;
+  if (!f.state?.length) return states ?? [];
+  return states ? f.state.filter((s) => !isState(s) || states.includes(s)) : f.state;
+}
+
+/** f listing these states and own statuses: under status where whole statuses say it, else under state. */
+export function withStates(f: TicketFilters, picked: StateFilter[]): TicketFilters {
+  const out = { ...f, status: undefined, state: undefined };
+  if (!picked.length) return out;
+  const whole = picked.every(isState) && picked.includes("new") === picked.includes("in_progress");
+  return whole ? { ...out, status: statusOrder.filter((s) => picked.some((p) => stateStatus(p as TicketState) === s)) } : { ...out, state: picked };
+}
+
 /** The filters a view is saved with: only the keys that are set. */
 export function cleanFilters(f: TicketFilters): TicketFilters {
   const out: TicketFilters = {};
   if (f.status?.length) out.status = f.status;
+  if (f.state?.length) out.state = f.state;
   if (f.priority?.length) out.priority = f.priority;
   if (f.severity?.length) out.severity = f.severity;
   if (f.assignee) out.assignee = f.assignee;

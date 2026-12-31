@@ -213,7 +213,7 @@ struct KBDraftSheet: View {
                     .foregroundStyle(Theme.fg3)
                 }
                 Spacer(minLength: 4)
-                StatusIcon(status: ticket.status)
+                TicketStatusIcon(ticket: ticket)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

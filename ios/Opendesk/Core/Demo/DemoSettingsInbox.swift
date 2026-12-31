@@ -196,6 +196,7 @@ extension DemoBackend {
     /// The answer (nil inside for 204), or nil when the route isn't this group's.
     func inboxSettingsRoutes(_ call: Call, in ws: inout DemoWorkspace) throws -> Data?? {
         if !ws.settings.inbox.applied { applyInboxSettings(&ws) }
+        if let answer = try statusRoutes(call, in: &ws) { return answer }
         if let answer = try labelRoutes(call, in: &ws) { return answer }
         if let answer = try fieldRoutes(call, in: &ws) { return answer }
         if let answer = try assignmentRoutes(call, in: &ws) { return answer }
@@ -205,6 +206,7 @@ extension DemoBackend {
 
     private func applyInboxSettings(_ ws: inout DemoWorkspace) {
         ws.settings.inbox.applied = true
+        seedStatuses(&ws)
         for index in ws.tags.indices {
             if let group = ws.settings.inbox.startingGroups[ws.tags[index].id] { ws.tags[index].groupID = group }
         }
@@ -219,6 +221,80 @@ extension DemoBackend {
     }
 
     private func number(_ value: Int) -> JSONValue { .number(Double(value)) }
+
+    // MARK: Statuses
+
+    /// Margin's own statuses, with a few tickets already in them.
+    private func seedStatuses(_ ws: inout DemoWorkspace) {
+        guard ws.id == world.workspaces.first?.id else { return }
+        let seed: [(TicketState, String, String)] = [
+            (.new, "Needs a second look", "orange"), (.inProgress, "With engineering", "violet"),
+            (.pending, "Waiting for documents", "amber"), (.onHold, "Waiting for release", "blue"),
+        ]
+        ws.statuses = seed.enumerated().map { offset, row in
+            OwnStatus(id: demoID(.made, 7001 + offset), state: row.0, name: row.1, color: row.2, position: 0)
+        }
+        for status in ws.statuses where status.state != .new {
+            if let index = ws.tickets.firstIndex(where: { !$0.spam && $0.state == status.state }) { ws.tickets[index].customStatus = status.ref }
+        }
+    }
+
+    private func orderedStatuses(_ ws: DemoWorkspace) -> [OwnStatus] {
+        TicketState.allCases.flatMap { state in ws.statuses.filter { $0.state == state }.sorted { $0.position < $1.position } }
+    }
+
+    private func statusRoutes(_ call: Call, in ws: inout DemoWorkspace) throws -> Data?? {
+        guard call.path.first == "ticket-statuses" else { return nil }
+        if call.match("GET", "ticket-statuses") != nil { return .some(encode(ListBody(data: orderedStatuses(ws)))) }
+        try requireAdmin(ws)
+        func checked(_ raw: String?, except id: String? = nil) throws -> String {
+            let name = (raw ?? "").trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty, name.count <= 40 else { throw invalid("Give the status a name of up to 40 characters.") }
+            guard !ws.statuses.contains(where: { $0.id != id && $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+                throw Failure(status: 409, code: "name_taken", detail: "Another status already has this name.")
+            }
+            return name
+        }
+        if call.match("POST", "ticket-statuses") != nil {
+            guard let state = call.string("state").flatMap(TicketState.init(rawValue:)) else { throw invalid("Pick the step the status sits under.") }
+            let position = (ws.statuses.filter { $0.state == state }.map(\.position).max() ?? -1) + 1
+            let status = OwnStatus(id: made(), state: state, name: try checked(call.string("name")), color: call.string("color"), position: position)
+            ws.statuses.append(status)
+            publish("ticket_status.created", ["ticket_status": DemoSeed.json(status)], in: &ws)
+            return .some(encode(status))
+        }
+        if call.match("POST", "ticket-statuses/reorder") != nil {
+            let ids = call.body["ids"]?.array?.compactMap(\.string) ?? []
+            for (position, id) in ids.enumerated() {
+                guard let index = ws.statuses.firstIndex(where: { $0.id == id }), ws.statuses[index].position != position else { continue }
+                ws.statuses[index].position = position
+                publish("ticket_status.updated", ["ticket_status": DemoSeed.json(ws.statuses[index])], in: &ws)
+            }
+            return .some(encode(ListBody(data: orderedStatuses(ws))))
+        }
+        if let id = call.match("PATCH", "ticket-statuses/*")?.first {
+            guard let index = ws.statuses.firstIndex(where: { $0.id == id }) else { throw notFound("status") }
+            if let name = call.string("name") { ws.statuses[index].name = try checked(name, except: id) }
+            if let color = call.string("color") { ws.statuses[index].color = color }
+            let status = ws.statuses[index]
+            for ticket in ws.tickets.indices where ws.tickets[ticket].customStatus?.id == id { ws.tickets[ticket].customStatus = status.ref }
+            publish("ticket_status.updated", ["ticket_status": DemoSeed.json(status)], in: &ws)
+            return .some(encode(status))
+        }
+        if let id = call.match("DELETE", "ticket-statuses/*")?.first {
+            guard let index = ws.statuses.firstIndex(where: { $0.id == id }) else { throw notFound("status") }
+            let state = ws.statuses.remove(at: index).state.rawValue
+            for ticket in ws.tickets.indices where ws.tickets[ticket].customStatus?.id == id { ws.tickets[ticket].customStatus = nil }
+            for view in ws.views.indices {
+                guard let picked = ws.views[view].filters?.state else { continue }
+                var seen = Set<String>()
+                ws.views[view].filters?.state = picked.map { $0 == id ? state : $0 }.filter { seen.insert($0).inserted }
+            }
+            publish("ticket_status.deleted", ["ticket_status_id": .string(id)], in: &ws)
+            return .some(nil)
+        }
+        return nil
+    }
 
     // MARK: Labels
 

@@ -45,10 +45,11 @@ struct ActivityPhrasing {
     let directory: DirectoryStore
     let me: String?
     let contactName: String
+    var display = StatusDisplay(nil)
 
     func symbol(_ activity: Activity) -> String {
         switch activity.type {
-        case "status_changed": "circle.dashed"
+        case "status_changed", "state_changed": "circle.dashed"
         case "priority_changed": "chart.bar"
         case "severity_changed": "exclamationmark.triangle"
         case "assigned": "person.crop.circle"
@@ -79,10 +80,17 @@ struct ActivityPhrasing {
             let score = activity.data["score"]?.int ?? 0
             return score >= 4 ? .green : score == 3 ? .amber : .red
         case "ai_handoff": return .amber
-        case "status_changed":
-            return activity.data["to"]?.string.flatMap(TicketStatus.init(rawValue:)).map(\.tone)
+        case "status_changed", "state_changed": return status(in: activity.data)?.tone
         default: return nil
         }
+    }
+
+    /// The status a change moved the ticket to: the workspace's own as it was called then, else the built-in one.
+    private func status(in data: [String: JSONValue]) -> (name: String, tone: Tone)? {
+        if let own = data["to_custom"], let name = own["name"]?.string { return (name, Tone(label: own["color"]?.string)) }
+        guard let to = data["to"]?.string else { return nil }
+        if let state = TicketState(rawValue: to) { return (display.title(state), display.tone(state)) }
+        return TicketStatus(rawValue: to).map { (display.title($0), $0.tone) }
     }
 
     private func who(_ activity: Activity) -> String {
@@ -149,8 +157,8 @@ struct ActivityPhrasing {
         let who = who(activity)
         let data = activity.data
         switch activity.type {
-        case "status_changed":
-            let to = data["to"]?.string.flatMap(TicketStatus.init(rawValue:))?.title ?? "updated"
+        case "status_changed", "state_changed":
+            let to = status(in: data)?.name ?? "updated"
             switch data["reason"]?.string {
             case "sender_unverified": return line([("Status kept at ", false), (to, true), (": the reply failed sender verification", false)])
             case "thread_replied": return line([("An answer in a side conversation opened this ticket again", false)])

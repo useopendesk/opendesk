@@ -182,8 +182,8 @@ final class Router {
             // The link's folder or view becomes the list behind the ticket, as on the web.
             if let scope { env.inbox.setScope(scope) }
             show(.tickets, [.ticket(TicketRoute(id: id))])
-        case let .scope(scope):
-            env.inbox.setScope(scope)
+        case let .scope(scope, states):
+            env.inbox.setScope(scope, states: states)
             show(.tickets, [])
         case .notifications:
             tab = .notifications

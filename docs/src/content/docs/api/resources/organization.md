@@ -30,6 +30,7 @@ type View = {
   section_icon: View["icon"]; // its section's icon, the same on every view of the section; null: none
   filters: {
     status?: TicketStatus[];
+    state?: string[]; // new, in_progress, pending, on_hold, solved, closed, and ids of your own statuses
     priority?: Priority[];
     assignee?: "me" | "none" | string;
     team_id?: string;

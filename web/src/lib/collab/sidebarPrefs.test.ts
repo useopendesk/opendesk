@@ -182,10 +182,10 @@ describe("numbers beside rows", () => {
 
   it("reads a ticket row's numbers from the counts", () => {
     const counts: TicketCounts = {
-      unassigned: 4, mine: 2, open: 7, pending: 1, on_hold: 2, solved: 9, spam: 1,
+      unassigned: 4, mine: 2, open: 7, new: 3, in_progress: 4, pending: 1, on_hold: 2, solved: 9, spam: 1,
       views: { v: 5 },
-      teams: { t: { open: 6, unassigned: 3 } },
-      my_teams: { open: 8, unassigned: 4 },
+      teams: { t: { open: 6, unassigned: 3, new: 2 } },
+      my_teams: { open: 8, unassigned: 4, new: 2 },
       stats: {
         "ticket_folder:pending": { awaiting: 1, urgent: 0, overdue: 2 },
         "team:t": { awaiting: 2, urgent: 1, overdue: 0 },

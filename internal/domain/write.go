@@ -138,12 +138,14 @@ type NewTicket struct {
 	Subject     string
 	Channel     string
 	Status      string // default open
-	Priority    string // default normal
-	Severity    *string
-	MailboxID   *uuid.UUID
-	ContactID   *uuid.UUID
-	AssigneeID  *uuid.UUID
-	TeamID      *uuid.UUID
+	// Started is a ticket a person already works on as it is created: in progress, not new.
+	Started    bool
+	Priority   string // default normal
+	Severity   *string
+	MailboxID  *uuid.UUID
+	ContactID  *uuid.UUID
+	AssigneeID *uuid.UUID
+	TeamID     *uuid.UUID
 	// RequiredSkillIDs is the route's workspace-scoped expertise requirements.
 	RequiredSkillIDs []uuid.UUID
 	Custom           map[string]any
@@ -213,13 +215,14 @@ func CreateTicket(ctx context.Context, tx pgx.Tx, nt NewTicket) (Ticket, error) 
 	id := ids.New()
 	_, err = tx.Exec(ctx, `INSERT INTO tickets (id, workspace_id, number, subject, status, priority, channel,
 		mailbox_id, contact_id, assignee_id, team_id, custom, fields, severity,
-		brand_id, widget_id, origin_mailbox_id, received_at, page_url, routed, created_at, updated_at, last_message_at, solved_at, closed_at)
+		brand_id, widget_id, origin_mailbox_id, received_at, page_url, routed, created_at, updated_at, last_message_at, solved_at, closed_at, started_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,
 			COALESCE($21, now()), COALESCE($21, now()), COALESCE($21, now()),
 			CASE WHEN NOT $22 AND $5 IN ('solved', 'closed') THEN now() END,
-			CASE WHEN NOT $22 AND $5 = 'closed' THEN now() END)`,
+			CASE WHEN NOT $22 AND $5 = 'closed' THEN now() END,
+			CASE WHEN $23 THEN COALESCE($21, now()) END)`,
 		id, nt.WorkspaceID, number, subject, nt.Status, nt.Priority, nt.Channel, nt.MailboxID, nt.ContactID, nt.AssigneeID, nt.TeamID, nt.Custom, nt.Fields, nt.Severity,
-		brandID, nt.WidgetID, nt.OriginMailboxID, strings.ToLower(strings.TrimSpace(nt.ReceivedAt)), truncateRunes(nt.PageURL, 500), nt.Routed, created, nt.Imported)
+		brandID, nt.WidgetID, nt.OriginMailboxID, strings.ToLower(strings.TrimSpace(nt.ReceivedAt)), truncateRunes(nt.PageURL, 500), nt.Routed, created, nt.Imported, nt.Started)
 	if err != nil {
 		return Ticket{}, fmt.Errorf("insert ticket: %w", err)
 	}
@@ -347,12 +350,12 @@ func checkCanSend(ctx context.Context, tx pgx.Tx, wid uuid.UUID, mailbox *uuid.U
 // queues the email send and ticket triggers, all in tx.
 func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message, error) {
 	var channel, status string
-	var firstResponded *time.Time
+	var firstResponded, started *time.Time
 	var contactID, ticketMailbox *uuid.UUID
 	var brandID uuid.UUID
-	if err := tx.QueryRow(ctx, `SELECT channel, status, first_responded_at, contact_id, brand_id, mailbox_id FROM tickets
+	if err := tx.QueryRow(ctx, `SELECT channel, status, first_responded_at, started_at, contact_id, brand_id, mailbox_id FROM tickets
 		WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`, nm.WorkspaceID, nm.TicketID).
-		Scan(&channel, &status, &firstResponded, &contactID, &brandID, &ticketMailbox); err != nil {
+		Scan(&channel, &status, &firstResponded, &started, &contactID, &brandID, &ticketMailbox); err != nil {
 		return Message{}, fmt.Errorf("lock ticket: %w", err)
 	}
 	if nm.Imported {
@@ -435,7 +438,10 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 				newStatus = StatusOpen
 			}
 		}
-		setFirst := !customer && nm.AuthorType == "user" && firstResponded == nil
+		person := !customer && nm.AuthorType == "user"
+		setFirst := person && firstResponded == nil
+		// A person's answer starts the ticket: an open one is no longer new.
+		setStarted := person && started == nil
 		_, err := tx.Exec(ctx, `UPDATE tickets SET last_message_at = CASE WHEN $8 THEN GREATEST(last_message_at, $3) ELSE $3 END, last_message_preview = $4,
 			message_count = message_count + 1, updated_at = CASE WHEN $8 THEN GREATEST(updated_at, $3) ELSE now() END,
 			last_customer_message_at = CASE WHEN $5 THEN $3 ELSE last_customer_message_at END,
@@ -443,8 +449,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 			unanswered_count = CASE WHEN $5 THEN unanswered_count + 1 ELSE 0 END,
 			status = $6, solved_at = CASE WHEN $6 = 'open' THEN NULL ELSE solved_at END,
 			snoozed_until = CASE WHEN $6 = 'on_hold' THEN snoozed_until ELSE NULL END,
-			first_responded_at = CASE WHEN $7 THEN $3 ELSE first_responded_at END
-			WHERE workspace_id = $1 AND id = $2`, nm.WorkspaceID, nm.TicketID, nm.CreatedAt, preview, customer, newStatus, setFirst, nm.Imported)
+			first_responded_at = CASE WHEN $7 THEN $3 ELSE first_responded_at END,
+			started_at = CASE WHEN $9 THEN $3 ELSE started_at END
+			WHERE workspace_id = $1 AND id = $2`, nm.WorkspaceID, nm.TicketID, nm.CreatedAt, preview, customer, newStatus, setFirst, nm.Imported, setStarted)
 		if err != nil {
 			return Message{}, fmt.Errorf("update ticket: %w", err)
 		}
@@ -467,6 +474,9 @@ func AddMessage(ctx context.Context, tx pgx.Tx, jc Jobs, nm NewMessage) (Message
 		}
 		if setFirst {
 			changes = append(changes, "first_responded_at")
+		}
+		if setStarted && newStatus == StatusOpen {
+			changes = append(changes, "progress")
 		}
 	} else if !nm.Imported {
 		if _, err := tx.Exec(ctx, `UPDATE tickets SET updated_at = now() WHERE workspace_id = $1 AND id = $2`, nm.WorkspaceID, nm.TicketID); err != nil {

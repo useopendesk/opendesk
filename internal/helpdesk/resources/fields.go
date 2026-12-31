@@ -408,7 +408,7 @@ func registerCustomFields(d *deps.Deps, api huma.API) {
 			}
 			var out []domain.CustomField
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
-				moved, err := reorder(ctx, tx, p.WorkspaceID, "custom_fields", "entity", in.Body.Entity, in.Body.IDs, "custom field")
+				moved, err := reorder(ctx, tx, p.WorkspaceID, "custom_fields", "entity", in.Body.Entity, in.Body.IDs, "custom fields")
 				if err != nil {
 					return err
 				}

@@ -5,7 +5,8 @@ import type { TicketCounts } from "./api/types";
 import { COUNTS_WAIT_MS, openingTab } from "./openingTab";
 import { qk } from "./queries";
 
-const counts = (unassigned: number, open: number) => ({ teams: { t1: { unassigned, open } }, my_teams: { unassigned, open } }) as unknown as TicketCounts;
+const counts = (unassigned: number, open: number, fresh = 0) =>
+  ({ teams: { t1: { unassigned, open, new: fresh } }, my_teams: { unassigned, open, new: fresh } }) as unknown as TicketCounts;
 let qc: QueryClient;
 
 beforeEach(() => {
@@ -19,11 +20,12 @@ afterEach(() => {
 
 describe("openingTab", () => {
   it.each([
-    [0, 3, "open"],
-    [2, 5, "unassigned"],
-    [0, 0, "unassigned"],
-  ])("with %i unassigned and %i open, a team and My teams open on %s", async (unassigned, open, tab) => {
-    vi.spyOn(api.tickets, "counts").mockResolvedValue(counts(unassigned, open));
+    [0, 3, 1, "new"],
+    [0, 3, 0, "in_progress"],
+    [2, 5, 1, "unassigned"],
+    [0, 0, 0, "unassigned"],
+  ])("with %i unassigned and %i open, %i of them new, a team and My teams open on %s", async (unassigned, open, fresh, tab) => {
+    vi.spyOn(api.tickets, "counts").mockResolvedValue(counts(unassigned, open, fresh));
     expect(await openingTab(qc, "t1")).toBe(tab);
     expect(await openingTab(qc, "mine")).toBe(tab);
   });
@@ -46,6 +48,6 @@ describe("openingTab", () => {
     answer(counts(0, 3));
     await vi.advanceTimersByTimeAsync(0);
     expect(qc.getQueryData(qk.counts)).toBeTruthy();
-    expect(await openingTab(qc, "t1")).toBe("open");
+    expect(await openingTab(qc, "t1")).toBe("in_progress");
   });
 });

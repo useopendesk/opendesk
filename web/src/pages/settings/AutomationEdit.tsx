@@ -22,7 +22,7 @@ import {
   TriggerIcon,
   priorityItems,
   severityItems,
-  statusItems,
+  useStatusItems,
   triggerItems,
   useMailboxItems,
   useMemberItems,
@@ -589,6 +589,8 @@ function ActionRow({
   const members = useMemberItems();
   const teams = useTeamItems();
   const mailboxes = useMailboxItems();
+  // Open alone keeps a ticket new or in progress; it is offered where an automation already says it.
+  const statuses = useStatusItems(a.value === "open");
   const { t: tt } = useTranslation("settingsTeams");
   const rich = a.type === "send_reply" || a.type === "add_note";
   const set = (value: string) => onChange({ ...a, value });
@@ -600,7 +602,7 @@ function ActionRow({
     case "set_status":
       control = (
         <SinglePick
-          items={statusItems()}
+          items={statuses}
           value={a.value}
           onChange={set}
           placeholder={ts("edit.chooseStatus")}

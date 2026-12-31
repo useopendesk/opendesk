@@ -14,7 +14,7 @@ import { lazy, Suspense, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Section } from "@/app/sidebarParts";
 import { SpaceRowMenu } from "@/components/spaces/SpaceRowMenu";
-import { buildRow, NavItemRow, useMailLocation, useRowLabels } from "@/components/spaces/rows";
+import { buildRow, NavItemRow, useMailLocation, useRowLabels, WithStatuses } from "@/components/spaces/rows";
 import { useWaitingFor } from "@/components/tickets/useUrgentChats";
 import { toast } from "@/components/ui/toast";
 import { MenuItem } from "@/components/ui/menu";
@@ -135,8 +135,9 @@ export function OwnSection({ section, first, rail }: { section: SidebarSection; 
     if (!model) return null;
     const name = item.name || model.label;
     return (
+      <WithStatuses key={k} model={model} place={`section:${section.id}`} rail={rail} name={name}>
+      {(yields) => (
       <SidebarRow
-        key={k}
         id={`${key}|${k}`}
         source={source}
         label={name}
@@ -158,6 +159,7 @@ export function OwnSection({ section, first, rail }: { section: SidebarSection; 
           label={item.name}
           emoji={item.icon}
           place={`section:${section.id}`}
+          yields={yields}
           menu={(row) => (
             <SpaceRowMenu spaces={[space]} space={space} item={item} model={model} put={put} onRename={() => undefined} rail={rail} label={name} sidebar>
               {row}
@@ -165,6 +167,8 @@ export function OwnSection({ section, first, rail }: { section: SidebarSection; 
           )}
         />
       </SidebarRow>
+      )}
+      </WithStatuses>
     );
   });
   const shown = rows.filter(Boolean);

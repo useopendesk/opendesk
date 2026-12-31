@@ -8,7 +8,8 @@ import { relLong, relShort, fullDate } from "@/lib/format";
 import { ease } from "@/lib/motion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ChannelIcon, channelLabel, PriorityIcon, SeverityChip, severityLabel, SlaPill, slaAtRisk, slaState, StatusIcon } from "./bits";
+import { ChannelIcon, channelLabel, PriorityIcon, SeverityChip, severityLabel, SlaPill, slaAtRisk, slaState } from "./bits";
+import { TicketStatusIcon, TicketStatusPill } from "./status";
 import { useDisplay } from "./fields";
 import { SetByOllie, useOllieNote } from "./ollie";
 import { aiDecisions } from "@/lib/decisions";
@@ -34,6 +35,8 @@ export type RowProps = {
   compact: boolean;
   /** Hide the assignee (a folder where everyone is the same person). */
   hideAssignee?: boolean;
+  /** The list is one status: rows name theirs only when it is one of the workspace's own. */
+  oneStatus?: boolean;
   /** Arrived live after the list was shown: tint it briefly. */
   fresh?: boolean;
   /** The ticket in this list, as a link: a right click, a Ctrl/Cmd or middle click open it in a new tab. */
@@ -132,7 +135,7 @@ function QuickButton({ label, shortcut, onClick, children }: { label: string; sh
 }
 
 const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
-  { ticket: t, active, focused, selected, selecting, compact, hideAssignee, fresh, href, onOpen, onToggle, onHover, onQuick },
+  { ticket: t, active, focused, selected, selecting, compact, hideAssignee, oneStatus, fresh, href, onOpen, onToggle, onHover, onQuick },
   ref,
 ) {
   const { t: tr } = useTranslation("inbox");
@@ -197,9 +200,9 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
   // Status, swapped for a checkbox on hover or while selecting.
   const statusSlot = (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
-      <Tooltip content={display.status(t.status)}>
+      <Tooltip content={display.of(t).label}>
         <span className={cn("flex transition-opacity duration-100", showCheck ? "opacity-0" : "md:group-hover:opacity-0")}>
-          <StatusIcon status={t.status} />
+          <TicketStatusIcon ticket={t} />
         </span>
       </Tooltip>
       <span
@@ -212,6 +215,9 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
       </span>
     </span>
   );
+
+  // The status in words, so a list says at a glance what is new and what someone is on.
+  const namesStatus = !oneStatus || !!t.custom_status;
 
   // Every row shows its priority in the same slot, so the column lines up.
   const prioritySlot = (
@@ -342,6 +348,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
               {wait && <Labels labels={t.tags} className="ms-auto ps-1" />}
             </div>
             <div className="mt-1 flex items-center gap-1.5">
+              {namesStatus && <TicketStatusPill ticket={t} className="h-[17px] max-w-[160px]" />}
               <span className={cn("min-w-0 flex-1 truncate text-xs", urgent ? "text-fg-2" : "text-fg-3")} dir="auto" data-ph-mask>
                 {botLast && (
                   <>
@@ -395,6 +402,11 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
             </span>
             {received && <span className="flex max-w-[180px] shrink-0">{received}</span>}
           </span>
+          {namesStatus && (
+            <span className="flex w-[116px] shrink-0">
+              <TicketStatusPill ticket={t} className="max-w-full" />
+            </span>
+          )}
           {end}
         </div>
       )}

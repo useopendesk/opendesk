@@ -6,14 +6,20 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { i18n } from "@/i18n";
-import type { Channel, Priority, Sentiment, Severity, TicketStatus } from "@/lib/api/types";
+import type { Channel, Priority, Sentiment, Severity, Ticket, TicketState, TicketStatus } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { minutes } from "@/lib/format";
 import { channelTone, isTone, priorityTone, sentimentTone, severityTone, statusTone, tone, toneVar, type Tone } from "@/lib/tones";
 import { Tooltip } from "@/components/ui/tooltip";
 
-export const statusLabel = (value: TicketStatus) => i18n.t(`indicators:status.${value}`);
+export const statusLabel = (value: TicketStatus | TicketState) => i18n.t(`indicators:status.${value}`);
 export const statusOrder: TicketStatus[] = ["open", "pending", "on_hold", "solved", "closed"];
+/** Where a ticket can be, in menu order: the statuses with open split into new and in progress. */
+export const stateOrder: TicketState[] = ["new", "in_progress", "pending", "on_hold", "solved", "closed"];
+export const isState = (v: unknown): v is TicketState => stateOrder.includes(v as TicketState);
+export const stateOf = (t: Pick<Ticket, "status" | "progress">): TicketState => (t.status === "open" ? (t.progress ?? "in_progress") : t.status);
+/** The status of the tickets in a state. */
+export const stateStatus = (s: TicketState): TicketStatus => (s === "new" || s === "in_progress" ? "open" : s);
 export const priorityLabel = (value: Priority) => i18n.t(`indicators:priority.${value}`);
 export const priorityOrder: Priority[] = ["urgent", "high", "normal", "low"];
 export const severityLabel = (value: Severity) => i18n.t(`indicators:severity.${value}`);
@@ -55,15 +61,22 @@ function Glyph({ k, label, className, children }: { k: string; label: string; cl
 
 // Status: rings that fill as the ticket moves along, in the status tone.
 
-export function StatusIcon({ status, className }: { status: TicketStatus; className?: string }) {
+/** `label` and `hue` carry the workspace's own name and colour for it. */
+export function StatusIcon({ status, className, label, hue }: { status: TicketStatus | TicketState; className?: string; label?: string; hue?: string | null }) {
   useTranslation("indicators");
-  const c = toneVar(statusTone[status]);
+  const c = toneVar(isTone(hue) ? hue : statusTone[status]);
   return (
-    <Glyph k={status} label={statusLabel(status)} className={className}>
-      {status === "open" && (
+    <Glyph k={status} label={label ?? statusLabel(status)} className={className}>
+      {(status === "open" || status === "new") && (
         <>
           <circle cx="8" cy="8" r="5.75" stroke={c} strokeWidth={SW} />
           <circle cx="8" cy="8" r="2.25" fill={c} />
+        </>
+      )}
+      {status === "in_progress" && (
+        <>
+          <circle cx="8" cy="8" r="5.75" stroke={c} strokeWidth={SW} />
+          <path d="M8 8V4.25A3.75 3.75 0 1 1 4.25 8z" fill={c} />
         </>
       )}
       {status === "pending" && (
@@ -101,12 +114,12 @@ export function SpamIcon({ className }: { className?: string }) {
 }
 
 /** `label` and `hue` carry the workspace's display overrides (status_labels). */
-export function StatusPill({ status, className, label, hue }: { status: TicketStatus; className?: string; label?: string; hue?: string | null }) {
+export function StatusPill({ status, className, label, hue }: { status: TicketStatus | TicketState; className?: string; label?: string; hue?: string | null }) {
   useTranslation("indicators");
   return (
-    <span className={cn("inline-flex h-[19px] shrink-0 items-center gap-1 rounded-sm ps-1 pe-1.5 text-[10.5px] font-medium", tone[isTone(hue) ? hue : statusTone[status]].chip, className)}>
-      <StatusIcon status={status} className="size-3" />
-      {label || statusLabel(status)}
+    <span className={cn("inline-flex h-[19px] max-w-[180px] shrink-0 items-center gap-1 rounded-sm ps-1 pe-1.5 text-[10.5px] font-medium", tone[isTone(hue) ? hue : statusTone[status]].chip, className)}>
+      <StatusIcon status={status} hue={hue} className="size-3 shrink-0" />
+      <span className="truncate">{label || statusLabel(status)}</span>
     </span>
   );
 }

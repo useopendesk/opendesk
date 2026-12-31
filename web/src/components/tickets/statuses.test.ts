@@ -3,9 +3,11 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { q } from "@/lib/queries";
 import { afterEach, describe, expect, it } from "vitest";
-import { hideableStatus } from "@/components/settings2/DisplayOverrides";
 import { i18n, loadAgentCatalogs } from "@/i18n";
-import { useDisplay, finishVerb, finishWords, offeredStatuses } from "./fields";
+import { ticket } from "@/lib/test/fixtures";
+import { stateMatches } from "@/lib/ticketCache";
+import type { OwnStatus } from "@/lib/api/types";
+import { useDisplay, finishVerb, finishWords, offeredStatuses, restoreStatus, statusChoices, statusPatch } from "./fields";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -43,13 +45,6 @@ describe("hidden statuses", () => {
     }
   });
 
-  it("never lets open or solved be hidden", () => {
-    expect(hideableStatus("open", {})).toBe("never");
-    expect(hideableStatus("pending", {})).toBe(true);
-    expect(hideableStatus("closed", { solved: { hidden: true } })).toBe(true);
-    expect(hideableStatus("solved", { closed: { hidden: true } })).toBe("never");
-    expect(hideableStatus("solved", {})).toBe("never");
-  });
 });
 
 describe("the finishing action's words", () => {
@@ -105,5 +100,36 @@ describe("the finishing action's words", () => {
     expect(finishWords(prod).button()).toBe("Fermer");
     expect(finishWords(prod).toast(42)).toBe("#42 fermé");
     expect(finishWords(undefined).button()).toBe("Résoudre");
+  });
+});
+
+describe("the workspace's own statuses", () => {
+  const own: OwnStatus[] = [
+    { id: "parts", state: "on_hold", name: "Waiting for parts", color: "purple", position: 1 },
+    { id: "vendor", state: "on_hold", name: "With the vendor", color: "pink", position: 0 },
+    { id: "eng", state: "in_progress", name: "With engineering", color: "indigo", position: 0 },
+  ];
+  const choices = statusChoices({ new: { label: "Inbox", color: "orange" } }, own);
+
+  it("sit under the built-in status they count as, in their order", () => {
+    expect(choices.map((c) => c.label)).toEqual(["Inbox", "In progress", "With engineering", "Pending", "On hold", "With the vendor", "Waiting for parts", "Solved", "Closed"]);
+    expect(choices[0]).toMatchObject({ value: "new", state: "new", tone: "orange" });
+    expect(choices[2]).toMatchObject({ value: "eng", state: "in_progress", tone: "indigo" });
+  });
+
+  it("are picked with the status they belong to, and left by picking a built-in one", () => {
+    const patch = (value: string) => statusPatch(choices.find((c) => c.value === value)!);
+    expect(patch("eng")).toEqual({ status: "open", progress: "in_progress", custom_status_id: "eng" });
+    expect(patch("parts")).toEqual({ status: "on_hold", custom_status_id: "parts" });
+    expect(patch("on_hold")).toEqual({ status: "on_hold", custom_status_id: null });
+    expect(patch("new")).toEqual({ status: "open", progress: "new", custom_status_id: null });
+  });
+
+  it("come back on undo, and match filters by their state or their own id", () => {
+    const t = ticket({ status: "on_hold", progress: null, custom_status: own[0] });
+    expect(restoreStatus(t)).toEqual({ status: "on_hold", custom_status_id: "parts" });
+    expect(stateMatches(["on_hold"], t)).toBe(true);
+    expect(stateMatches(["parts"], t)).toBe(true);
+    expect(stateMatches(["vendor", "pending"], t)).toBe(false);
   });
 });

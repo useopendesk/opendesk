@@ -136,18 +136,24 @@ func SendsEmail(channel string) bool {
 }
 
 type Ticket struct {
-	ID        uuid.UUID   `json:"id"`
-	Number    int64       `json:"number"`
-	Alias     *string     `json:"alias" nullable:"true"`
-	Subject   string      `json:"subject"`
-	Status    string      `json:"status" enum:"open,pending,on_hold,solved,closed"`
-	Priority  string      `json:"priority" enum:"low,normal,high,urgent"`
-	Severity  *string     `json:"severity" enum:"sev1,sev2,sev3,sev4" nullable:"true"`
-	Channel   string      `json:"channel" enum:"email,chat,api,portal,phone,whatsapp"`
-	MailboxID *uuid.UUID  `json:"mailbox_id"`
-	Contact   *ContactRef `json:"contact"`
-	Assignee  *UserRef    `json:"assignee"`
-	TeamID    *uuid.UUID  `json:"team_id"`
+	ID      uuid.UUID `json:"id"`
+	Number  int64     `json:"number"`
+	Alias   *string   `json:"alias" nullable:"true"`
+	Subject string    `json:"subject"`
+	Status  string    `json:"status" enum:"open,pending,on_hold,solved,closed"`
+	// Progress splits open: new until a person starts on the ticket, then in_progress; nil in
+	// every other status (contracts/api.md "Ticket statuses").
+	Progress *string `json:"progress" enum:"new,in_progress" nullable:"true" doc:"Open tickets only: new until a person replies, takes the ticket or marks it, then in_progress"`
+	// CustomStatus is the workspace's own status the ticket is in, one of its state's; nil in the
+	// built-in one.
+	CustomStatus *TicketStatusRef `json:"custom_status" doc:"The workspace's own status the ticket is in, within its status and progress; null for the built-in one"`
+	Priority     string           `json:"priority" enum:"low,normal,high,urgent"`
+	Severity     *string          `json:"severity" enum:"sev1,sev2,sev3,sev4" nullable:"true"`
+	Channel      string           `json:"channel" enum:"email,chat,api,portal,phone,whatsapp"`
+	MailboxID    *uuid.UUID       `json:"mailbox_id"`
+	Contact      *ContactRef      `json:"contact"`
+	Assignee     *UserRef         `json:"assignee"`
+	TeamID       *uuid.UUID       `json:"team_id"`
 	// BrandID is the brand the customer reached; WidgetID the chat widget a chat started in.
 	BrandID  uuid.UUID  `json:"brand_id"`
 	WidgetID *uuid.UUID `json:"widget_id"`

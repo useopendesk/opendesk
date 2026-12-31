@@ -70,7 +70,7 @@ export const TAG_TONES: Tone[] = [...TONES];
 export const SERIES: Tone[] = ["blue", "violet", "teal", "amber", "pink", "green"];
 
 // Meaning.
-export const statusTone = { open: "blue", pending: "amber", on_hold: "violet", solved: "green", closed: "gray" } as const satisfies Record<string, Tone>;
+export const statusTone = { open: "blue", new: "blue", in_progress: "teal", pending: "amber", on_hold: "violet", solved: "green", closed: "gray" } as const satisfies Record<string, Tone>;
 export const priorityTone = { urgent: "red", high: "orange", normal: "blue", low: "gray" } as const satisfies Record<string, Tone>;
 export const severityTone = { sev1: "red", sev2: "orange", sev3: "amber", sev4: "gray" } as const satisfies Record<string, Tone>;
 export const channelTone = { email: "blue", chat: "teal", api: "violet", portal: "indigo", phone: "green", whatsapp: "lime" } as const satisfies Record<string, Tone>;

@@ -11,7 +11,7 @@ import { ACCOUNT_BOXES, accountName, buildFolderTree, flattenTree, folderWithRol
 import { useAllFolders, useCollab, useMailAccounts, useSidebarPrefs } from "@/lib/collab/hooks";
 import type { OwnRow } from "@/lib/collab/ownSectionsUi";
 import { hid, PAGES_PARTS, type BadgeKind, type MailBadge, type PagesPart, type TicketBadge } from "@/lib/collab/sidebarPrefs";
-import { folderById, useTicketFolders } from "@/lib/folders";
+import { folderById, useFolderName, useTicketFolders } from "@/lib/folders";
 import { q } from "@/lib/queries";
 import { groupViews, findSection } from "@/lib/viewSections";
 import { TeamDot, useTeamsCtx } from "@/components/tickets/teams";
@@ -37,7 +37,7 @@ export function ownRowOf(item: Pick<Item, "pin" | "row">): OwnRow | null {
 }
 
 export function useSidebarItems() {
-  const { t: tNav } = useTranslation("navigation");
+  const folderLabel = useFolderName();
   const { t } = useTranslation("collab");
   const { t: tShell } = useTranslation("shell");
   const ticketFolders = useTicketFolders();
@@ -86,7 +86,7 @@ export function useSidebarItems() {
           { key: "waiting_chats", label: t("customize.waitingChats"), icon: <span className="size-2 rounded-full bg-tone-red-solid" />, hideId: hid.waitingChats, note: t("customize.waitingChatsNote") },
           ...ticketFolders.map((f): Item => ({
             key: f.id,
-            label: tNav(f.labelKey),
+            label: folderLabel(f),
             icon: <Layers />,
             hideId: hid.ticketFolder(f.id),
             pin: { kind: "ticket_folder", id: f.id },
@@ -174,7 +174,7 @@ export function useSidebarItems() {
         return teams.team(p.id)?.name ?? null;
       case "ticket_folder": {
         const folder = folderById(p.id);
-        return folder ? tNav(folder.labelKey) : null;
+        return folder ? folderLabel(folder) : null;
       }
       default:
         return null;

@@ -544,10 +544,53 @@
     "requireTwoFactorOn": "Two-factor authentication is now required",
     "requireTwoFactorOff": "Two-factor authentication is no longer required"
   },
+  "statuses": {
+    "title": "Statuses",
+    "description": "The steps a ticket goes through. Rename the built-in ones, or add your own under any of them. A ticket in one of yours still counts as the status it sits under, so lists, SLAs, reports and the API keep working.",
+    "about": {
+      "new": "Nobody on the team has replied to it or taken it yet.",
+      "in_progress": "A teammate replied to it or took it.",
+      "pending": "Waiting for the customer to answer.",
+      "on_hold": "Waiting for something else. The SLA clock can pause here.",
+      "solved": "Done. It opens again when the customer writes back.",
+      "closed": "Finished for good. A new message opens a new ticket."
+    },
+    "builtIn": "Built-in",
+    "builtInHint": "Tickets start here when they reach this step",
+    "hidden": "Hidden from menus",
+    "add": "Add status",
+    "addTo": "Add a status under {{name}}",
+    "newName": "Name of the new status",
+    "nameOf": "Name of {{name}}",
+    "placeholder": "Waiting for parts",
+    "editAria": "Edit {{name}}",
+    "menu": {
+      "edit": "Edit",
+      "hide": "Hide from menus",
+      "show": "Show in menus",
+      "reset": "Reset to default",
+      "delete": "Delete"
+    },
+    "count_one": "{{count}} ticket",
+    "count_other": "{{count}} tickets",
+    "created": "Status “{{name}}” added",
+    "saved": "Status saved",
+    "deleted": "Status “{{name}}” deleted",
+    "duplicate": "Another status already has this name.",
+    "delete": {
+      "title": "Delete “{{name}}”?",
+      "moves_one": "{{count}} ticket in it moves to {{to}}. Automations and views that use it use {{to}} instead.",
+      "moves_other": "{{count}} tickets in it move to {{to}}. Automations and views that use it use {{to}} instead.",
+      "none": "No ticket is in it now. Automations and views that use it use {{to}} instead.",
+      "confirm": "Delete status"
+    }
+  },
   "display": {
     "title": "Statuses and priorities",
     "description": "Rename or recolour them for your team, and hide the statuses you don't use from the menus agents pick from. A ticket already in a hidden status keeps it; filters, automations and the API keep working as before.",
     "statuses": "Statuses",
+    "statusesHint": "Rename them, choose their colours and add your own.",
+    "statusesEdit": "Edit statuses",
     "priorities": "Priorities",
     "labelFor": "Name shown for {{name}}",
     "colourFor": "Colour for {{name}}",

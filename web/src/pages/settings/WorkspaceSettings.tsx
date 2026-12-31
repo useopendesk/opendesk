@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { DisplayOverridesEditor, type Overrides } from "@/components/settings2/DisplayOverrides";
 import { SettingsPage, Section, Row } from "@/components/layout";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
@@ -35,7 +35,7 @@ import { useBrands } from "@/components/settings2/teams";
 import { bareUrl, defaultHelpUrl, helpCenterHref } from "@/lib/helpCenter";
 import { api } from "@/lib/api/endpoints";
 import { isApiError } from "@/lib/api/client";
-import type { Priority, TicketStatus, Workspace, WorkspaceSettings as WS } from "@/lib/api/types";
+import type { Priority, Workspace, WorkspaceSettings as WS } from "@/lib/api/types";
 import { q, qk } from "@/lib/queries";
 import { atLeast, reloadSession, updateWorkspace, useRole, useSession } from "@/lib/session";
 import { LOCALE_NAMES, matchLocale, SUPPORTED } from "@/i18n";
@@ -43,7 +43,7 @@ import { sameJSON } from "@/lib/sameJSON";
 
 const NOTE_STATUSES = ["pending", "on_hold", "solved", "closed"] as const;
 
-type DisplaySettings = { status_labels?: Overrides<TicketStatus>; priority_labels?: Overrides<Priority>; send_and_finish_button?: boolean; severity_enabled?: boolean };
+type DisplaySettings = { priority_labels?: Overrides<Priority>; send_and_finish_button?: boolean; severity_enabled?: boolean };
 type Draft = {
   name: string;
   settings: Required<Pick<WS, "tickets_enabled" | "mail_enabled" | "pages_enabled" | "timezone" | "help_center_enabled" | "help_center_title" | "csat_enabled" | "gravatar" | "domain_logos" | "undo_send_seconds" | "undo_send_chat_seconds" | "chat_waiting_alerts" | "message_delete" | "collab_ticket_replies" | "collab_ticket_reply_to" | "agent_online_time" | "reports_team_members" | "snooze_hides" | "snooze_presets" | "ticket_number_in_subject" | "note_required_statuses">> & {
@@ -58,7 +58,6 @@ function toDraft(w: Workspace): Draft {
   const extra: DisplaySettings = w.settings;
   return {
     display: {
-      status_labels: extra.status_labels ?? {},
       priority_labels: extra.priority_labels ?? {},
       send_and_finish_button: extra.send_and_finish_button ?? false,
       severity_enabled: extra.severity_enabled ?? true,
@@ -193,8 +192,8 @@ export default function WorkspaceSettings() {
   const colorOk = !draft.settings.brand_color || hexRe.test(draft.settings.brand_color);
   // The workspace's help center is the default brand's.
   const helpUrl = defaultBrand ? helpCenterHref(defaultBrand) : defaultHelpUrl(ws.slug);
-  // Named the way the composer will say it with the statuses being edited: "Send and close" when solved is labelled Closed.
-  const finishButton = t("display.finishButton", { action: finishWords(draft.display.status_labels).sendTip() });
+  // Named the way the composer says it: "Send and close" when solved is labelled Closed.
+  const finishButton = t("display.finishButton", { action: finishWords(ws.settings.status_labels).sendTip() });
 
   return (
     <SettingsPage title={t("workspace.title")} description={t("workspace.description")}>
@@ -346,7 +345,7 @@ export default function WorkspaceSettings() {
             <MultiPick
               items={NOTE_STATUSES.map((status) => ({
                 value: status,
-                label: draft.display.status_labels[status]?.label || statusLabel(status),
+                label: ws.settings.status_labels?.[status]?.label || statusLabel(status),
                 icon: <StatusIcon status={status} />,
               }))}
               valueIcons={false}
@@ -486,10 +485,13 @@ export default function WorkspaceSettings() {
         </Section>
 
         <Section title={t("display.title")} description={t("display.description")}>
+          <Row label={t("display.statuses")} description={t("display.statusesHint")}>
+            <Link to="/settings/statuses" className={buttonVariants({ size: "sm" })}>
+              {t("display.statusesEdit")}
+            </Link>
+          </Row>
           <DisplayOverridesEditor
-            statuses={draft.display.status_labels}
             priorities={draft.display.priority_labels}
-            onStatuses={(v) => setDraft({ ...draft, display: { ...draft.display, status_labels: v } })}
             onPriorities={(v) => setDraft({ ...draft, display: { ...draft.display, priority_labels: v } })}
             disabled={!canEdit}
           />

@@ -229,7 +229,7 @@ struct HeroCards: View {
                     .foregroundStyle(Theme.fg2)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    StatusPill(status: .open)
+                    StatusPill(choice: StatusDisplay(nil).choice(.new))
                     TonePill(text: "Billing", tone: .blue)
                 }
                 .padding(.top, 2)

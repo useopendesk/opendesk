@@ -113,7 +113,8 @@ export function NavTip({ rail, label, children }: { rail: boolean; label: string
   );
 }
 
-export function Count({ n, rail }: { n: number | null | undefined; rail: boolean }) {
+/** `strong`: a count of tickets nobody has started on, tinted while there are any. */
+export function Count({ n, rail, strong }: { n: number | null | undefined; rail: boolean; strong?: boolean }) {
   if (n === null || n === undefined || rail) return null;
   // data-count: a row with a menu fades it for its ⋯ button (app.css .nav-row-menu).
   return (
@@ -122,7 +123,7 @@ export function Count({ n, rail }: { n: number | null | undefined; rail: boolean
         value={Math.min(n, 1000)}
         format={(v) => (v >= 1000 ? "999+" : String(Math.round(v)))}
         flash
-        className="mono text-[11px] text-fg-4 group-data-[status=active]:text-fg-2"
+        className={cn("mono text-[11px]", strong && n > 0 ? cn("rounded-full px-1.5 leading-4 font-medium", tone.blue.chip) : "text-fg-4 group-data-[status=active]:text-fg-2")}
       />
     </span>
   );

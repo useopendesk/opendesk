@@ -26,6 +26,10 @@ export {
   slaState,
   statusLabel,
   statusOrder,
+  stateOrder,
+  isState,
+  stateOf,
+  stateStatus,
 } from "@/components/indicators";
 
 export function TicketNumber({ n, className }: { n: number; className?: string }) {

@@ -23,7 +23,7 @@ func BadgeValue(v string) bool { return badgeValues[v] }
 // SidebarItemIDs are the ids of the row kinds with a fixed set, in a member's own sections
 // and in Spaces alike; the other row kinds (SidebarUUIDKinds) name a uuid.
 var SidebarItemIDs = map[string][]string{
-	"ticket_folder": {"unassigned", "mine", "open", "pending", "solved", "spam"},
+	"ticket_folder": {"unassigned", "mine", "open", "new", "in_progress", "pending", "solved", "spam"},
 	"box":           {"inbox", "shared", "assigned", "mentions", "drafts"},
 	"page":          {"contacts", "knowledge", "wiki", "reports"},
 }

@@ -66,6 +66,7 @@ export type ApplyContext = {
 const simpleLists: Record<string, { key: () => readonly unknown[]; field: string }> = {
   tag: { key: () => qk.tags, field: "tag" },
   tag_group: { key: () => qk.tagGroups, field: "tag_group" },
+  ticket_status: { key: () => qk.ticketStatuses, field: "ticket_status" },
   custom_field: { key: () => qk.customFields, field: "custom_field" },
   mailbox: { key: () => qk.mailboxes, field: "mailbox" },
   saved_reply: { key: () => qk.savedReplies, field: "saved_reply" },
@@ -637,6 +638,12 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
     if ((resource === "brand" || resource === "widget") && verb === "deleted") void qc.invalidateQueries({ queryKey: qk.ticketLists });
     // Records embed label names and colours, and field changes can clear stored values.
     if ((resource === "tag" || resource === "tag_group") && verb !== "created") void qc.invalidateQueries({ queryKey: qk.ticketLists });
+    // Tickets carry their status's name and colour; a deleted one leaves them in its state.
+    if (resource === "ticket_status" && verb !== "created") {
+      void qc.invalidateQueries({ queryKey: qk.ticketLists });
+      void qc.invalidateQueries({ queryKey: qk.of("tickets", "detail") });
+      refreshCounts(qc);
+    }
     if (resource === "tag_group") void qc.invalidateQueries({ queryKey: qk.tags });
     if (resource === "custom_field" && verb !== "created") {
       void qc.invalidateQueries({ queryKey: qk.ticketLists });

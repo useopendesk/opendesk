@@ -78,6 +78,17 @@ enum SpaceDestination: Hashable, Sendable {
     case path(String)
     /// An Everywhere list: of no workspace, it opens where you are.
     case everywhere(EverywhereList)
+
+    /// The ticket list it opens.
+    var inboxScope: InboxScope? {
+        switch self {
+        case let .folder(folder): return .folder(folder)
+        case let .path(path):
+            guard case let .scope(scope, _) = DeepLink.parse(path: path) else { return nil }
+            return scope
+        default: return nil
+        }
+    }
 }
 
 /// The person's Spaces (contracts/spaces.md): one list per user, the same in every workspace and
@@ -380,13 +391,13 @@ final class SpacesStore {
     private func perform(_ destination: SpaceDestination, env: AppEnvironment) {
         switch destination {
         case let .folder(folder):
-            env.inbox.setScope(.folder(folder))
+            env.inbox.setScope(.folder(folder), states: [])
             env.router.show(.tickets, [])
         case let .team(id):
-            env.inbox.setScope(.team(id, .unassigned))
+            env.inbox.setScope(.team(id, .unassigned), states: [])
             env.router.show(.tickets, [])
         case let .view(id):
-            env.inbox.setScope(.view(id))
+            env.inbox.setScope(.view(id), states: [])
             env.router.show(.tickets, [])
         case let .mailBox(box):
             openMail(MailScope(box: box), env: env)

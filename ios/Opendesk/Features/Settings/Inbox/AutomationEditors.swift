@@ -8,14 +8,16 @@ struct AutomationChoices {
     let tags: [Tag]
     let fields: [CustomField]
     let aiEnabled: Bool
+    let display: StatusDisplay
     let store: AutomationsStore
 
-    init(directory: DirectoryStore, store: AutomationsStore) {
+    init(directory: DirectoryStore, store: AutomationsStore, display: StatusDisplay) {
         teams = directory.teams
         members = directory.assignable
         tags = directory.tags
         fields = directory.fields
         aiEnabled = directory.ai.enabled
+        self.display = display
         self.store = store
     }
 
@@ -77,7 +79,7 @@ struct AutomationChoices {
     func valueOptions(_ condition: AutomationCondition) -> [InboxOption]? {
         if AutomationVocabulary.isPhraseOp(condition.op) { return nil }
         switch condition.field {
-        case "status": return TicketStatus.allCases.map { InboxOption(value: $0.rawValue, label: $0.title) }
+        case "status": return statusOptions(conditions: true)
         case "priority": return Priority.allCases.map { InboxOption(value: $0.rawValue, label: $0.title, tone: $0.tone) }
         case "severity": return Severity.allCases.map { InboxOption(value: $0.rawValue, label: $0.title, hint: $0.hint) } + [InboxOption(value: "none", label: "No severity")]
         case "channel": return Channel.allCases.map { InboxOption(value: $0.rawValue, label: $0.title) }
@@ -179,6 +181,16 @@ struct AutomationChoices {
         }
     }
 
+    /// The statuses a rule names: open as a whole, then each one. Setting closed is left out, as before.
+    private func statusOptions(conditions: Bool) -> [InboxOption] {
+        let open = InboxOption(value: TicketStatus.open.rawValue, label: display.title(TicketStatus.open), hint: display.tracksProgress ? "New and in progress" : nil, tone: .blue)
+        guard display.tracksProgress else {
+            return [open] + TicketStatus.allCases.filter { $0 != .open && (conditions || $0 != .closed) }.map { InboxOption(value: $0.rawValue, label: display.title($0), tone: $0.tone) }
+        }
+        let each = display.allChoices.filter { conditions || $0.value != TicketState.closed.rawValue }.map { InboxOption(value: $0.value, label: $0.label, tone: $0.tone) }
+        return [open] + each
+    }
+
     // MARK: Actions
 
     func actionOptions(current: String, trigger: AutomationTrigger) -> [InboxOption] {
@@ -195,7 +207,7 @@ struct AutomationChoices {
 
     func actionValueOptions(_ type: String) -> [InboxOption]? {
         switch type {
-        case "set_status": TicketStatus.allCases.filter { $0 != .closed }.map { InboxOption(value: $0.rawValue, label: $0.title) }
+        case "set_status": statusOptions(conditions: false)
         case "set_priority": Priority.allCases.map { InboxOption(value: $0.rawValue, label: $0.title, tone: $0.tone) }
         case "set_severity": Severity.allCases.map { InboxOption(value: $0.rawValue, label: $0.title, hint: $0.hint) }
         case "assign_user": memberOptions

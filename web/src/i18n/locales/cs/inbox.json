@@ -225,6 +225,14 @@
       "title": "Vše vyřízeno",
       "description": "Žádné otevřené konverzace. Zobrazí se zde, až zákazníci napíšou."
     },
+    "new": {
+      "title": "Nic nového",
+      "description": "Tiket je nový, dokud na něj někdo z týmu neodpoví nebo si ho nepřevezme. Nové se zobrazují zde."
+    },
+    "in_progress": {
+      "title": "Nic rozpracovaného",
+      "description": "Tikety se sem přesunou, jakmile na ně někdo z týmu odpoví nebo si je převezme."
+    },
     "pending": {
       "title": "Žádné čekající tikety",
       "description": "Stav „Čekající“ znamená, že jste odpověděli a čekáte na zákazníka. Jeho další zpráva vrátí tiket do stavu „Otevřený“."
@@ -292,6 +300,8 @@
     "team": {
       "unassigned": "Žádné nepřiřazené tikety v týmu {{team}}",
       "open": "Žádné otevřené tikety v týmu {{team}}",
+      "new": "Žádné nové tikety v týmu {{team}}",
+      "in_progress": "Žádné rozpracované tikety v týmu {{team}}",
       "pending": "Žádné čekající tikety v týmu {{team}}",
       "all": "V týmu {{team}} zatím nejsou žádné tikety",
       "description": "Nové konverzace se zde objeví, když je do tohoto týmu nasměruje adresa, widget nebo pravidlo směrování.",
@@ -1120,6 +1130,8 @@
     "tab": {
       "unassigned": "Nepřiřazené",
       "open": "Otevřené",
+      "new": "Nové",
+      "in_progress": "Rozpracované",
       "pending": "Čekající",
       "all": "Vše"
     }

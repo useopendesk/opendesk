@@ -75,8 +75,8 @@ struct TicketDetailsSheet: View {
             SectionLabel("Properties")
             Panel {
                 row("Status", sheet: .status) {
-                    StatusIcon(status: ticket.status, size: 13)
-                    Text(env.statusDisplay.title(ticket.status))
+                    TicketStatusIcon(ticket: ticket, size: 13)
+                    Text(env.statusDisplay.of(ticket).label)
                 }
                 Hairline(inset: 14)
                 row("Priority", sheet: .priority) {
@@ -585,6 +585,7 @@ struct TicketDetailsSheet: View {
 
 /// A compact ticket row for the customer's other tickets and merge targets.
 struct TicketMiniRow: View {
+    @Environment(AppEnvironment.self) private var env
     let ticket: Ticket
     var selected = false
     let action: () -> Void
@@ -592,14 +593,14 @@ struct TicketMiniRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                StatusIcon(status: ticket.status, size: 15)
+                TicketStatusIcon(ticket: ticket, size: 15)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ticket.displaySubject).font(ODFont.sans(14.5, weight: .medium)).foregroundStyle(Theme.fg).lineLimit(1)
                     HStack(spacing: 5) {
                         Text(verbatim: "#\(ticket.number)").font(ODFont.mono(11.5))
                         Text("·")
-                        Text(ticket.status.title)
+                        Text(env.statusDisplay.of(ticket).label)
                         Text("·")
                         Text(Format.relShort(ticket.lastMessageAt))
                     }

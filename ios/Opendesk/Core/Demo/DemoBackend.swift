@@ -420,6 +420,11 @@ actor DemoBackend {
 
     // MARK: Lists
 
+    /// Tickets by status: an own status's id, or the step's name.
+    func byStatus(_ tickets: [Ticket]) -> JSONValue {
+        .object(Dictionary(grouping: tickets) { $0.customStatus?.id ?? $0.state.rawValue }.mapValues { .number(Double($0.count)) })
+    }
+
     func counts(_ ws: DemoWorkspace) -> JSONValue {
         let live = ws.tickets.filter { !$0.spam }
         let openish = live.filter { [.open, .pending, .onHold].contains($0.status) }
@@ -429,6 +434,9 @@ actor DemoBackend {
             "unassigned": .number(Double(openish.filter { $0.assignee == nil }.count)),
             "mine": .number(Double(openish.filter { $0.assignee?.id == world.user.id }.count)),
             "open": .number(Double(live.filter { $0.status == .open }.count)),
+            "new": .number(Double(live.filter { $0.state == .new }.count)),
+            "in_progress": .number(Double(live.filter { $0.state == .inProgress }.count)),
+            "custom": .object(Dictionary(grouping: live.compactMap { $0.customStatus?.id }, by: { $0 }).mapValues { .number(Double($0.count)) }),
             "pending": .number(Double(live.filter { $0.status == .pending }.count)),
             "on_hold": .number(Double(live.filter { $0.status == .onHold }.count)),
             "solved": .number(Double(live.filter(\.status.isDone).count)),
@@ -442,6 +450,7 @@ actor DemoBackend {
         guard let filters = view.filters else { return [:] }
         var query: [String: String] = [:]
         if let status = filters.status { query["status"] = status.joined(separator: ",") }
+        if let state = filters.state { query["state"] = state.joined(separator: ",") }
         if let priority = filters.priority { query["priority"] = priority.joined(separator: ",") }
         if let severity = filters.severity { query["severity"] = severity.joined(separator: ",") }
         query["assignee"] = filters.assignee
@@ -464,6 +473,11 @@ actor DemoBackend {
         if let id = query["view_id"] {
             guard let view = ws.views.first(where: { $0.id == id }) else { return false }
             var merged = filters(of: view)
+            // A status or state asked for replaces both of the view's.
+            if query["status"] != nil || query["state"] != nil {
+                merged["status"] = nil
+                merged["state"] = nil
+            }
             for (key, value) in query where key != "view_id" && !["sort", "order", "limit", "cursor"].contains(key) { merged[key] = value }
             return matches(ticket, merged, in: ws)
         }
@@ -474,6 +488,7 @@ actor DemoBackend {
         func teamHit(_ values: Set<String>) -> Bool { self.teamHit(ticket, values, in: ws) }
         if query["spam"] == "true" { guard ticket.spam else { return false } } else if ticket.spam { return false }
         if let statuses = list("status"), !statuses.contains(ticket.status.rawValue) { return false }
+        if let states = list("state"), !states.contains(ticket.state.rawValue), !states.contains(ticket.customStatus?.id ?? "only:" + ticket.state.rawValue) { return false }
         if let priorities = list("priority"), !priorities.contains(ticket.priority.rawValue) { return false }
         if let severities = list("severity"), !severities.contains(ticket.severity?.rawValue ?? "none") { return false }
         if let assignee = query["assignee"], !assignee.isEmpty {
@@ -545,20 +560,31 @@ actor DemoBackend {
             return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(raw)) ?? (try? Date.ISO8601FormatStyle().parse(raw))
         }
 
-        if let raw = body["status"]?.string, let status = TicketStatus(rawValue: raw), status != ticket.status {
-            ticket.status = status
-            changes.append("status")
+        let own = body["custom_status_id"]?.string.flatMap { id in ws.statuses.first { $0.id == id } }
+        if let own {
+            ticket.move(to: own.state.status, progress: own.state.progress)
+            ticket.customStatus = own.ref
+        } else {
+            if let progress = body["progress"]?.string.flatMap(TicketProgress.init(rawValue:)) {
+                ticket.move(to: .open, progress: progress)
+            } else if let status = body["status"]?.string.flatMap(TicketStatus.init(rawValue:)), status != ticket.status {
+                ticket.move(to: status)
+            }
+            if body["custom_status_id"] == .null { ticket.customStatus = nil }
         }
+        if ticket.status != before.status { changes.append("status") }
         if let raw = body["snoozed_until"] {
             ticket.snoozedUntil = date(raw)
-            if ticket.snoozedUntil != nil, body["status"] == nil { ticket.status = .onHold }
+            if ticket.snoozedUntil != nil, body["status"] == nil, own == nil { ticket.move(to: .onHold) }
             changes.append("snoozed_until")
         }
         if ticket.status != .onHold { ticket.snoozedUntil = nil }
         if ticket.status != before.status {
             ticket.solvedAt = ticket.status.isDone ? now() : nil
             if !changes.contains("status") { changes.append("status") }
-            record("status_changed", ["from": .string(before.status.rawValue), "to": .string(ticket.status.rawValue)])
+            record("status_changed", moved(from: before, to: ticket, \.status.rawValue))
+        } else if ticket.state != before.state || ticket.customStatus?.id != before.customStatus?.id {
+            record("state_changed", moved(from: before, to: ticket, \.state.rawValue))
         }
         if let raw = body["priority"]?.string, let priority = Priority(rawValue: raw), priority != ticket.priority {
             ticket.priority = priority
@@ -578,6 +604,8 @@ actor DemoBackend {
             if assignee?.id != ticket.assignee?.id {
                 ticket.assignee = assignee
                 changes.append("assignee")
+                // Taking a new ticket starts it.
+                if assignee?.id == actor.user?.id, assignee != nil, ticket.state == .new, body["progress"] == nil { ticket.move(to: .open, progress: .inProgress) }
                 record("assigned", ["from": before.assignee.map(DemoSeed.json) ?? .null, "to": assignee.map(DemoSeed.json) ?? .null])
             }
         }
@@ -618,6 +646,8 @@ actor DemoBackend {
             ticket.custom["ai_suggestions"] = .object(suggestions)
         }
 
+        if ticket.progress != before.progress { changes.append("progress") }
+        if ticket.customStatus?.id != before.customStatus?.id { changes.append("custom_status_id") }
         ws.tickets[index] = ticket
         ws.activities[ticket.id, default: []] += activities
         guard !changes.isEmpty else { return }
@@ -625,6 +655,14 @@ actor DemoBackend {
         for activity in activities {
             publish("activity.created", ["ticket_id": .string(ticket.id), "activity": DemoSeed.json(activity)], in: &ws)
         }
+    }
+
+    /// What a status change says in the timeline, with the workspace's own statuses it left and reached.
+    private func moved(from: Ticket, to: Ticket, _ name: KeyPath<Ticket, String>) -> [String: JSONValue] {
+        var data: [String: JSONValue] = ["from": .string(from[keyPath: name]), "to": .string(to[keyPath: name])]
+        if let own = from.customStatus { data["from_custom"] = DemoSeed.json(own) }
+        if let own = to.customStatus { data["to_custom"] = DemoSeed.json(own) }
+        return data
     }
 
     func tag(named name: String, in ws: inout DemoWorkspace) -> TagRef {
@@ -655,6 +693,7 @@ actor DemoBackend {
             next.lastMessageAt = at
             next.lastMessagePreview = DemoSeed.preview(html)
             next.waitingSince = nil
+            if next.state == .new { next.move(to: .open, progress: .inProgress) }
             if next.firstRespondedAt == nil { next.firstRespondedAt = at }
             if next.custom["ai_handoff"]?.bool == true { next.custom["ai_handoff"] = .bool(false) }
         }

@@ -44,9 +44,16 @@ var systemActor = Actor{Type: "system"}
 
 // Patch is a set of ticket changes. Nil and unset fields are left alone.
 type Patch struct {
-	Subject  *string
-	Alias    Opt[string]
-	Status   *string
+	Subject *string
+	Alias   Opt[string]
+	Status  *string
+	// Progress marks the ticket new or in progress, which opens one in another status.
+	Progress *string
+	// CustomStatus puts the ticket in one of the workspace's own statuses, and so in its
+	// state; null takes it back to the state's built-in one.
+	CustomStatus Opt[uuid.UUID]
+	// Taken is a person starting on the ticket outside the app (they answered its call).
+	Taken    bool
 	Priority *string
 	Severity Opt[string] // null or "" clears
 	Contact  Opt[uuid.UUID]
@@ -71,7 +78,7 @@ type Patch struct {
 }
 
 func (p Patch) empty() bool {
-	return p.Subject == nil && !p.Alias.Set && p.Status == nil && p.Priority == nil && !p.Severity.Set && !p.Contact.Set && !p.Assignee.Set && !p.Team.Set && !p.Snooze.Set &&
+	return p.Subject == nil && !p.Alias.Set && p.Status == nil && p.Progress == nil && !p.CustomStatus.Set && !p.Taken && p.Priority == nil && !p.Severity.Set && !p.Contact.Set && !p.Assignee.Set && !p.Team.Set && !p.Snooze.Set &&
 		p.Mailbox == nil && p.Brand == nil && p.Spam == nil && p.Tags == nil && len(p.AddTags) == 0 && len(p.RemoveTags) == 0 && p.Custom == nil && p.Fields == nil
 }
 
@@ -99,6 +106,8 @@ type ticketState struct {
 	Alias    *string
 	Subject  string
 	Status   string
+	Started  *time.Time              // when a person started on the ticket; nil while new
+	Own      *domain.TicketStatusRef // the workspace's own status it is in
 	Priority string
 	Severity *string
 	Contact  *uuid.UUID
@@ -116,16 +125,23 @@ type ticketState struct {
 
 func lockTicket(ctx context.Context, tx pgx.Tx, wid, tid uuid.UUID) (ticketState, error) {
 	var s ticketState
-	err := tx.QueryRow(ctx, `SELECT number, alias, subject, status, priority, severity, contact_id, assignee_id, team_id, snoozed_until, spam, custom, fields,
+	var own []byte
+	err := tx.QueryRow(ctx, `SELECT number, alias, subject, status, started_at,
+		(SELECT json_build_object('id', cs.id, 'name', cs.name, 'color', cs.color) FROM ticket_statuses cs WHERE cs.id = custom_status_id), priority, severity, contact_id, assignee_id, team_id, snoozed_until, spam, custom, fields,
 		channel, brand_id, mailbox_id, routed
 		FROM tickets WHERE workspace_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`, wid, tid).
-		Scan(&s.Number, &s.Alias, &s.Subject, &s.Status, &s.Priority, &s.Severity, &s.Contact, &s.Assignee, &s.Team, &s.Snoozed, &s.Spam, &s.Custom, &s.Fields,
+		Scan(&s.Number, &s.Alias, &s.Subject, &s.Status, &s.Started, &own, &s.Priority, &s.Severity, &s.Contact, &s.Assignee, &s.Team, &s.Snoozed, &s.Spam, &s.Custom, &s.Fields,
 			&s.Channel, &s.Brand, &s.Mailbox, &s.Routed)
 	if err != nil {
 		if db.IsNotFound(err) {
 			return s, httpx.NotFound("Ticket")
 		}
 		return s, err
+	}
+	if len(own) > 0 {
+		if err := json.Unmarshal(own, &s.Own); err != nil {
+			return s, err
+		}
 	}
 	if s.Custom == nil {
 		s.Custom = map[string]any{}
@@ -158,6 +174,34 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 	cur, err := lockTicket(ctx, tx, wid, tid)
 	if err != nil {
 		return nil, err
+	}
+	var own *domain.TicketStatusRef
+	if id := p.CustomStatus.Ptr(); id != nil {
+		st, err := domain.LoadTicketStatus(ctx, tx, wid, *id)
+		if db.IsNotFound(err) {
+			return nil, httpx.Validation("custom_status_id is not one of the workspace's own statuses")
+		}
+		if err != nil {
+			return nil, err
+		}
+		status := domain.StateStatus(st.State)
+		if (p.Status != nil && *p.Status != status) || (p.Progress != nil && *p.Progress != st.State) {
+			return nil, httpx.Validation("custom_status_id is a " + st.State + " status: leave status and progress out, or send the ones it has")
+		}
+		p.Status, own = &status, &st.TicketStatusRef
+		if status == domain.StatusOpen {
+			p.Progress = &st.State
+		}
+	}
+	if p.Progress != nil {
+		if !slices.Contains(domain.Progresses, *p.Progress) {
+			return nil, httpx.Validation("progress must be one of " + strings.Join(domain.Progresses, ", "))
+		}
+		if (p.Status != nil && *p.Status != domain.StatusOpen) || (p.Snooze.Set && !p.Snooze.Null) {
+			return nil, httpx.Validation("progress is for open tickets: leave status out, or send open")
+		}
+		open := domain.StatusOpen
+		p.Status = &open
 	}
 	// Snoozing puts the ticket on hold; any other status ends the snooze, so a solved
 	// or reopened ticket is not woken up later.
@@ -324,6 +368,29 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 	if !sameID(cur.Assignee, next.Assignee) {
 		changes = append(changes, "assignee_id")
 		acts = append(acts, act{"assigned", map[string]any{"from": idOrNil(cur.Assignee), "to": idOrNil(next.Assignee)}})
+	}
+
+	next.Started = startedAfter(cur, next, actor, p)
+	from, to := domain.StateOf(cur.Status, cur.Started), domain.StateOf(next.Status, next.Started)
+	if !sameStr(domain.ProgressOf(cur.Status, cur.Started), domain.ProgressOf(next.Status, next.Started)) || !sameTime(cur.Started, next.Started) {
+		changes = append(changes, "progress")
+	}
+	// A ticket stays in the workspace's own status until it is put in another or its state changes.
+	if p.CustomStatus.Set || from != to {
+		next.Own = own
+	}
+	ownChanged := !sameOwn(cur.Own, next.Own)
+	if ownChanged {
+		changes = append(changes, "custom_status_id")
+	}
+	switch i := slices.IndexFunc(acts, func(a act) bool { return a.typ == "status_changed" }); {
+	case i >= 0:
+		nameOwn(acts[i].data, cur.Own, next.Own)
+	case (p.Progress != nil && from != to) || (p.CustomStatus.Set && ownChanged):
+		// Replying or taking the ticket shows as itself.
+		data := map[string]any{"from": from, "to": to}
+		nameOwn(data, cur.Own, next.Own)
+		acts = append(acts, act{"state_changed", data})
 	}
 
 	// Brand and reply address (contracts/teams.md "Reply address").
@@ -543,11 +610,11 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 			snoozed_until = $10, spam = $11, custom = $12, fields = $13, severity = $14,
 			solved_at = CASE WHEN $5 IN ('solved', 'closed') THEN COALESCE(solved_at, now()) ELSE NULL END,
 			closed_at = CASE WHEN $5 = 'closed' THEN COALESCE(closed_at, now()) ELSE NULL END,
-			brand_id = $15, mailbox_id = $16, routed = $17,
+			brand_id = $15, mailbox_id = $16, routed = $17, started_at = $18, custom_status_id = $19,
 			updated_at = now()
 			WHERE workspace_id = $1 AND id = $2`,
 			wid, tid, next.Subject, next.Alias, next.Status, next.Priority, next.Contact, next.Assignee, next.Team, next.Snoozed, next.Spam, next.Custom, next.Fields, next.Severity,
-			next.Brand, next.Mailbox, next.Routed)
+			next.Brand, next.Mailbox, next.Routed, next.Started, ownID(next.Own))
 	} else {
 		_, err = tx.Exec(ctx, `UPDATE tickets SET updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, tid)
 	}
@@ -683,8 +750,49 @@ func AssignAnsweredCall(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid, 
 		return nil
 	}
 	_, err = applyPatch(ctx, tx, d, wid, tid, Actor{Type: "system", Meta: map[string]any{"via": "phone"}},
-		Patch{Assignee: Opt[uuid.UUID]{Set: true, Value: uid}}, applyOpts{Enqueue: true, Lenient: true})
+		Patch{Assignee: Opt[uuid.UUID]{Set: true, Value: uid}, Taken: true}, applyOpts{Enqueue: true, Lenient: true})
 	return err
+}
+
+// startedAfter is when a person started on the ticket, once p is applied to cur as next: a
+// person starts on it by saying so, by taking it or by changing its status, and marking it new
+// undoes that. What automations, API keys and Ollie do on their own leaves a new ticket new.
+func startedAfter(cur, next ticketState, actor Actor, p Patch) *time.Time {
+	now := time.Now().UTC()
+	switch {
+	case p.Progress != nil && *p.Progress == domain.ProgressNew:
+		return nil
+	case cur.Started != nil:
+		return cur.Started
+	case p.Progress != nil || p.Taken:
+		return &now
+	case actor.UserID == nil:
+		return nil
+	case next.Status != cur.Status:
+		return &now
+	case next.Assignee != nil && *next.Assignee == *actor.UserID && !sameID(cur.Assignee, next.Assignee):
+		return &now
+	}
+	return nil
+}
+
+func ownID(s *domain.TicketStatusRef) *uuid.UUID {
+	if s == nil {
+		return nil
+	}
+	return &s.ID
+}
+
+func sameOwn(a, b *domain.TicketStatusRef) bool { return sameID(ownID(a), ownID(b)) }
+
+// nameOwn adds the workspace's own statuses a change went from and to, by the names they had.
+func nameOwn(data map[string]any, from, to *domain.TicketStatusRef) {
+	if from != nil {
+		data["from_custom"] = *from
+	}
+	if to != nil {
+		data["to_custom"] = *to
+	}
 }
 
 // closing reports a solved or closed status.

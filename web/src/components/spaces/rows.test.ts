@@ -16,7 +16,7 @@ const labels: RowLabels = {
 };
 
 const team = (id: string, p: Partial<Team> = {}) => ({ id, name: `Team ${id}`, color: "blue", private: false, member_ids: [], members: [], ...p }) as unknown as Team;
-const counts = { unassigned: 4, mine: 2, open: 9, pending: 1, on_hold: 1, solved: 0, spam: 3, views: { v1: 7 }, teams: { t1: { open: 5, unassigned: 2 } }, stats: { "view:v1": { awaiting: 3, urgent: 1, overdue: 0 } } } as TicketCounts;
+const counts = { unassigned: 4, mine: 2, open: 9, new: 4, in_progress: 5, pending: 1, on_hold: 1, solved: 0, spam: 3, views: { v1: 7 }, teams: { t1: { open: 5, unassigned: 2, new: 1 } }, stats: { "view:v1": { awaiting: 3, urgent: 1, overdue: 0 } } } as TicketCounts;
 
 function data(p: Partial<WorkspaceData> = {}): WorkspaceData {
   return {
@@ -70,7 +70,7 @@ describe("Space rows", () => {
   });
 
   it("opens a ticket inbox at its Unassigned folder, numbered from its own counts", () => {
-    const withCounts = { ...counts, mailboxes: { m1: { unassigned: 3, mine: 1, open: 2, pending: 0 } } } as TicketCounts;
+    const withCounts = { ...counts, mailboxes: { m1: { unassigned: 3, mine: 1, open: 2, new: 1, in_progress: 1, pending: 0 } } } as TicketCounts;
     const model = buildRow({ kind: "mailbox", id: "m1" }, data({ counts: withCounts }), { labels });
     expect(model).toMatchObject({ key: "mailbox:m1", label: "Support", link: { kind: "inbox", folder: "unassigned", mailbox: "m1" } });
     expect(rowNumber(model!, defaultSidebarPrefs()).n).toBe(3);

@@ -64,7 +64,7 @@ struct GeneralSettings: View {
                 .presentationCornerRadius(Theme.Radius.sheet)
         }
         .sheet(isPresented: $editingDisplay) {
-            WSDisplayEditor(statuses: $store.draft.statusLabels, priorities: $store.draft.priorityLabels, disabled: !admin)
+            WSDisplayEditor(statuses: env.directory.tracksProgress ? nil : $store.draft.statusLabels, priorities: $store.draft.priorityLabels, disabled: !admin)
                 .presentationDetents([.large])
                 .presentationCornerRadius(Theme.Radius.sheet)
         }
@@ -374,12 +374,20 @@ struct GeneralSettings: View {
     }
 
     private var display: some View {
-        let finish = StatusDisplay(WorkspaceSettings(statusLabels: store.draft.statusLabels)).sendAndFinish(note: false)
-        let renamed = store.draft.statusLabels.values.filter { !($0.label ?? "").isEmpty || $0.color != nil || $0.hidden == true }.count
+        let finish = StatusDisplay(WorkspaceSettings(statusLabels: env.directory.tracksProgress ? env.session.workspace?.workspace.settings?.statusLabels : store.draft.statusLabels)).sendAndFinish(note: false)
+        let ownPage = env.directory.tracksProgress
+        let renamed = (ownPage ? 0 : store.draft.statusLabels.values.filter { !($0.label ?? "").isEmpty || $0.color != nil || $0.hidden == true }.count)
             + store.draft.priorityLabels.values.filter { !($0.label ?? "").isEmpty || $0.color != nil }.count
-        return AccountSection(title: "Statuses and priorities", footer: "Rename or recolour them for your team, and hide the statuses you don't use from the menus agents pick from. A ticket already in a hidden status keeps it; filters, automations and the API keep working as before.") {
+        return AccountSection(title: "Statuses and priorities", footer: "Rename or recolour them for your team. Filters, automations and the API keep working as before.") {
+            if ownPage {
+                Button { env.router.accountPath.append(.setting(.statuses)) } label: {
+                    AccountRow(title: "Statuses", subtitle: "Rename the built-in ones, hide the ones you don\u{2019}t use and add your own") { AccountDisclosure() }
+                }
+                .buttonStyle(RowPressStyle())
+                AccountDivider(tiles: false)
+            }
             Button { editingDisplay = true } label: {
-                AccountRow(title: "Names and colours", subtitle: renamed == 0 ? "The standard names" : wsPlural(renamed, "1 changed", "\(renamed) changed")) {
+                AccountRow(title: ownPage ? "Priorities" : "Names and colours", subtitle: renamed == 0 ? "The standard names" : wsPlural(renamed, "1 changed", "\(renamed) changed")) {
                     AccountDisclosure()
                 }
             }
@@ -811,9 +819,10 @@ struct WSClockPicker: View {
     }
 }
 
-/// Names, colours and hidden statuses for the fixed statuses and priorities.
+/// Names and colours for the priorities. Statuses have a page of their own, except on an older
+/// server, where the fixed ones are named and hidden here.
 struct WSDisplayEditor: View {
-    @Binding var statuses: [String: DisplayOverride]
+    var statuses: Binding<[String: DisplayOverride]>?
     @Binding var priorities: [String: DisplayOverride]
     var disabled = false
 
@@ -822,17 +831,19 @@ struct WSDisplayEditor: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Statuses") {
-                    ForEach(TicketStatus.allCases) { status in
-                        WSOverrideRow(
-                            name: status.title,
-                            canHide: status != .open && status != .solved,
-                            value: Binding(get: { statuses[status.rawValue] ?? DisplayOverride() }, set: { statuses[status.rawValue] = $0.wsCleaned }),
-                            disabled: disabled
-                        )
+                if let statuses {
+                    Section("Statuses") {
+                        ForEach(TicketStatus.allCases) { status in
+                            WSOverrideRow(
+                                name: status.title,
+                                canHide: status != .open && status != .solved,
+                                value: Binding(get: { statuses.wrappedValue[status.rawValue] ?? DisplayOverride() }, set: { statuses.wrappedValue[status.rawValue] = $0.wsCleaned }),
+                                disabled: disabled
+                            )
+                        }
                     }
+                    .listRowBackground(Theme.surface)
                 }
-                .listRowBackground(Theme.surface)
                 Section("Priorities") {
                     ForEach(Priority.allCases) { priority in
                         WSOverrideRow(
@@ -849,7 +860,7 @@ struct WSDisplayEditor: View {
             .scrollContentBackground(.hidden)
             .background(Theme.chrome)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Statuses and priorities")
+            .navigationTitle(statuses == nil ? "Priorities" : "Statuses and priorities")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { SheetButton(.confirm, "Done") { dismiss() } }

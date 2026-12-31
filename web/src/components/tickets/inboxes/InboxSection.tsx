@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Section, type SectionEdit } from "@/app/sidebarParts";
 import { SectionMenu } from "@/components/collab/SectionMenu";
 import { RowMenu } from "@/components/collab/RowMenu";
-import { NavItemRow, ticketFolderIcons, type RowModel } from "@/components/spaces/rows";
+import { NavItemRow, ticketFolderIcons, WithStatuses, type RowModel } from "@/components/spaces/rows";
 import { MenuItem } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -19,7 +19,7 @@ import { useSaveSidebarPrefs, useSidebarPrefs } from "@/lib/collab/hooks";
 import { ticketRowNumbers } from "@/lib/collab/badges";
 import { inboxKey, setInboxSection, type InboxScope } from "@/lib/collab/inboxSections";
 import { setHidden, setIcon, setName } from "@/lib/collab/sidebarPrefs";
-import { folders, type TeamTab } from "@/lib/folders";
+import { folders, useFolderName, useTeamTabName, type TeamTab } from "@/lib/folders";
 import { q } from "@/lib/queries";
 import { atLeast, useRole, useSession } from "@/lib/session";
 import { teamsOf } from "@/lib/ticketCache";
@@ -29,9 +29,10 @@ import { useBackIntoLabel } from "./backInto";
 const headerBtn =
   "flex size-5 items-center justify-center rounded text-fg-4 opacity-0 transition-opacity hover:bg-chrome-hover hover:text-fg group-hover/section:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100";
 
-const TEAM_TABS: { tab: TeamTab; folder: "unassigned" | "open" | "pending" | null }[] = [
+const TEAM_TABS: { tab: TeamTab; folder: Exclude<TeamTab, "all" | "open"> | null }[] = [
   { tab: "unassigned", folder: "unassigned" },
-  { tab: "open", folder: "open" },
+  { tab: "new", folder: "new" },
+  { tab: "in_progress", folder: "in_progress" },
   { tab: "pending", folder: "pending" },
   { tab: "all", folder: null },
 ];
@@ -41,18 +42,19 @@ export const inboxRowKey = (s: InboxScope, part: string) => `${inboxKey(s)}:${pa
 
 /** A section's rows as the lists that arrange the sidebar show them: a mailbox's folders, a team's tabs. */
 export function useInboxParts(): (scope: InboxScope) => { key: string; label: string; icon: ReactNode }[] {
-  const { t } = useTranslation("inbox");
-  const { t: tNav } = useTranslation("navigation");
+  const folderLabel = useFolderName();
+  const tabName = useTeamTabName();
   return (scope) =>
     scope.kind === "mailbox"
-      ? folders.map((f) => ({ key: inboxRowKey(scope, f.id), label: tNav(f.labelKey), icon: ticketFolderIcons[f.id] }))
-      : TEAM_TABS.map(({ tab, folder }) => ({ key: inboxRowKey(scope, tab), label: t(`teams.tab.${tab}`), icon: folder ? ticketFolderIcons[folder] : <Layers /> }));
+      ? folders.map((f) => ({ key: inboxRowKey(scope, f.id), label: folderLabel(f), icon: ticketFolderIcons[f.id] }))
+      : TEAM_TABS.map(({ tab, folder }) => ({ key: inboxRowKey(scope, tab), label: tabName(tab), icon: folder ? ticketFolderIcons[folder] : <Layers /> }));
 }
 
 export function InboxSection({ scope, first, rail }: { scope: InboxScope; first: boolean; rail: boolean }) {
   const { t } = useTranslation("inbox");
   const { t: tc } = useTranslation("collab");
-  const { t: tNav } = useTranslation("navigation");
+  const folderLabel = useFolderName();
+  const tabName = useTeamTabName();
   const navigate = useNavigate();
   const role = useRole();
   const me = useSession((s) => s.user?.id ?? "");
@@ -89,7 +91,7 @@ export function InboxSection({ scope, first, rail }: { scope: InboxScope; first:
             hideId: rowKey,
             model: {
               key: rowKey,
-              label: tNav(f.labelKey),
+              label: folderLabel(f),
               icon: ticketFolderIcons[f.id],
               badge: counted ? { kind: "ticket", sections: ["inbox"], nums: ticketRowNumbers(counts, rowKey) } : undefined,
               link: { kind: "inbox", folder: f.id, mailbox: scope.id },
@@ -104,10 +106,9 @@ export function InboxSection({ scope, first, rail }: { scope: InboxScope; first:
             hideId: rowKey,
             model: {
               key: rowKey,
-              label: t(`teams.tab.${tab}`),
+              label: tabName(tab),
               icon: folder ? ticketFolderIcons[folder] : <Layers />,
-              // A team counts its unassigned tickets; its other tabs show none.
-              badge: tab === "unassigned" ? { kind: "ticket", sections: ["teams"], nums: { count: c?.unassigned } } : undefined,
+              badge: folder ? { kind: "ticket", sections: ["teams"], nums: { count: c?.[folder] } } : undefined,
               link: { kind: "team", teamId: scope.id, tab: tab === "unassigned" ? undefined : tab },
               railDot: tab === "unassigned" ? "count" : undefined,
             } satisfies RowModel,
@@ -175,8 +176,10 @@ export function InboxSection({ scope, first, rail }: { scope: InboxScope; first:
       {rows
         .filter((r) => !prefs.hidden.includes(r.hideId))
         .map(({ model, hideId }) => (
+          <WithStatuses key={model.key} model={model} place={`section:${key}`} rail={rail} name={prefs.names[model.key] || model.label}>
+          {(yields) => (
           <NavItemRow
-            key={model.key}
+            yields={yields}
             model={model}
             rail={rail}
             prefs={prefs}
@@ -196,6 +199,8 @@ export function InboxSection({ scope, first, rail }: { scope: InboxScope; first:
               </RowMenu>
             )}
           />
+          )}
+          </WithStatuses>
         ))}
     </Section>
   );

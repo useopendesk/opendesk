@@ -540,10 +540,53 @@
     "requireTwoFactorOn": "Zwei-Faktor-Authentifizierung ist jetzt Pflicht",
     "requireTwoFactorOff": "Zwei-Faktor-Authentifizierung ist nicht mehr Pflicht"
   },
+  "statuses": {
+    "title": "Status",
+    "description": "Die Schritte, die ein Ticket durchläuft. Benenne die eingebauten um oder füge unter jedem eigene hinzu. Ein Ticket in einem eigenen Status zählt weiter als der Status, unter dem er steht. Listen, SLAs, Berichte und die API funktionieren wie bisher.",
+    "about": {
+      "new": "Noch niemand im Team hat geantwortet oder es übernommen.",
+      "in_progress": "Jemand im Team hat geantwortet oder es übernommen.",
+      "pending": "Wartet auf eine Antwort des Kunden.",
+      "on_hold": "Wartet auf etwas anderes. Die SLA-Uhr kann hier pausieren.",
+      "solved": "Erledigt. Es öffnet sich wieder, wenn der Kunde zurückschreibt.",
+      "closed": "Endgültig abgeschlossen. Eine neue Nachricht öffnet ein neues Ticket."
+    },
+    "builtIn": "Eingebaut",
+    "builtInHint": "Hier landen Tickets, wenn sie diesen Schritt erreichen",
+    "hidden": "In Menüs ausgeblendet",
+    "add": "Status hinzufügen",
+    "addTo": "Status unter {{name}} hinzufügen",
+    "newName": "Name des neuen Status",
+    "nameOf": "Name von {{name}}",
+    "placeholder": "Wartet auf Teile",
+    "editAria": "{{name}} bearbeiten",
+    "menu": {
+      "edit": "Bearbeiten",
+      "hide": "In Menüs ausblenden",
+      "show": "In Menüs anzeigen",
+      "reset": "Auf Standard zurücksetzen",
+      "delete": "Löschen"
+    },
+    "count_one": "{{count}} Ticket",
+    "count_other": "{{count}} Tickets",
+    "created": "Status „{{name}}“ hinzugefügt",
+    "saved": "Status gespeichert",
+    "deleted": "Status „{{name}}“ gelöscht",
+    "duplicate": "Ein anderer Status hat schon diesen Namen.",
+    "delete": {
+      "title": "„{{name}}“ löschen?",
+      "moves_one": "{{count}} Ticket darin wechselt zu {{to}}. Automatisierungen und Ansichten, die ihn nutzen, nehmen stattdessen {{to}}.",
+      "moves_other": "{{count}} Tickets darin wechseln zu {{to}}. Automatisierungen und Ansichten, die ihn nutzen, nehmen stattdessen {{to}}.",
+      "none": "Zurzeit ist kein Ticket darin. Automatisierungen und Ansichten, die ihn nutzen, nehmen stattdessen {{to}}.",
+      "confirm": "Status löschen"
+    }
+  },
   "display": {
     "title": "Status und Prioritäten",
     "description": "Benenne sie für dein Team um, gib ihnen andere Farben und blende Status, die ihr nicht nutzt, in den Menüs aus. Ein Ticket, das schon einen ausgeblendeten Status hat, behält ihn; Filter, Automatisierungen und die API funktionieren wie bisher.",
     "statuses": "Status",
+    "statusesHint": "Benenne sie um, wähle ihre Farben und füge eigene hinzu.",
+    "statusesEdit": "Status bearbeiten",
     "priorities": "Prioritäten",
     "labelFor": "Angezeigter Name für {{name}}",
     "colourFor": "Farbe für {{name}}",

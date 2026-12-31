@@ -226,6 +226,14 @@
       "title": "Inbox zero",
       "description": "No open conversations. When customers write in, they show up here."
     },
+    "new": {
+      "title": "Nothing new",
+      "description": "A ticket is new until a teammate replies to it or takes it. New ones land here."
+    },
+    "in_progress": {
+      "title": "Nothing in progress",
+      "description": "Tickets move here once a teammate replies to them or takes them."
+    },
     "pending": {
       "title": "Nothing pending",
       "description": "Pending means you replied and are waiting on the customer. Their next message moves the ticket back to open."
@@ -289,6 +297,8 @@
     "team": {
       "unassigned": "Nothing unassigned in {{team}}",
       "open": "Nothing open in {{team}}",
+      "new": "Nothing new in {{team}}",
+      "in_progress": "Nothing in progress in {{team}}",
       "pending": "Nothing pending in {{team}}",
       "all": "No tickets in {{team}} yet",
       "description": "New conversations land here when an address, a widget or a routing rule sends them to this team.",
@@ -1124,6 +1134,8 @@
     "tab": {
       "unassigned": "Unassigned",
       "open": "Open",
+      "new": "New",
+      "in_progress": "In progress",
       "pending": "Pending",
       "all": "All"
     }

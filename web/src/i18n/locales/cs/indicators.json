@@ -1,6 +1,8 @@
 {
   "status": {
     "open": "Otevřený",
+    "new": "Nový",
+    "in_progress": "Rozpracovaný",
     "pending": "Čekající",
     "on_hold": "Pozastavený",
     "solved": "Vyřešený",

@@ -152,6 +152,13 @@ func (a timeAutomation) statuses() []string {
 			continue
 		}
 		v := strings.ToLower(strings.TrimSpace(c.Value))
+		if !slices.Contains(domain.Statuses, v) {
+			// Finer than a status: the condition itself decides, among open tickets for progress.
+			if c.Op == "equals" && slices.Contains(domain.Progresses, v) {
+				out = slices.DeleteFunc(out, func(s string) bool { return s != domain.StatusOpen })
+			}
+			continue
+		}
 		switch c.Op {
 		case "equals":
 			out = slices.DeleteFunc(out, func(s string) bool { return s != v })

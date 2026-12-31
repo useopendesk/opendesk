@@ -113,8 +113,8 @@ type Webhook = Webhook & { private_team_ids: string[]; private_teams: PrivateTea
 /** The same teams as private_team_ids, ordered by name, with whose grant keeps each. */
 type PrivateTeamGrant = { id: string; name: string; granted_by: UserRef | null };
 type TicketCounts = TicketCounts & {
-  teams: Record<string, { open: number; unassigned: number }> /* every team the caller can see */;
-  my_teams: { open: number; unassigned: number } /* tickets of the caller's teams */;
+  teams: Record<string, { open: number; unassigned: number; new: number; in_progress: number; pending: number }> /* every team the caller can see */;
+  my_teams: { open: number; unassigned: number; new: number; in_progress: number; pending: number } /* tickets of the caller's teams */;
 };
 ```
 

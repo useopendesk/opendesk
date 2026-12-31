@@ -87,6 +87,7 @@ view to its owner.
 | `company.created` / `company.updated` / `company.deleted` | agents | — | `{ "company": Company }` / `{ "company_id" }` |
 | `tag.created` / `tag.updated` / `tag.deleted` | agents | — | `{ "tag": Tag }` / `{ "tag_id" }` |
 | `tag.merged`             | agents     | —                                     | `{ "tag_id": "<removed>", "into": Tag }` (records that carried it are updated without per-record events; refetch lists) |
+| `ticket_status.created` / `ticket_status.updated` / `ticket_status.deleted` | agents | — | `{ "ticket_status": CustomTicketStatus }` / `{ "ticket_status_id" }` (contracts/api.md "Ticket statuses"). Tickets in a renamed, recoloured or deleted one change without their own events; refetch lists |
 | `tag_group.created` / `tag_group.updated` / `tag_group.deleted` | agents | — | `{ "tag_group": TagGroup }` / `{ "tag_group_id" }` |
 | `custom_field.created` / `custom_field.updated` / `custom_field.deleted` | agents | — | `{ "custom_field": CustomField }` / `{ "custom_field_id", "entity", "key" }` |
 | `mailbox.created` / `mailbox.updated` / `mailbox.deleted` | agents | — | `{ "mailbox": Mailbox }` (the members' view: no `config` or `trusted_form_senders`; admins refetch) / `{ "mailbox_id" }` |

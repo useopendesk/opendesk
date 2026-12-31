@@ -239,7 +239,7 @@ private struct AccountViewRow: View {
                         Image(systemName: audience.symbol).font(.system(size: 9, weight: .semibold))
                     }
                 }
-                Text(AccountViewSummary.text(view.filters, directory: env.directory, mailboxes: env.inbox.mailboxes))
+                Text(AccountViewSummary.text(view.filters, directory: env.directory, mailboxes: env.inbox.mailboxes, display: env.statusDisplay))
                     .font(ODFont.sans(13.5))
                     .foregroundStyle(Theme.fg3)
                     .lineLimit(2)
@@ -255,11 +255,14 @@ private struct AccountViewRow: View {
 /// A one-line reading of a view's filters.
 enum AccountViewSummary {
     @MainActor
-    static func text(_ filters: TicketFilters, directory: DirectoryStore, mailboxes: [InboxMailbox] = []) -> String {
+    static func text(_ filters: TicketFilters, directory: DirectoryStore, mailboxes: [InboxMailbox] = [], display: StatusDisplay = StatusDisplay(nil)) -> String {
         var parts: [String] = []
         let or = { (list: [String]) in list.joined(separator: " / ") }
         if let status = filters.status, !status.isEmpty {
-            parts.append(or(status.compactMap { TicketStatus(rawValue: $0)?.title }))
+            parts.append(or(status.compactMap { TicketStatus(rawValue: $0).map(display.title) }))
+        }
+        if let state = filters.state, !state.isEmpty {
+            parts.append(or(state.map { display.named($0)?.label ?? "a deleted status" }))
         }
         if let priority = filters.priority, !priority.isEmpty {
             parts.append(or(priority.compactMap { Priority(rawValue: $0)?.title }))
@@ -587,9 +590,11 @@ struct AccountViewEditor: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Show tickets where").font(ODFont.sans(15, weight: .semibold)).foregroundStyle(Theme.fg)
             group("Status") {
-                ForEach(TicketStatus.allCases) { status in
-                    chip(status.title, on: has(\.status, status.rawValue)) { toggle(\.status, status.rawValue) } icon: {
-                        StatusIcon(status: status, size: 12)
+                let display = env.statusDisplay
+                let picked = draft.filters.pickedStates
+                ForEach(display.allChoices) { choice in
+                    chip(choice.label, on: picked.contains(choice.value)) { toggleStatus(choice, in: display) } icon: {
+                        StatusIcon(choice, size: 12)
                     }
                 }
             }
@@ -763,6 +768,13 @@ struct AccountViewEditor: View {
         var list = draft.filters[keyPath: key] ?? []
         if let index = list.firstIndex(of: value) { list.remove(at: index) } else { list.append(value) }
         draft.filters[keyPath: key] = list.isEmpty ? nil : list
+    }
+
+    private func toggleStatus(_ choice: StatusChoice, in display: StatusDisplay) {
+        Haptics.selection()
+        var picked = draft.filters.pickedStates
+        if picked.contains(choice.value) { picked.remove(choice.value) } else { picked.insert(choice.value) }
+        draft.filters.setStates(display.allChoices.map(\.value).filter(picked.contains), tracksProgress: display.tracksProgress)
     }
 
     /// Adds or removes a value of a comma-separated filter (label names match in any case).

@@ -561,10 +561,57 @@
     "requireTwoFactorOn": "Dvoufázové ověření je teď povinné",
     "requireTwoFactorOff": "Dvoufázové ověření už není povinné"
   },
+  "statuses": {
+    "title": "Stavy",
+    "description": "Kroky, kterými tiket prochází. Vestavěné stavy přejmenujte, nebo pod kterýkoli z nich přidejte vlastní. Tiket ve vlastním stavu se dál počítá do stavu, pod který patří, takže seznamy, SLA, přehledy i API fungují jako dosud.",
+    "about": {
+      "new": "Nikdo z týmu na něj zatím neodpověděl ani si ho nepřevzal.",
+      "in_progress": "Někdo z týmu na něj odpověděl nebo si ho převzal.",
+      "pending": "Čeká se na odpověď zákazníka.",
+      "on_hold": "Čeká se na něco jiného. Měření SLA se tu může pozastavit.",
+      "solved": "Hotovo. Znovu se otevře, když zákazník odepíše.",
+      "closed": "Definitivně dokončeno. Nová zpráva otevře nový tiket."
+    },
+    "builtIn": "Vestavěný",
+    "builtInHint": "Zde tikety začínají, když se dostanou do tohoto kroku",
+    "hidden": "Skrytý v nabídkách",
+    "add": "Přidat stav",
+    "addTo": "Přidat stav pod {{name}}",
+    "newName": "Název nového stavu",
+    "nameOf": "Název stavu {{name}}",
+    "placeholder": "Čeká na díly",
+    "editAria": "Upravit {{name}}",
+    "menu": {
+      "edit": "Upravit",
+      "hide": "Skrýt v nabídkách",
+      "show": "Zobrazit v nabídkách",
+      "reset": "Obnovit výchozí",
+      "delete": "Smazat"
+    },
+    "count_one": "{{count}} tiket",
+    "count_few": "{{count}} tikety",
+    "count_many": "{{count}} tiketu",
+    "count_other": "{{count}} tiketů",
+    "created": "Stav „{{name}}“ přidán",
+    "saved": "Stav uložen",
+    "deleted": "Stav „{{name}}“ smazán",
+    "duplicate": "Tento název už má jiný stav.",
+    "delete": {
+      "title": "Smazat „{{name}}“?",
+      "moves_one": "{{count}} tiket v tomto stavu přejde do {{to}}. Automatizace a pohledy, které ho používají, místo něj použijí {{to}}.",
+      "moves_few": "{{count}} tikety v tomto stavu přejdou do {{to}}. Automatizace a pohledy, které ho používají, místo něj použijí {{to}}.",
+      "moves_many": "{{count}} tiketu v tomto stavu přejde do {{to}}. Automatizace a pohledy, které ho používají, místo něj použijí {{to}}.",
+      "moves_other": "{{count}} tiketů v tomto stavu přejde do {{to}}. Automatizace a pohledy, které ho používají, místo něj použijí {{to}}.",
+      "none": "Teď v něm není žádný tiket. Automatizace a pohledy, které ho používají, místo něj použijí {{to}}.",
+      "confirm": "Smazat stav"
+    }
+  },
   "display": {
     "title": "Stavy a priority",
     "description": "Přejmenujte je nebo změňte jejich barvy pro svůj tým a skryjte nepoužívané stavy v nabídkách pro agenty. Tiket ve skrytém stavu si ho ponechá. Filtry, automatizace a API fungují dál jako dříve.",
     "statuses": "Stavy",
+    "statusesHint": "Přejmenujte je, zvolte jejich barvy a přidejte vlastní.",
+    "statusesEdit": "Upravit stavy",
     "priorities": "Priority",
     "labelFor": "Zobrazovaný název pro {{name}}",
     "colourFor": "Barva pro {{name}}",

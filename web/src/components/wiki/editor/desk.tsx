@@ -10,7 +10,8 @@ import { ArrowUpRight, ChevronDown, Layers, Lock, MoreHorizontal } from "lucide-
 import { HoverCard as H } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { StatusIcon, StatusPill, statusLabel } from "@/components/indicators";
+import { useDisplay } from "@/components/tickets/fields";
+import { TicketStatusIcon, TicketStatusPill } from "@/components/tickets/status";
 import { ViewIcon } from "@/components/tickets/ViewIcon";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, MenuChoice, MenuContent, MenuLabel, MenuTrigger } from "@/components/ui/menu";
@@ -22,7 +23,7 @@ import type { Ticket, View } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { relLong, relShort } from "@/lib/format";
 import { q } from "@/lib/queries";
-import { statusTone, toneVar } from "@/lib/tones";
+import { toneVar } from "@/lib/tones";
 import { useNow } from "@/lib/useNow";
 import { blockQuery, cleanLimit, ticketRows, TICKET_LIMITS, type TicketRow } from "@/lib/wiki/desk";
 
@@ -62,7 +63,7 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
         <span className="mono text-[11.5px] text-fg-3">#{ticket.number}</span>
-        <StatusPill status={ticket.status} />
+        <TicketStatusPill ticket={ticket} />
       </div>
       <p className="line-clamp-2 text-[13.5px] font-medium leading-[19px] text-fg">{ticket.subject}</p>
       <dl className="flex flex-col gap-1.5 text-[12px]">
@@ -98,7 +99,8 @@ function TicketCard({ ticket }: { ticket: Ticket }) {
 
 /** The ticket's status as a small dot in its tone. */
 function StatusDot({ ticket }: { ticket: Ticket }) {
-  return <span className="wiki-ticket-dot" style={{ background: toneVar(statusTone[ticket.status]) }} role="img" aria-label={statusLabel(ticket.status)} />;
+  const status = useDisplay().of(ticket);
+  return <span className="wiki-ticket-dot" style={{ background: toneVar(status.tone) }} role="img" aria-label={status.label} />;
 }
 
 // ─── Inline mentions ────────────────────────────────────────────────────────
@@ -161,7 +163,7 @@ export function TicketLine({ id }: { id: string }) {
   return (
     <TicketHoverCard ticket={ticket}>
       <Link {...ticketTarget(ticket.id)} className="flex h-8 items-center gap-2 rounded-lg px-2 text-[12.5px] text-fg-2 transition-colors hover:bg-hover hover:text-fg">
-        <StatusIcon status={ticket.status} />
+        <TicketStatusIcon ticket={ticket} />
         <span className="mono shrink-0 text-[11.5px] text-fg-4">#{ticket.number}</span>
         <span className="truncate">{ticket.subject}</span>
       </Link>
@@ -332,7 +334,7 @@ function BlockRow({ row, viewId }: { row: TicketRow; viewId: string }) {
       >
         <span className="mono w-12 shrink-0 text-[11.5px] text-fg-4">#{row.number}</span>
         <span className="min-w-0 flex-1 truncate text-fg">{row.subject}</span>
-        <StatusPill status={row.status} className="hidden sm:inline-flex" />
+        <TicketStatusPill ticket={row} className="hidden sm:inline-flex" />
         <span className="flex w-5 shrink-0 justify-center">
           {row.assignee ? (
             <Tooltip content={row.assignee.name}>

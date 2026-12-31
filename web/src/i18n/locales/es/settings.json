@@ -552,10 +552,55 @@
     "requireTwoFactorOn": "La autenticación en dos pasos ahora es obligatoria",
     "requireTwoFactorOff": "La autenticación en dos pasos ya no es obligatoria"
   },
+  "statuses": {
+    "title": "Estados",
+    "description": "Los pasos por los que pasa un ticket. Cambia el nombre de los integrados o añade los tuyos debajo de cualquiera. Un ticket en uno de tus estados sigue contando como el estado del que depende, así que las listas, los SLA, los reportes y la API siguen funcionando.",
+    "about": {
+      "new": "Nadie del equipo lo ha respondido ni tomado todavía.",
+      "in_progress": "Alguien del equipo lo respondió o lo tomó.",
+      "pending": "A la espera de que responda el cliente.",
+      "on_hold": "A la espera de otra cosa. El reloj del SLA puede detenerse aquí.",
+      "solved": "Listo. Se vuelve a abrir cuando el cliente responde.",
+      "closed": "Terminado del todo. Un mensaje nuevo abre otro ticket."
+    },
+    "builtIn": "Integrado",
+    "builtInHint": "Los tickets empiezan aquí al llegar a este paso",
+    "hidden": "Oculto en los menús",
+    "add": "Añadir estado",
+    "addTo": "Añadir un estado debajo de {{name}}",
+    "newName": "Nombre del estado nuevo",
+    "nameOf": "Nombre de {{name}}",
+    "placeholder": "A la espera de piezas",
+    "editAria": "Editar {{name}}",
+    "menu": {
+      "edit": "Editar",
+      "hide": "Ocultar de los menús",
+      "show": "Mostrar en los menús",
+      "reset": "Restablecer",
+      "delete": "Eliminar"
+    },
+    "count_one": "{{count}} ticket",
+    "count_other": "{{count}} tickets",
+    "count_many": "{{count}} de tickets",
+    "created": "Estado “{{name}}” añadido",
+    "saved": "Estado guardado",
+    "deleted": "Estado “{{name}}” eliminado",
+    "duplicate": "Otro estado ya tiene este nombre.",
+    "delete": {
+      "title": "¿Eliminar “{{name}}”?",
+      "moves_one": "{{count}} ticket en este estado pasa a {{to}}. Las automatizaciones y vistas que lo usan toman {{to}} en su lugar.",
+      "moves_other": "{{count}} tickets en este estado pasan a {{to}}. Las automatizaciones y vistas que lo usan toman {{to}} en su lugar.",
+      "moves_many": "{{count}} de tickets en este estado pasan a {{to}}. Las automatizaciones y vistas que lo usan toman {{to}} en su lugar.",
+      "none": "Ahora no hay ningún ticket en este estado. Las automatizaciones y vistas que lo usan toman {{to}} en su lugar.",
+      "confirm": "Eliminar estado"
+    }
+  },
   "display": {
     "title": "Estados y prioridades",
     "description": "Cámbiales el nombre o el color para tu equipo, y oculta de los menús de los agentes los estados que no usas. Un ticket que ya está en un estado oculto lo conserva. Los filtros, las automatizaciones y la API siguen funcionando como antes.",
     "statuses": "Estados",
+    "statusesHint": "Cámbiales el nombre, elige sus colores y añade los tuyos.",
+    "statusesEdit": "Editar estados",
     "priorities": "Prioridades",
     "labelFor": "Nombre que se muestra para {{name}}",
     "colourFor": "Color de {{name}}",

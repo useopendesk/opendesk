@@ -19,10 +19,17 @@ extension Folder {
         case .unassigned: "Unassigned"
         case .mine: "Mine"
         case .open: "Open"
+        case .new, .inProgress: title
         case .pending: "Pending"
         case .solved: "Solved"
         case .spam: "Spam"
         }
+    }
+
+    /// The folder's name, with the workspace's own word for New and In progress.
+    @MainActor
+    func title(_ env: AppEnvironment, mailbox: Bool = false) -> String {
+        state.map(env.statusDisplay.title) ?? (mailbox ? mailboxTitle : title)
     }
 }
 
@@ -38,12 +45,13 @@ struct InboxMailboxTabs: View {
     var counts: TicketCounts?
     let onFolder: (Folder) -> Void
     @Namespace private var underline
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
-                ForEach(Folder.allCases) { item in
+                ForEach(Folder.shown(counts)) { item in
                     let active = item == folder
                     Button {
                         guard !active else { return }
@@ -51,15 +59,11 @@ struct InboxMailboxTabs: View {
                         withAnimation(reduceMotion ? nil : Motion.snappy) { onFolder(item) }
                     } label: {
                         HStack(spacing: 5) {
-                            Text(item.mailboxTitle)
+                            Text(item.title(env, mailbox: true))
                                 .font(ODFont.sans(14, weight: active ? .semibold : .regular))
                                 .foregroundStyle(active ? Theme.fg : Theme.fg3)
                             if let count = item.count(in: counts, mailbox: mailboxID), count > 0 {
-                                Text("\(count)")
-                                    .font(ODFont.mono(11))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Theme.fg4)
-                                    .contentTransition(.numericText())
+                                TabCount(count, isNew: item == .new)
                             }
                         }
                         .padding(.horizontal, 10)

@@ -148,7 +148,7 @@ struct SidebarLayout {
                 return row
             }
         case "inbox":
-            out = Folder.allCases.compactMap { builtIn(.ticketFolder, $0.rawValue) }
+            out = Folder.shown(counts).compactMap { builtIn(.ticketFolder, $0.rawValue) }
         case "mail":
             out = ["inbox", "shared", "assigned"].compactMap { builtIn(.box, $0) } + builder.accounts(workspace).compactMap { builtIn(.account, $0.id) }
         case "teams":
@@ -193,8 +193,9 @@ struct SidebarLayout {
     }
 
     /// A row of no Space kind (a part of Pages, a team's tab, a ticket inbox's folder).
-    private func plain(_ key: String, _ title: String, _ mark: SpaceRowModel.Mark, count: Int? = nil, _ destination: SpaceDestination, selected: Bool = false) -> SidebarRow {
+    private func plain(_ key: String, _ title: String, _ mark: SpaceRowModel.Mark, count: Int? = nil, isNew: Bool = false, _ destination: SpaceDestination, selected: Bool = false) -> SidebarRow {
         var model = SpaceRowModel(id: key, title: prefs.name(key, title), mark: mark, count: count, workspaceID: workspace, destination: destination, selected: selected)
+        model.isNew = isNew
         if let icon = prefs.icon(key) { model.mark = .emoji(icon) }
         return SidebarRow(key: key, model: model, usualTitle: title)
     }
@@ -225,28 +226,25 @@ struct SidebarLayout {
     }
 
     private func mailboxRows(_ mailbox: String) -> [SidebarRow] {
-        Folder.allCases.map { folder in
-            plain("mailbox:\(mailbox):\(folder.rawValue)", folder.mailboxTitle, .symbol(folder.symbol), count: folder.count(in: counts, mailbox: mailbox),
+        Folder.shown(counts).map { folder in
+            plain("mailbox:\(mailbox):\(folder.rawValue)", folder.title(env, mailbox: true), .symbol(folder.symbol), count: folder.count(in: counts, mailbox: mailbox), isNew: folder == .new,
                   .path("/inbox/\(folder.rawValue)?mailbox=\(mailbox)"), selected: env.router.shownArea == .tickets && env.inbox.scope == .mailbox(mailbox, folder))
         }
     }
 
     private func teamRows(_ team: String) -> [SidebarRow] {
         let count = team == InboxScope.myTeams ? counts?.myTeams : counts?.teams[team]
-        return TeamTab.allCases.map { tab in
-            let number: Int? = switch tab {
-            case .unassigned: count?.unassigned
-            case .open: count?.open
-            default: nil
-            }
+        return TeamTab.shown(nil, tracksProgress: env.directory.tracksProgress).map { tab in
             let selected = env.router.shownArea == .tickets && env.inbox.scope == .team(team, tab)
-            return plain("team:\(team):\(tab.rawValue)", tab.title, .symbol(teamSymbol(tab)), count: number, .path("/teams/\(team)?tab=\(tab.rawValue)"), selected: selected)
+            return plain("team:\(team):\(tab.rawValue)", tab.title(env), .symbol(teamSymbol(tab)), count: tab.count(in: count), isNew: tab == .new, .path("/teams/\(team)?tab=\(tab.rawValue)"), selected: selected)
         }
     }
 
     private func teamSymbol(_ tab: TeamTab) -> String {
         switch tab {
         case .unassigned: "tray"
+        case .new: Folder.new.symbol
+        case .inProgress: Folder.inProgress.symbol
         case .open: "circle"
         case .pending: "clock"
         case .all: "tray.full"

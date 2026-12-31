@@ -72,7 +72,8 @@ extension DemoBackend {
         if let q = query["q"], !q.trimmingCharacters(in: .whitespaces).isEmpty {
             return .object(["complete": .bool(false), "total": .number(0), "awaiting": .number(0), "urgent": .number(0), "overdue": .number(0), "due_soon": .number(0)])
         }
-        let counts = InboxSummary(ws.tickets.filter { inboxMatches($0, query, in: ws) }, now: now())
+        let tickets = ws.tickets.filter { inboxMatches($0, query, in: ws) }
+        let counts = InboxSummary(tickets, now: now())
         return .object([
             "complete": .bool(true),
             "total": .number(Double(counts.total)),
@@ -80,6 +81,7 @@ extension DemoBackend {
             "urgent": .number(Double(counts.urgent)),
             "overdue": .number(Double(counts.overdue)),
             "due_soon": .number(Double(counts.dueSoon)),
+            "states": byStatus(tickets),
         ])
     }
 
@@ -124,6 +126,9 @@ extension DemoBackend {
         let live = ws.tickets.filter { !$0.spam }
         func count(_ tickets: [Ticket]) -> JSONValue {
             .object([
+                "new": .number(Double(tickets.filter { $0.state == .new }.count)),
+                "in_progress": .number(Double(tickets.filter { $0.state == .inProgress }.count)),
+                "pending": .number(Double(tickets.filter { $0.status == .pending || $0.status == .onHold }.count)),
                 "open": .number(Double(tickets.filter { $0.status == .open }.count)),
                 "unassigned": .number(Double(tickets.filter { ($0.status == .open || $0.status == .pending) && $0.assignee == nil }.count)),
             ])
@@ -135,6 +140,11 @@ extension DemoBackend {
         // Each reply address's folders, for an inbox shown as a section of its own.
         var mailboxes: [String: JSONValue] = [:]
         let userID = world.user.id
+        let active = live.filter { !$0.status.isDone }
+        var states: [String: JSONValue] = [
+            "ticket_folder:unassigned": byStatus(active.filter { $0.assignee == nil }),
+            "ticket_folder:mine": byStatus(active.filter { $0.assignee?.id == userID }),
+        ]
         for id in Set(live.compactMap(\.mailboxID)) {
             let tickets: [Ticket] = live.filter { $0.mailboxID == id }
             let waiting: [Ticket] = tickets.filter { $0.status == .open || $0.status == .pending || $0.status == .onHold }
@@ -142,13 +152,18 @@ extension DemoBackend {
             let own: Int = waiting.filter { $0.assignee?.id == userID }.count
             let open: Int = tickets.filter { $0.status == .open }.count
             let pending: Int = tickets.filter { $0.status == .pending || $0.status == .onHold }.count
+            let fresh: Int = tickets.filter { $0.state == .new }.count
             let folders: [String: JSONValue] = [
+                "new": .number(Double(fresh)), "in_progress": .number(Double(open - fresh)),
                 "unassigned": .number(Double(unassigned)), "mine": .number(Double(own)),
                 "open": .number(Double(open)), "pending": .number(Double(pending)),
             ]
             mailboxes[id] = .object(folders)
+            states["mailbox:\(id):unassigned"] = byStatus(waiting.filter { $0.assignee == nil })
+            states["mailbox:\(id):mine"] = byStatus(waiting.filter { $0.assignee?.id == userID })
         }
         base["mailboxes"] = .object(mailboxes)
+        base["states"] = .object(states)
         return .object(base)
     }
 
@@ -380,7 +395,7 @@ extension DemoBackend {
         ticket.channel = body["channel"]?.string.flatMap(Channel.init(rawValue:)) ?? .api
         ticket.mailboxID = body["mailbox_id"]?.string
         ticket.priority = body["priority"]?.string.flatMap(Priority.init(rawValue:)) ?? .normal
-        ticket.status = body["status"]?.string.flatMap(TicketStatus.init(rawValue:)) ?? .open
+        ticket.move(to: body["status"]?.string.flatMap(TicketStatus.init(rawValue:)) ?? .open)
         ticket.teamID = body["team_id"]?.string.flatMap { id in ws.teams.first { $0.id == id }?.id }
         ticket.assignee = body["assignee_id"]?.string.flatMap { id in ws.members.first { $0.id == id }?.ref }
         ticket.severity = body["severity"]?.string.flatMap(Severity.init(rawValue:))

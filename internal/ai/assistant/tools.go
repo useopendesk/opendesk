@@ -125,6 +125,7 @@ func integer(desc string, lo, hi int) map[string]any {
 }
 
 var statuses = []string{"open", "pending", "on_hold", "solved", "closed"}
+var progresses = []string{"new", "in_progress"}
 var priorities = []string{"low", "normal", "high", "urgent"}
 
 var severities = []string{"sev1", "sev2", "sev3", "sev4"}
@@ -141,6 +142,8 @@ func ticketFilterProps() map[string]any {
 	return map[string]any{
 		"query":          str("Full-text search over subjects and messages, or #number."),
 		"status":         arr("Statuses to include.", enum("", statuses...)),
+		"progress":       enum("Of the open tickets, only the new ones or only those in progress. Open tickets are new until a person replies, takes them or marks them, then in_progress.", progresses...),
+		"custom_status":  str("Only tickets in one of the workspace's own statuses, by name."),
 		"priority":       arr("Priorities to include.", enum("", priorities...)),
 		"assignee":       str(`"me", "none" for unassigned, or a teammate's name, email or user id.`),
 		"label":          str("A label name."),
@@ -176,6 +179,11 @@ type ticket struct {
 	Number   int64   `json:"number"`
 	Subject  string  `json:"subject"`
 	Status   string  `json:"status"`
+	Progress *string `json:"progress"`
+	Own      *struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"custom_status"`
 	Priority string  `json:"priority"`
 	Severity *string `json:"severity"`
 	Channel  string  `json:"channel"`
@@ -236,9 +244,21 @@ func (t ticket) nextDue() (*time.Time, bool) {
 	return due, t.SLA.Breached || (due != nil && due.Before(time.Now()))
 }
 
+// statusText is the status, with an open ticket's progress and the workspace's own status.
+func (t ticket) statusText() string {
+	s := t.Status
+	if t.Progress != nil {
+		s += ": " + *t.Progress
+	}
+	if t.Own != nil {
+		s += fmt.Sprintf(" (%q)", t.Own.Name)
+	}
+	return s
+}
+
 func (t ticket) line() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "#%d [%s, %s, %s] %q", t.Number, t.Status, t.Priority, t.Channel, t.Subject)
+	fmt.Fprintf(&b, "#%d [%s, %s, %s] %q", t.Number, t.statusText(), t.Priority, t.Channel, t.Subject)
 	if t.Severity != nil {
 		fmt.Fprintf(&b, "; severity: %s", *t.Severity)
 	}
@@ -468,9 +488,33 @@ func (rc *runCtx) resolveTeam(ctx context.Context, raw string) (id string, name 
 	return "", "", httpx.Validation(fmt.Sprintf("no team is named %q; list_views lists the teams", raw))
 }
 
+// resolveOwnStatus finds one of the workspace's own statuses by name or id.
+func (rc *runCtx) resolveOwnStatus(ctx context.Context, raw string) (id string, name string, err error) {
+	var pg page[struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}]
+	if err := rc.read.get(ctx, "/v1/ticket-statuses", nil, &pg); err != nil {
+		return "", "", err
+	}
+	var names []string
+	for _, s := range pg.Data {
+		if v := strings.TrimSpace(raw); s.ID == v || strings.EqualFold(s.Name, v) {
+			return s.ID, s.Name, nil
+		}
+		names = append(names, s.Name)
+	}
+	if len(names) == 0 {
+		return "", "", httpx.Validation("the workspace has no statuses of its own; use status or progress")
+	}
+	return "", "", httpx.Validation(fmt.Sprintf("no status is named %q; the workspace's own are %s", raw, strings.Join(names, ", ")))
+}
+
 type ticketFilter struct {
 	Query         string   `json:"query"`
 	Status        []string `json:"status"`
+	Progress      string   `json:"progress"`
+	CustomStatus  string   `json:"custom_status"`
 	Priority      []string `json:"priority"`
 	Assignee      string   `json:"assignee"`
 	Label         string   `json:"label"`
@@ -483,7 +527,7 @@ type ticketFilter struct {
 }
 
 func (f ticketFilter) empty() bool {
-	return f.Query == "" && len(f.Status) == 0 && len(f.Priority) == 0 && f.Assignee == "" && f.Label == "" &&
+	return f.Query == "" && len(f.Status) == 0 && f.Progress == "" && f.CustomStatus == "" && len(f.Priority) == 0 && f.Assignee == "" && f.Label == "" &&
 		f.Channel == "" && f.CreatedAfter == "" && f.CreatedBefore == "" && f.SLA == "" && f.ViewID == "" && f.Team == ""
 }
 
@@ -495,7 +539,20 @@ func (rc *runCtx) findTickets(ctx context.Context, f ticketFilter, limit, scanMa
 	if s := strings.TrimSpace(f.Query); s != "" {
 		q.Set("q", s)
 	}
-	if len(f.Status) > 0 {
+	switch {
+	case f.CustomStatus != "":
+		id, _, err := rc.resolveOwnStatus(ctx, f.CustomStatus)
+		if err != nil {
+			return nil, 0, err
+		}
+		q.Set("state", id)
+	case f.Progress != "":
+		if err := validEnum([]string{f.Progress}, progresses, "progress"); err != nil {
+			return nil, 0, err
+		}
+		// Only the open tickets have a progress: the other statuses asked for stay.
+		q.Set("state", strings.Join(append(slices.DeleteFunc(slices.Clone(f.Status), func(s string) bool { return s == "open" }), f.Progress), ","))
+	case len(f.Status) > 0:
 		q.Set("status", strings.Join(f.Status, ","))
 	}
 	if len(f.Priority) > 0 {

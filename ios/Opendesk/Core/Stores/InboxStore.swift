@@ -81,8 +81,12 @@ final class InboxStore {
         summary = nil
     }
 
-    func setScope(_ next: InboxScope) {
-        guard next != scope else { return }
+    /// Opens a list. `states` picks its statuses; nil leaves the list on screen as it is filtered.
+    func setScope(_ next: InboxScope, states: Set<String>? = nil) {
+        guard next != scope else {
+            if let states, states != filters.states { filters.states = states }
+            return
+        }
         // Moving between a team inbox's tabs, or a ticket inbox's folders, keeps the filters, as on the web.
         let sameTeam = next.teamID != nil && next.teamID == scope.teamID
         let sameMailbox = next.mailboxID != nil && next.mailboxID == scope.mailboxID
@@ -92,8 +96,11 @@ final class InboxStore {
         nextCursor = nil
         loadedOnce = false
         if !sameTeam, !sameMailbox {
-            filters = InboxFilters()
+            filters = InboxFilters(states: states ?? [])
             sort = rememberedSort
+        } else {
+            // Each tab and folder lists its own statuses.
+            filters.states = states ?? []
         }
         reload()
     }
@@ -131,24 +138,22 @@ final class InboxStore {
 
     /// The list's filters alone (scope, filters, search), without order or paging: what
     /// `GET /v1/tickets/summary` counts and a bulk change over every match targets.
-    private var filterQuery: [URLQueryItem] {
-        var items: [URLQueryItem] = []
-        var filters = filters
-        switch scope {
-        case let .folder(folder): items += folder.query
-        case let .view(id): items.append(URLQueryItem(name: "view_id", value: id))
-        case let .team(id, tab):
-            items += tab.query(team: id)
-            // A team inbox is already one team (or the caller's teams).
+    private var filterQuery: [URLQueryItem] { filterQuery(filters) }
+
+    private func filterQuery(_ chosen: InboxFilters) -> [URLQueryItem] {
+        var items = scope.query
+        var filters = chosen
+        // A team inbox is already one team (or the caller's teams).
+        if scope.teamID != nil {
             filters.teams = []
             filters.teamsNot = []
-        case let .mailbox(id, folder):
-            items += folder.query
-            items.append(URLQueryItem(name: "mailbox_id", value: id))
-            // A ticket inbox is already one address.
+        }
+        // A ticket inbox is already one address.
+        if scope.mailboxID != nil {
             filters.mailboxID = nil
             filters.mailboxesNot = []
         }
+        if !filters.states.isEmpty, scope.mixesStatuses { items.removeAll { $0.name == "status" } }
         items += filters.query
         if !search.isEmpty { items.append(URLQueryItem(name: "q", value: search)) }
         return items
@@ -187,6 +192,10 @@ final class InboxStore {
     private(set) var summary: TicketListSummary?
     /// The filters `summary` counted, so a count of another list is never shown.
     @ObservationIgnored private var summaryQuery: [URLQueryItem] = []
+    /// The list by status with none picked, so the numbers stand still while one is; nil until
+    /// counted, for a search and from an older server.
+    private var byStatus: (scope: InboxScope, summary: TicketListSummary)?
+    var statusCounts: TicketListSummary? { byStatus?.scope == scope ? byStatus?.summary : nil }
     @ObservationIgnored private var summaryTask: Task<Void, Never>?
     @ObservationIgnored private var summaryDirty = false
 
@@ -194,13 +203,21 @@ final class InboxStore {
         guard let api else { return }
         guard search.isEmpty else {
             summary = nil
+            byStatus = nil
             return
         }
         let asked = filterQuery
-        let answer: TicketListSummary? = try? await api.get("v1/tickets/summary", query: asked)
+        var unpicked = filters
+        unpicked.states = []
+        let whole = filterQuery(unpicked)
+        async let picked: TicketListSummary? = try? api.get("v1/tickets/summary", query: asked)
+        async let all: TicketListSummary? = asked == whole ? nil : try? api.get("v1/tickets/summary", query: whole)
+        let (answer, other) = await (picked, all)
         guard current == generation, asked == filterQuery else { return }
         summary = answer
         summaryQuery = asked
+        let counted = asked == whole ? answer : other
+        byStatus = counted.flatMap { $0.complete && $0.states != nil ? (scope, $0) : nil }
     }
 
     /// Recounts after changes, every two seconds at most; a count already running finishes
@@ -319,7 +336,7 @@ final class InboxStore {
     private var bulkQuery: [String: JSONValue] {
         var out: [String: JSONValue] = [:]
         var fields: [JSONValue] = []
-        let arrays: Set<String> = ["status", "priority", "severity", "channel_not"]
+        let arrays: Set<String> = ["status", "state", "priority", "severity", "channel_not"]
         for item in filterQuery {
             let value = item.value ?? ""
             if item.name.hasPrefix("field.") {
@@ -362,20 +379,21 @@ final class InboxStore {
 
     /// true / false when the scope can be checked here, nil for views (kept in place, the server decides on reload).
     private func belongsHere(_ ticket: Ticket) -> Bool? {
+        let anyStatus = !filters.states.isEmpty && scope.mixesStatuses
         switch scope {
         case let .folder(folder):
-            return folder.contains(ticket, me: me) && filters.matches(ticket, myTeams: myTeamIDs)
+            return folder.contains(ticket, me: me, anyStatus: anyStatus) && filters.matches(ticket, myTeams: myTeamIDs)
         case let .team(id, tab):
             let inTeam = id == InboxScope.myTeams ? ticket.teamID.map(myTeamIDs.contains) ?? false : ticket.teamID == id
             var filters = filters
             filters.teams = []
             filters.teamsNot = []
-            return inTeam && tab.contains(ticket) && filters.matches(ticket, myTeams: myTeamIDs)
+            return inTeam && tab.contains(ticket, anyStatus: anyStatus) && filters.matches(ticket, myTeams: myTeamIDs)
         case let .mailbox(id, folder):
             var filters = filters
             filters.mailboxID = nil
             filters.mailboxesNot = []
-            return ticket.mailboxID == id && folder.contains(ticket, me: me) && filters.matches(ticket, myTeams: myTeamIDs)
+            return ticket.mailboxID == id && folder.contains(ticket, me: me, anyStatus: anyStatus) && filters.matches(ticket, myTeams: myTeamIDs)
         case .view:
             return nil
         }
@@ -423,7 +441,7 @@ final class InboxStore {
             case "ticket.deleted", "ticket.hidden":
                 scheduleSummary()
                 if let id = envelope.string("ticket_id") { remove(id) }
-            case "tag.merged", "tag.updated", "tag.deleted":
+            case "tag.merged", "tag.updated", "tag.deleted", "ticket_status.updated", "ticket_status.deleted":
                 scheduleQuietReload()
             default:
                 break
@@ -499,9 +517,11 @@ struct TicketListSummary: Decodable, Hashable, Sendable {
     var urgent: Int
     var overdue: Int
     var dueSoon: Int
+    /// The list by status (a step's name, or an own status's id), adding up to `total`; nil from an older server.
+    var states: [String: Int]?
 
     enum CodingKeys: String, CodingKey {
-        case complete, total, awaiting, urgent, overdue
+        case complete, total, awaiting, urgent, overdue, states
         case dueSoon = "due_soon"
     }
 
@@ -513,5 +533,6 @@ struct TicketListSummary: Decodable, Hashable, Sendable {
         urgent = c.lenient(Int.self, forKey: .urgent) ?? 0
         overdue = c.lenient(Int.self, forKey: .overdue) ?? 0
         dueSoon = c.lenient(Int.self, forKey: .dueSoon) ?? 0
+        states = c.lenient([String: Int].self, forKey: .states)
     }
 }

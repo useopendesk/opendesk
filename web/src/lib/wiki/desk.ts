@@ -64,7 +64,7 @@ export function blockQuery(view: Pick<View, "id" | "filters">): TicketListQuery 
   return view.filters.status?.length ? { view_id: view.id } : { view_id: view.id, status: UNSOLVED };
 }
 
-export type TicketRow = { id: string; number: number; subject: string; status: TicketStatus; assignee: UserRef | null; updatedAt: string };
+export type TicketRow = { id: string; number: number; subject: string; assignee: UserRef | null; updatedAt: string } & Pick<Ticket, "status" | "progress" | "custom_status">;
 
 /** The block's rows: the first `limit` tickets loaded, each once, and whether the view holds more. */
 export function ticketRows(pages: { data: Ticket[]; next_cursor?: string | null }[] | undefined, limit: number): { rows: TicketRow[]; more: boolean } {
@@ -76,7 +76,7 @@ export function ticketRows(pages: { data: Ticket[]; next_cursor?: string | null 
       seen.add(t.id);
       all.push(t);
     }
-  const rows = all.slice(0, limit).map<TicketRow>((t) => ({ id: t.id, number: t.number, subject: t.subject, status: t.status, assignee: t.assignee, updatedAt: t.updated_at }));
+  const rows = all.slice(0, limit).map<TicketRow>((t) => ({ id: t.id, number: t.number, subject: t.subject, status: t.status, progress: t.progress, custom_status: t.custom_status, assignee: t.assignee, updatedAt: t.updated_at }));
   const last = pages?.[pages.length - 1];
   return { rows, more: all.length > limit || !!last?.next_cursor };
 }

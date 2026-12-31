@@ -185,6 +185,7 @@ export function seedPhone(ws: WsData, agent: UserRef) {
   automation("priority_changed", { from: "normal", to: "high" }, missedAt + 31_000);
   addMessage(ws, t, { kind: "note", direction: "outbound", html: "<p>Missed call outside opening hours: call back.</p>", at: iso(missedAt + 31_000) }, { publish: false });
   t.status = "open";
+  t.progress = t.first_responded_at ? "in_progress" : "new";
   t.priority = "high";
   t.solved_at = null;
   t.updated_at = iso(missedAt + 31_000);

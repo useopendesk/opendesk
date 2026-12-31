@@ -822,6 +822,7 @@ function seedAgentChat(ws: WsData, bot: string) {
   // The agent's replies don't count as the team's first response.
   t.first_responded_at = null;
   t.status = "open";
+  t.progress = t.first_responded_at ? "in_progress" : "new";
   t.sla = computeSla(ws, t, false);
   const handedBy = botForTicket(ws, t);
   t.custom = { ...t.custom, ai_handoff: true, ai_handoff_at: at(start - 3.4), ai_handoff_bot: handedBy.name, language: "en" };
@@ -870,6 +871,7 @@ function seedDocsBotChat(ws: WsData) {
   for (const m of thread) addMessage(ws, t, m, { publish: false });
   t.first_responded_at = null;
   t.status = "open";
+  t.progress = t.first_responded_at ? "in_progress" : "new";
   t.sla = computeSla(ws, t, false);
   t.custom = { ...t.custom, ai_handoff: true, ai_handoff_at: at(start - 4.3), ai_handoff_bot: pip.name, language: "en" };
   ws.activities.push({ id: uuid(), ticket_id: t.id, actor: { type: "ai", user: null }, type: "ai_handoff", data: { bot: pip.name, bot_id: pip.id, rule: "reply_limit" }, created_at: at(start - 4.3) });
@@ -942,6 +944,7 @@ function seedWaitingChats(ws: WsData, bot: string) {
       );
     }
     t.status = "open";
+    t.progress = t.first_responded_at ? "in_progress" : "new";
     t.tags = ensureTags(ws, c.labels, false);
     t.sla = computeSla(ws, t, false);
     if (c.handoffSec !== undefined) {

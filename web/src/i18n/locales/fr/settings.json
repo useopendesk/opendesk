@@ -521,10 +521,55 @@
     "requireTwoFactorOn": "L’authentification à deux facteurs est désormais exigée",
     "requireTwoFactorOff": "L’authentification à deux facteurs n’est plus exigée"
   },
+  "statuses": {
+    "title": "Statuts",
+    "description": "Les étapes que traverse un ticket. Renommez les statuts intégrés ou ajoutez les vôtres sous chacun d’eux. Un ticket dans l’un de vos statuts compte toujours comme le statut auquel il est rattaché : les listes, les SLA, les rapports et l’API continuent de fonctionner.",
+    "about": {
+      "new": "Personne dans l’équipe n’y a encore répondu ni ne l’a pris.",
+      "in_progress": "Un membre de l’équipe y a répondu ou l’a pris.",
+      "pending": "En attente de la réponse du client.",
+      "on_hold": "En attente d’autre chose. Le délai SLA peut s’arrêter ici.",
+      "solved": "Terminé. Il se rouvre quand le client répond.",
+      "closed": "Terminé pour de bon. Un nouveau message ouvre un nouveau ticket."
+    },
+    "builtIn": "Intégré",
+    "builtInHint": "Les tickets commencent ici quand ils atteignent cette étape",
+    "hidden": "Masqué des menus",
+    "add": "Ajouter un statut",
+    "addTo": "Ajouter un statut sous {{name}}",
+    "newName": "Nom du nouveau statut",
+    "nameOf": "Nom de {{name}}",
+    "placeholder": "En attente de pièces",
+    "editAria": "Modifier {{name}}",
+    "menu": {
+      "edit": "Modifier",
+      "hide": "Masquer des menus",
+      "show": "Afficher dans les menus",
+      "reset": "Rétablir la valeur par défaut",
+      "delete": "Supprimer"
+    },
+    "count_one": "{{count}} ticket",
+    "count_other": "{{count}} tickets",
+    "count_many": "{{count}} tickets",
+    "created": "Statut « {{name}} » ajouté",
+    "saved": "Statut enregistré",
+    "deleted": "Statut « {{name}} » supprimé",
+    "duplicate": "Un autre statut porte déjà ce nom.",
+    "delete": {
+      "title": "Supprimer « {{name}} » ?",
+      "moves_one": "{{count}} ticket dans ce statut passe à {{to}}. Les automatisations et les vues qui l’utilisent prennent {{to}} à la place.",
+      "moves_other": "{{count}} tickets dans ce statut passent à {{to}}. Les automatisations et les vues qui l’utilisent prennent {{to}} à la place.",
+      "moves_many": "{{count}} tickets dans ce statut passent à {{to}}. Les automatisations et les vues qui l’utilisent prennent {{to}} à la place.",
+      "none": "Aucun ticket n’y est actuellement. Les automatisations et les vues qui l’utilisent prennent {{to}} à la place.",
+      "confirm": "Supprimer le statut"
+    }
+  },
   "display": {
     "title": "Statuts et priorités",
     "description": "Renommez-les ou changez leurs couleurs pour votre équipe, et masquez des menus les statuts que vous n’utilisez pas. Un ticket déjà dans un statut masqué le garde ; les filtres, les automatisations et l’API continuent de fonctionner comme avant.",
     "statuses": "Statuts",
+    "statusesHint": "Renommez-les, choisissez leurs couleurs et ajoutez les vôtres.",
+    "statusesEdit": "Modifier les statuts",
     "priorities": "Priorités",
     "labelFor": "Nom affiché pour {{name}}",
     "colourFor": "Couleur de {{name}}",

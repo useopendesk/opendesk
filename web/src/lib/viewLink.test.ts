@@ -23,12 +23,12 @@ const viewNotFound = () => new ApiError({ title: "Unprocessable Entity", status:
 
 describe("view links", () => {
   it("maps every status to an inbox folder that exists", () => {
-    const cases = [["open", "open"], ["pending", "pending"], ["on_hold", "pending"], ["solved", "solved"], ["closed", "solved"]] as const;
-    for (const [status, folder] of cases) {
-      expect(ticketFolder({ status, spam: false })).toBe(folder);
+    const cases = [["open", "new", "new"], ["open", "in_progress", "in_progress"], ["pending", null, "pending"], ["on_hold", null, "pending"], ["solved", null, "solved"], ["closed", null, "solved"]] as const;
+    for (const [status, progress, folder] of cases) {
+      expect(ticketFolder({ status, progress, spam: false })).toBe(folder);
       expect(folderById(folder)).toBeDefined();
     }
-    expect(ticketFolder({ status: "open", spam: true })).toBe("spam");
+    expect(ticketFolder({ status: "open", progress: "new", spam: true })).toBe("spam");
   });
 
   it("opens the ticket in its folder when the view can't be loaded (another member's personal view)", async () => {

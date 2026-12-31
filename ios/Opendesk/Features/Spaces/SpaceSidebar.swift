@@ -46,12 +46,15 @@ struct SpaceRowModel: Identifiable {
         case account(String)
         /// The member's own emoji, or a page's.
         case emoji(String)
+        case status(StatusChoice)
     }
 
     var id: String
     var title: String
     var mark: Mark
     var count: Int?
+    /// Counts new tickets, which stand out in a blue pill.
+    var isNew = false
     var workspaceID: String
     var destination: SpaceDestination
     var selected = false
@@ -93,7 +96,7 @@ struct SpaceRowBuilder {
         isOpen(workspace) ? env.products.tickets : membership(workspace)?.workspace.ticketsOn ?? false
     }
 
-    private func ticketCounts(_ workspace: String) -> TicketCounts? {
+    func ticketCounts(_ workspace: String) -> TicketCounts? {
         isOpen(workspace) ? env.directory.counts : overview.overview(workspace)?.ticketCounts
     }
 
@@ -218,7 +221,7 @@ struct SpaceRowBuilder {
         let entries: [(SpaceItemKind, String)]
         switch item.itemID {
         case "inbox":
-            entries = Folder.allCases.map { (.ticketFolder, $0.rawValue) }
+            entries = Folder.shown(ticketCounts(workspace)).map { (.ticketFolder, $0.rawValue) }
         case "teams":
             let mine = myTeams(workspace)
             entries = mine.isEmpty ? [] : [(.team, InboxScope.myTeams)] + mine.map { (.team, $0.id) }
@@ -261,7 +264,10 @@ struct SpaceRowBuilder {
         switch kind {
         case .ticketFolder:
             guard let folder = Folder(rawValue: id) else { return nil }
-            return model(folder.title, .symbol(folder.symbol), folder.count(in: counts), .folder(folder), area == .tickets && env.inbox.scope == .folder(folder))
+            // Another workspace's words for its statuses aren't loaded here.
+            var row = model(open ? folder.title(env) : folder.title, .symbol(folder.symbol), folder.count(in: counts), .folder(folder), area == .tickets && env.inbox.scope == .folder(folder))
+            row.isNew = folder == .new
+            return row
         case .team:
             if id == InboxScope.myTeams {
                 return model("My teams", .symbol("person.3"), counts?.myTeams?.unassigned, .team(id), area == .tickets && env.inbox.scope.teamID == id)
@@ -359,6 +365,8 @@ struct SpaceRowMarkView: View {
             MailAccountDot(color: color, size: 8)
         case let .emoji(emoji):
             Text(emoji).font(.system(size: 15))
+        case let .status(choice):
+            StatusIcon(choice)
         }
     }
 }
@@ -367,6 +375,7 @@ struct SpaceRowMarkView: View {
 struct SpaceRowView: View {
     let row: SpaceRowModel
     var mark: Workspace?
+    var height: CGFloat = 46
 
     var body: some View {
         HStack(spacing: 12) {
@@ -382,17 +391,20 @@ struct SpaceRowView: View {
             Spacer()
             if let count = row.count, count > 0 {
                 Text("\(count)")
-                    .font(ODFont.mono(12.5))
+                    .font(ODFont.mono(12.5, weight: row.isNew ? .medium : .regular))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.fg3)
+                    .foregroundStyle(row.isNew ? Tone.blue.text : Theme.fg3)
                     .contentTransition(.numericText())
+                    .padding(.horizontal, row.isNew ? 7 : 0)
+                    .frame(height: 21)
+                    .background(row.isNew ? Tone.blue.soft : .clear, in: Capsule())
             }
             if row.selected {
                 Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.fg)
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 46)
+        .frame(height: height)
         .background(row.selected ? Theme.hover : .clear)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -487,14 +499,16 @@ struct SpaceSidebar: View {
         Panel {
             ForEach(Array(group.rows.enumerated()), id: \.element.id) { index, row in
                 if index > 0 { Hairline(inset: 46) }
-                Button {
-                    Haptics.selection()
-                    store.open(row.destination, in: row.workspaceID, env: env)
-                    onOpen()
-                } label: {
-                    SpaceRowView(row: row, mark: group.title == nil ? otherWorkspace(row.workspaceID) : nil)
+                StatusRows(row: row, place: "space:" + space.id, onOpen: onOpen) { row in
+                    Button {
+                        Haptics.selection()
+                        store.open(row.destination, in: row.workspaceID, env: env)
+                        onOpen()
+                    } label: {
+                        SpaceRowView(row: row, mark: group.title == nil ? otherWorkspace(row.workspaceID) : nil)
+                    }
+                    .buttonStyle(RowPressStyle())
                 }
-                .buttonStyle(RowPressStyle())
             }
         }
     }

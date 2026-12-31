@@ -7,10 +7,10 @@ import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 import { i18n } from "@/i18n";
 import { isApiError } from "@/lib/api/client";
-import type { CustomField, FieldValue, Priority, Tag, TagGroup, Ticket, TicketPatch, TicketStatus } from "@/lib/api/types";
+import type { CustomField, FieldValue, OwnStatus, Priority, Tag, TagGroup, Ticket, TicketPatch, TicketState, TicketStatus } from "@/lib/api/types";
 import { q } from "@/lib/queries";
-import { isTone, type Tone } from "@/lib/tones";
-import { priorityLabel, statusLabel, statusOrder } from "./bits";
+import { isTone, statusTone, type Tone } from "@/lib/tones";
+import { priorityLabel, stateOf, stateOrder, stateStatus, statusLabel, statusOrder } from "./bits";
 
 export type { CustomField, FieldOption, FieldType, FieldValue, FieldValues } from "@/lib/api/types";
 export type LabelRef = Tag;
@@ -42,17 +42,58 @@ type DisplaySettings = {
   note_required_statuses?: TicketStatus[];
 };
 
+/** A status an agent can pick: a state's built-in one (value is the state), or one of the workspace's own (value is its id). */
+export type StatusChoice = { value: string; state: TicketState; label: string; tone: Tone; own?: OwnStatus };
+
+/** Every status of the workspace in menu order: each state's built-in one, then its own. */
+export function statusChoices(labels: Record<string, Override> | undefined, own: OwnStatus[] | undefined): StatusChoice[] {
+  return stateOrder.flatMap((state) => [
+    { value: state, state, label: labels?.[state]?.label || statusLabel(state), tone: isTone(labels?.[state]?.color) ? (labels![state]!.color as Tone) : statusTone[state] },
+    ...(own ?? [])
+      .filter((o) => o.state === state)
+      .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+      .map((o) => ({ value: o.id, state, label: o.name, tone: isTone(o.color) ? o.color : statusTone[state], own: o })),
+  ]);
+}
+
+/** The PATCH that puts a ticket in a status. */
+export function statusPatch(c: Pick<StatusChoice, "state" | "own">): TicketPatch {
+  const status = stateStatus(c.state);
+  return { status, ...(status === "open" ? { progress: c.state as "new" | "in_progress" } : {}), custom_status_id: c.own?.id ?? null };
+}
+
+/** The PATCH that puts a ticket back where it is now, for Undo. */
+export function restoreStatus(t: Pick<Ticket, "status" | "progress" | "custom_status">): TicketPatch {
+  return { status: t.status, ...(t.progress ? { progress: t.progress } : {}), custom_status_id: t.custom_status?.id ?? null };
+}
+
 /** The workspace's display overrides for status and priority names and colours, and who may create labels. */
 export function useDisplay() {
   useTranslation("indicators");
   const { data } = useQuery(q.workspace());
+  const { data: own } = useQuery(q.ticketStatuses());
   const s = (data?.settings ?? {}) as DisplaySettings;
+  const choices = statusChoices(s.status_labels, own);
   return {
+    /** The status a ticket is in, with the workspace's name and colour for it. */
+    of: (t: Pick<Ticket, "status" | "progress" | "custom_status">): StatusChoice => {
+      const state = stateOf(t);
+      const mine = t.custom_status;
+      if (mine) return { value: mine.id, state, label: mine.name, tone: isTone(mine.color) ? mine.color : statusTone[state] };
+      return choices.find((c) => c.value === state)!;
+    },
+    /** The statuses an agent may pick, without the ones the workspace hides; the ticket's current one stays. */
+    choices: (current?: Pick<Ticket, "status" | "progress" | "custom_status">) => {
+      const now = current && (current.custom_status?.id ?? stateOf(current));
+      return choices.filter((c) => c.own || c.value === now || c.state === "solved" || !s.status_labels?.[c.state]?.hidden);
+    },
+    /** Every status, by state or id: what filters and automations name. */
+    allChoices: choices,
     labelCreation: s.label_creation ?? "anyone",
     priorityTone: (v: Priority): Tone | undefined => (isTone(s.priority_labels?.[v]?.color) ? (s.priority_labels![v]!.color as Tone) : undefined),
-    status: (v: TicketStatus) => s.status_labels?.[v]?.label || statusLabel(v),
+    status: (v: TicketStatus | TicketState) => s.status_labels?.[v]?.label || statusLabel(v),
     priority: (v: Priority) => s.priority_labels?.[v]?.label || priorityLabel(v),
-    statusTone: (v: TicketStatus): Tone | undefined => (isTone(s.status_labels?.[v]?.color) ? (s.status_labels![v]!.color as Tone) : undefined),
+    statusTone: (v: TicketStatus | TicketState): Tone | undefined => (isTone(s.status_labels?.[v]?.color) ? (s.status_labels![v]!.color as Tone) : undefined),
     /** Whether the workspace hides the status from the agents' menus. */
     hidden: (v: TicketStatus) => v !== "solved" && !!s.status_labels?.[v]?.hidden,
     /** The statuses an agent may pick, keeping the ticket's current one. */

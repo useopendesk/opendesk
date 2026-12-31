@@ -10,7 +10,7 @@ import { SidebarRow, useRowEdit } from "@/components/collab/SidebarRow";
 import { useBuiltinSectionEdit } from "@/components/collab/SectionMenu";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlarmClock, BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, Clock, Copy, EyeOff, Inbox, Layers, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
+import { AlarmClock, BarChart3, BookOpen, Check, ChevronRight, ChevronsUpDown, CircleCheck, CircleDashed, CircleDot, CirclePlay, Clock, Copy, EyeOff, Inbox, Layers, Keyboard, Lock, LogOut, Monitor, Moon, NotebookText, PanelLeftClose, PanelLeftOpen, Pencil, PencilRuler, Plus, Server, Settings, ShieldAlert, SlidersHorizontal, Sun, User, UserPlus, Users } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -37,7 +37,7 @@ import { dur, ease } from "@/lib/motion";
 import type { Team, TicketCounts, View } from "@/lib/api/types";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { useTicketFolders, type FolderId } from "@/lib/folders";
+import { useFolderName, useTicketFolders, type FolderId } from "@/lib/folders";
 import { useAI } from "@/lib/ai";
 import { useDismissOnboarding, useSetAvailability } from "@/lib/pictures";
 import { q } from "@/lib/queries";
@@ -68,6 +68,7 @@ import { ticketRowNumbers } from "@/lib/collab/badges";
 import { badgeFor, hid, isHidden, pickCount, type BadgeNumbers } from "@/lib/collab/sidebarPrefs";
 import { entryKey, visibleEntries } from "@/lib/collab/ownSections";
 import { AddSectionButton, OwnSection } from "@/components/collab/OwnSections";
+import { RowStatuses } from "@/components/tickets/RowStatuses";
 import { AddInboxButton, InboxOffer, InboxSectionAt } from "@/components/tickets/inboxes/sidebar";
 import { WorkspaceBadge } from "@/components/workspaces/WorkspaceBadge";
 
@@ -81,6 +82,8 @@ const folderIcons: Record<FolderId, ReactNode> = {
   unassigned: <CircleDashed />,
   mine: <User />,
   open: <Inbox />,
+  new: <CircleDot />,
+  in_progress: <CirclePlay />,
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
@@ -387,7 +390,6 @@ const NONE: ReadonlySet<string> = new Set();
 
 /** One built-in section of the open workspace: the sidebar's own rows, live counts and menus. */
 function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; first: boolean; rail: boolean; drawer?: boolean }) {
-  const { t: tNav } = useTranslation("navigation");
   const { t: tc } = useTranslation("collab");
   const rowEdit = useRowEdit();
   // The row clicked lights up alone among rows of the same target, like a tab (sidebarParts "The row that opened the page").
@@ -412,6 +414,7 @@ function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; fir
   const shown = (key: string, section: SidebarSectionId, nums: BadgeNumbers) => pickCount(badgeFor(prefs, key, section, "ticket"), nums);
   const waitingFor = useWaitingFor();
   const folders = useTicketFolders();
+  const folderLabel = useFolderName();
   // Tickets off: its folders, teams and views are not there; Mail and the rest stay.
   if (!products.tickets && (id === "inbox" || id === "teams" || id === "views")) return null;
   switch (id) {
@@ -433,17 +436,18 @@ function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; fir
                   <WaitingChats rail={rail} />
                 </SidebarRow>
               );
-            const folderName = nameOf(prefs, key, tNav(f.labelKey));
+            const folderName = nameOf(prefs, key, folderLabel(f));
             const counted = f.id !== "solved" && f.id !== "spam";
             const nums = ticketRowNumbers(counts, key);
             const n = counted ? shown(key, "inbox", nums) : undefined;
             return (
+            <RowStatuses key={f.id} folder={f.id} place="inbox" rail={rail} name={folderName}>
+            {(yields) => (
             <SidebarRow
-              key={f.id}
               id={`inbox|${key}`}
               source={{ kind: "row", from: "inbox", key, pin: { kind: "ticket_folder", id: f.id }, row: { kind: "ticket_folder", id: f.id } }}
               label={folderName}
-              edit={rowEdit(key, tNav(f.labelKey))}
+              edit={rowEdit(key, folderLabel(f))}
               rail={rail}
             >
             <NavTip rail={rail} label={folderName}>
@@ -455,19 +459,19 @@ function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; fir
                 hideId={key}
                 rail={rail}
                 label={folderName}
-                ownName={tNav(f.labelKey)}
+                ownName={folderLabel(f)}
               >
               <Link
                 to="/inbox/$folder/{-$ticketId}"
                 params={{ folder: f.id, ticketId: undefined }}
-                search={{ mailbox: undefined }}
+                search={yields ? { mailbox: undefined, state: undefined } : { mailbox: undefined }}
                 activeOptions={{ explicitUndefined: true }}
                 className={cn(rowBase, rowShape(rail), rowIdle)}
                 {...litLink(who, `ticket_folder:${f.id}`, "inbox", <>
                 {iconOf(prefs, key) ? <RowEmoji emoji={iconOf(prefs, key)!} /> : folderIcons[f.id]}
                 <Label rail={rail}>{folderName}</Label>
                 <WaitingBadge n={waitingFor({ kind: "ticket_folder", id: f.id })} rail={rail} />
-                <Count n={n} rail={rail} />
+                <Count n={n} rail={rail} strong={f.id === "new"} />
                 {rail && f.id === "unassigned" && (n ?? 0) > 0 && (
                   <span className="absolute end-1 top-1 size-1.5 rounded-full bg-fg ring-2 ring-chrome" />
                 )}
@@ -477,6 +481,8 @@ function BuiltinSection({ id, first, rail, drawer }: { id: SidebarSectionId; fir
               </RowMenu>
             </NavTip>
             </SidebarRow>
+            )}
+            </RowStatuses>
             );
           })}
         </Section>

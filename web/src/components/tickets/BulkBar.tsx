@@ -1,4 +1,4 @@
-import { i18n } from "@/i18n";
+import { i18n, inSentence } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { AnimatedNumber } from "@/components/motion";
@@ -12,12 +12,13 @@ import { Avatar } from "@/components/ui/avatar";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
-import type { Priority, Severity, Ticket, TicketStatus } from "@/lib/api/types";
+import type { Priority, Severity, Ticket } from "@/lib/api/types";
 import { cachedTicket } from "@/lib/ticketCache";
 import { q } from "@/lib/queries";
-import { PriorityIcon, priorityLabel, priorityOrder, SeverityChip, severityHint, severityLabel, severityOrder, StatusIcon, statusLabel } from "./bits";
+import { PriorityIcon, priorityLabel, priorityOrder, SeverityChip, severityHint, severityLabel, severityOrder } from "./bits";
 import { useLabelChoices } from "./detail/LabelPicker";
-import { useDisplay } from "./fields";
+import { statusPatch, useDisplay } from "./fields";
+import { statusPickerItems } from "./status";
 import { useBulkUpdate } from "./useTicketActions";
 import { TeamMove, useTeamsCtx } from "./teams";
 import type { TicketBulkQuery } from "@/lib/api/endpoints";
@@ -66,6 +67,7 @@ export function BulkBar({
   const [tagSel, setTagSel] = useState<string[]>([]);
   const labelChoices = useLabelChoices();
   const display = useDisplay();
+  const statuses = display.choices();
   const teams = useTeamsCtx();
   const qc = useQueryClient();
   const n = ids.length;
@@ -136,8 +138,11 @@ export function BulkBar({
             side="top"
             placeholder={t("bulk.setStatus")}
             value={null}
-            items={display.statuses().map((s) => ({ value: s, label: display.status(s), icon: <StatusIcon status={s} /> }))}
-            onSelect={(v) => run({ patch: { status: v as TicketStatus } }, (count) => t("bulk.marked", { count, status: statusLabel(v as TicketStatus).toLowerCase() }))}
+            items={statusPickerItems(statuses)}
+            onSelect={(v) => {
+              const to = statuses.find((s) => s.value === v)!;
+              run({ patch: statusPatch(to) }, (count) => t("bulk.marked", { count, status: to.own ? to.label : inSentence(to.label) }));
+            }}
             trigger={
               <Act compact={compact} icon={<CircleDot className="size-3.5" />} label={t("bulk.status")} />
             }

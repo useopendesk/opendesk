@@ -80,9 +80,9 @@ export function matchSection(typed: string, existing: readonly string[]): string
 }
 
 /** Where a section folds: under Views, or pinned to Favorites, each on its own. */
-export type FoldPlace = "views" | "favorites";
+export type FoldPlace = "views" | "favorites" | "statuses";
 
-const FOLDED_KEY: Record<FoldPlace, string> = { views: "od-nav-view-sections", favorites: "od-nav-favorite-sections" };
+const FOLDED_KEY: Record<FoldPlace, string> = { views: "od-nav-view-sections", favorites: "od-nav-favorite-sections", statuses: "od-nav-statuses" };
 
 /** Where a member's folded sections are kept in this browser: per place, workspace and member. */
 const foldedKey = (workspaceId: string, userId: string, place: FoldPlace) => `${FOLDED_KEY[place]}:${workspaceId}:${userId}`;

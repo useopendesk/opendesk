@@ -595,7 +595,7 @@ struct NewTicketCustomerCard: View {
                     .padding(.bottom, 2)
                 ForEach(tickets.prefix(5)) { ticket in
                     HStack(spacing: 9) {
-                        StatusIcon(status: ticket.status, size: 13)
+                        TicketStatusIcon(ticket: ticket, size: 13)
                         Text(ticket.displaySubject).font(ODFont.sans(14)).foregroundStyle(Theme.fg).lineLimit(1)
                         Spacer(minLength: 4)
                         TicketNumber(number: ticket.number)

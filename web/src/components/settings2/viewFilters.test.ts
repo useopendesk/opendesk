@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanFilters, clearField, filterOp, hasFilter, joinList, splitList, withOp } from "./viewFilters";
+import { cleanFilters, clearField, filterOp, hasFilter, joinList, pickedStates, splitList, withOp, withStates } from "./viewFilters";
 
 describe("filterOp", () => {
   it("reads the operator from the key that is set", () => {
@@ -59,5 +59,21 @@ describe("lists", () => {
 
   it("saves a single label exactly as before", () => {
     expect(cleanFilters({ tag: "vip", tag_not: "", untagged: false, channel_not: [] })).toEqual({ tag: "vip" });
+  });
+});
+
+describe("pickedStates and withStates", () => {
+  it("shows a view's statuses as the states they hold", () => {
+    expect(pickedStates({ status: ["open", "pending"] })).toEqual(["new", "in_progress", "pending"]);
+    expect(pickedStates({ state: ["new", "own-id"] })).toEqual(["new", "own-id"]);
+    expect(pickedStates({ status: ["open"], state: ["new", "solved", "own-id"] })).toEqual(["new", "own-id"]);
+    expect(pickedStates({})).toEqual([]);
+  });
+
+  it("writes whole statuses as statuses, anything finer as states", () => {
+    expect(cleanFilters(withStates({ state: ["new"], assignee: "me" }, ["pending", "new", "in_progress"]))).toEqual({ status: ["open", "pending"], assignee: "me" });
+    expect(cleanFilters(withStates({ status: ["open"] }, ["new"]))).toEqual({ state: ["new"] });
+    expect(cleanFilters(withStates({ status: ["open"] }, ["on_hold", "own-id"]))).toEqual({ state: ["on_hold", "own-id"] });
+    expect(cleanFilters(withStates({ status: ["open"] }, []))).toEqual({});
   });
 });

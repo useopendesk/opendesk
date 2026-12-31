@@ -19,7 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CopyButton } from "@/components/ui/copy-button";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
-import { PriorityIcon, StatusIcon, priorityLabel, statusLabel } from "@/components/indicators";
+import { PriorityIcon, priorityLabel } from "@/components/indicators";
+import { useDisplay } from "@/components/tickets/fields";
+import { TicketStatusIcon } from "@/components/tickets/status";
 import { TicketNumber } from "@/components/tickets/bits";
 import { Tooltip } from "@/components/ui/tooltip";
 import { PresenceList, PresenceRow } from "@/components/motion";
@@ -320,6 +322,7 @@ function Overview({ c, onEdit }: { c: Contact; onEdit?: () => void }) {
 function Tickets({ contactId, onNew }: { contactId: string; onNew?: () => void }) {
   const { t } = useTranslation("contacts");
   useTranslation("indicators");
+  const display = useDisplay();
   const { data, isLoading } = useQuery(q.contactTickets(contactId));
   if (isLoading)
     return (
@@ -362,9 +365,9 @@ function Tickets({ contactId, onNew }: { contactId: string; onNew?: () => void }
                   <PriorityIcon priority={tk.priority} />
                 </span>
               </Tooltip>
-              <Tooltip content={statusLabel(tk.status)}>
+              <Tooltip content={display.of(tk).label}>
                 <span className="flex size-4 items-center justify-center">
-                  <StatusIcon status={tk.status} />
+                  <TicketStatusIcon ticket={tk} />
                 </span>
               </Tooltip>
             </span>
@@ -374,7 +377,7 @@ function Tickets({ contactId, onNew }: { contactId: string; onNew?: () => void }
               </span>
               <span className="mt-1 flex items-center gap-2 text-xs text-fg-3">
                 <TicketNumber n={tk.number} />
-                <span>{statusLabel(tk.status)}</span>
+                <span>{display.of(tk).label}</span>
                 {tk.assignee && <span className="truncate">{tk.assignee.name}</span>}
               </span>
             </span>

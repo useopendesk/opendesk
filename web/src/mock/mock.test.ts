@@ -152,11 +152,24 @@ describe("mock backend", () => {
     expect((await call("GET", `/v1/tickets/${t.id}`)).body.sla.paused_at).toBeNull();
   });
 
+  it("moves a ticket through the workspace's own statuses, and back to the built-in one when it is deleted", async () => {
+    const t = (await call("GET", "/v1/tickets?state=new")).body.data[0];
+    expect(t).toMatchObject({ status: "open", progress: "new", custom_status: null });
+    const s = (await call("POST", "/v1/ticket-statuses", { state: "on_hold", name: "Waiting for parts" })).body;
+    const held = (await call("PATCH", `/v1/tickets/${t.id}`, { custom_status_id: s.id })).body;
+    expect(held).toMatchObject({ status: "on_hold", progress: null, custom_status: { name: "Waiting for parts" } });
+    expect((await call("GET", `/v1/tickets?state=${s.id}`)).body.data.map((x: { id: string }) => x.id)).toEqual([t.id]);
+    expect((await call("GET", "/v1/tickets/counts")).body.custom[s.id]).toBe(1);
+    expect((await call("POST", "/v1/ticket-statuses", { state: "new", name: "waiting for PARTS" })).status).toBe(409);
+    await call("DELETE", `/v1/ticket-statuses/${s.id}`);
+    expect((await call("GET", `/v1/tickets/${t.id}`)).body).toMatchObject({ status: "on_hold", custom_status: null });
+  });
+
   it("breaks each sidebar row's tickets down into awaiting, urgent and overdue", async () => {
     const c = (await call("GET", "/v1/tickets/counts")).body;
-    const keys = ["ticket_folder:unassigned", "ticket_folder:mine", "ticket_folder:open", "ticket_folder:pending", "team:mine",
+    const keys = ["ticket_folder:unassigned", "ticket_folder:mine", "ticket_folder:open", "ticket_folder:new", "ticket_folder:in_progress", "ticket_folder:pending", "team:mine",
       ...Object.keys(c.teams).map((id) => `team:${id}`), ...Object.keys(c.views).map((id) => `view:${id}`),
-      ...Object.keys(c.mailboxes).flatMap((id) => ["unassigned", "mine", "open", "pending"].map((f) => `mailbox:${id}:${f}`))];
+      ...Object.keys(c.mailboxes).flatMap((id) => ["unassigned", "mine", "open", "new", "in_progress", "pending"].map((f) => `mailbox:${id}:${f}`))];
     expect(Object.keys(c.stats).sort()).toEqual(keys.sort());
     const open = c.stats["ticket_folder:open"];
     expect(open.urgent).toBeLessThanOrEqual(c.open);

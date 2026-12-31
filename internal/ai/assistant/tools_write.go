@@ -17,6 +17,8 @@ import (
 func writeTools() []*tool {
 	changeProps := map[string]any{
 		"status":        enum("New status.", statuses...),
+		"progress":      enum("Mark new or in_progress. It opens the ticket, so leave status out or send open.", progresses...),
+		"custom_status": str("One of the workspace's own statuses, by name (such as Waiting for parts). It sets status and progress too, so leave those out."),
 		"priority":      enum("New priority.", priorities...),
 		"severity":      enum("New severity: sev1 critical, sev2 major, sev3 minor, sev4 minimal, or none to clear.", append(append([]string{}, severities...), "none")...),
 		"assignee":      str(`Assign to "me", "none" to unassign, or a teammate's name, email or user id.`),
@@ -32,7 +34,7 @@ func writeTools() []*tool {
 	return []*tool{
 		{
 			Name: "update_ticket", Write: true, MinRole: auth.RoleAgent,
-			Description: "Change one ticket: status, priority, severity, assignee, team, labels or custom fields. Needs the user's approval, which the panel asks for; just call it.",
+			Description: "Change one ticket: status, progress, one of the workspace's own statuses, priority, severity, assignee, team, labels or custom fields. Needs the user's approval, which the panel asks for; just call it.",
 			Schema:      obj(singleProps, "ticket"),
 			Active:      "Preparing a ticket change", Done: "Updated the ticket",
 			Propose: proposeUpdate, Apply: applyUpdate,
@@ -119,6 +121,8 @@ func writeTools() []*tool {
 
 type ticketChanges struct {
 	Status       string         `json:"status,omitempty"`
+	Progress     string         `json:"progress,omitempty"`
+	CustomStatus string         `json:"custom_status,omitempty"`
 	Priority     string         `json:"priority,omitempty"`
 	Severity     string         `json:"severity,omitempty"`
 	Assignee     string         `json:"assignee,omitempty"`
@@ -131,6 +135,9 @@ type ticketChanges struct {
 // patchArgs is a resolved PATCH body, stored with the action and sent as is.
 type patchArgs struct {
 	Status       string         `json:"status,omitempty"`
+	Progress     string         `json:"progress,omitempty"`
+	OwnStatusID  string         `json:"custom_status_id,omitempty"`
+	OwnStatus    string         `json:"custom_status,omitempty"`
 	Priority     string         `json:"priority,omitempty"`
 	Severity     string         `json:"severity,omitempty" doc:"sev1..sev4, or none to clear"`
 	AssigneeSet  bool           `json:"assignee_set,omitempty"`
@@ -148,6 +155,12 @@ func (p patchArgs) body() map[string]any {
 	b := map[string]any{}
 	if p.Status != "" {
 		b["status"] = p.Status
+	}
+	if p.Progress != "" {
+		b["progress"] = p.Progress
+	}
+	if p.OwnStatusID != "" {
+		b["custom_status_id"] = p.OwnStatusID
 	}
 	if p.Priority != "" {
 		b["priority"] = p.Priority
@@ -204,6 +217,21 @@ func (rc *runCtx) resolveChanges(ctx context.Context, c ticketChanges, allowFiel
 			return p, err
 		}
 		p.Status = c.Status
+	}
+	if c.Progress != "" {
+		if err := validEnum([]string{c.Progress}, progresses, "progress"); err != nil {
+			return p, err
+		}
+		p.Progress = c.Progress
+	}
+	if c.CustomStatus != "" {
+		// It carries its own status and progress.
+		p.Status, p.Progress = "", ""
+		id, name, err := rc.resolveOwnStatus(ctx, c.CustomStatus)
+		if err != nil {
+			return p, err
+		}
+		p.OwnStatusID, p.OwnStatus = id, name
 	}
 	if c.Priority != "" {
 		if err := validEnum([]string{c.Priority}, priorities, "priority"); err != nil {
@@ -279,6 +307,17 @@ func (p patchArgs) diff(t *ticket) []Change {
 	}
 	if p.Status != "" {
 		out = append(out, Change{Field: "Status", From: from(func(t ticket) string { return t.Status }), To: p.Status})
+	}
+	if p.OwnStatusID != "" {
+		out = append(out, Change{Field: "Status", From: from(ticket.statusText), To: p.OwnStatus})
+	}
+	if p.Progress != "" {
+		out = append(out, Change{Field: "Progress", From: from(func(t ticket) string {
+			if t.Progress == nil {
+				return t.Status
+			}
+			return *t.Progress
+		}), To: p.Progress})
 	}
 	if p.Priority != "" {
 		out = append(out, Change{Field: "Priority", From: from(func(t ticket) string { return t.Priority }), To: p.Priority})
@@ -356,6 +395,12 @@ func proposeUpdate(ctx context.Context, rc *runCtx, in json.RawMessage) (any, Pr
 	// Values the ticket already has are not changes.
 	if p.Status == t.Status {
 		p.Status = ""
+	}
+	if t.Progress != nil && p.Progress == *t.Progress {
+		p.Progress = ""
+	}
+	if t.Own != nil && p.OwnStatusID == t.Own.ID {
+		p.OwnStatusID = ""
 	}
 	if p.Priority == t.Priority {
 		p.Priority = ""

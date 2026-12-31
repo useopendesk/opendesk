@@ -35,10 +35,10 @@ import { useStartChat } from "@/components/tickets/useNewTicket";
 import { EmptyState } from "@/components/ui/empty";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
-import { StatusIcon } from "@/components/tickets/bits";
+import { TicketStatusIcon } from "@/components/tickets/status";
 import { FollowUpHint } from "@/components/tickets/followUp";
 import { Requester } from "@/components/tickets/requester";
-import { allFolder, useTicketFolders } from "@/lib/folders";
+import { allFolder, useFolderName, useTicketFolders } from "@/lib/folders";
 import { relShort } from "@/lib/format";
 import { q } from "@/lib/queries";
 import { quickAdd } from "@/app/quickAdd";
@@ -106,6 +106,7 @@ const GO_SETTINGS_PAGES = [
   ["/settings/mailboxes", "titles.mailboxes"],
   ["/settings/mail-accounts", "titles.mailAccounts"],
   ["/settings/email-design", "titles.emailDesign"],
+  ["/settings/statuses", "titles.statuses"],
   ["/settings/tags", "titles.labels"],
   ["/settings/saved-replies", "titles.savedReplies"],
   ["/settings/views", "titles.views"],
@@ -146,6 +147,7 @@ export function CommandPalette() {
   const { switchTo, addAccount } = useAccountActions();
   const { dark, setTheme } = useTheme();
   const ai = useAI();
+  const folderLabel = useFolderName();
   const { t } = useTranslation("ai");
   const { t: tKb } = useTranslation("kb");
   const { t: tShell } = useTranslation("shell");
@@ -328,7 +330,7 @@ export function CommandPalette() {
                       forceMount
                       key={t.id}
                       value={`ticket ${t.number} ${t.subject} ${t.contact?.name ?? ""} ${t.id}`}
-                      icon={<StatusIcon status={t.status} />}
+                      icon={<TicketStatusIcon ticket={t} />}
                       hint={<span className="mono inline-block text-end sm:min-w-[12ch]">{relShort(t.last_message_at)}</span>}
                       {...link({ to: "/inbox/$folder/{-$ticketId}", params: { folder: "open", ticketId: t.id } })}
                     >
@@ -456,11 +458,11 @@ export function CommandPalette() {
                   <Item
                     key={f.id}
                     value={`go inbox ${f.id}`}
-                    keywords={[tNav(f.labelKey)]}
+                    keywords={[folderLabel(f)]}
                     icon={f.id === "unassigned" ? <CircleDashed /> : f.id === "mine" ? <User /> : f.id === "all" ? <Layers /> : <Inbox />}
                     {...link({ to: "/inbox/$folder/{-$ticketId}", params: { folder: f.id, ticketId: undefined } })}
                   >
-                    {tNav(f.labelKey)}
+                    {folderLabel(f)}
                   </Item>
                 ))}
                 {collab.enabled && (

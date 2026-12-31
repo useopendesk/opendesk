@@ -2,12 +2,12 @@ import { AddToSidebarButton } from "@/components/collab/AddToSidebar";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useRouter, useSearch, type NavigateOptions } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlarmClock, CircleCheck, CircleDashed, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
+import { AlarmClock, CircleCheck, CircleDashed, CircleDot, CirclePlay, Clock, Inbox, Layers, ShieldAlert, User, Users } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Team, Ticket, TicketStatus } from "@/lib/api/types";
 import { useInboxLayout } from "@/lib/inboxLayout";
-import { folderById, listQuery, teamQuery, type FolderId, type InboxSearch } from "@/lib/folders";
+import { filterableStates, folderById, listQuery, teamQuery, teamTabCount, useFolderName, type FolderId, type InboxSearch } from "@/lib/folders";
 import { q, qk } from "@/lib/queries";
 import { leavesList, nextInList, useNextTicketAfterSend } from "@/lib/nextTicket";
 import { teamsOf } from "@/lib/ticketCache";
@@ -31,7 +31,7 @@ import { SummaryStrip, loadedCounts, stripCounts } from "@/components/tickets/Su
 import { WaitingBanner, chatWait, useChatWaiting } from "@/components/tickets/waiting";
 import { useUpdateTicket } from "@/components/tickets/useTicketActions";
 import { intent } from "@/components/tickets/motion";
-import { focusField, missingForSolve, useDisplay, useTicketFields } from "@/components/tickets/fields";
+import { focusField, missingForSolve, restoreStatus, useDisplay, useTicketFields } from "@/components/tickets/fields";
 import { atLeast, useRole, useSession, useWorkspace } from "@/lib/session";
 import { paneCss, setLiveWidth, usePaneWidth } from "@/lib/panes";
 import { rememberSort } from "@/lib/listSort";
@@ -50,6 +50,8 @@ const folderIcon: Record<FolderId, ReactNode> = {
   unassigned: <CircleDashed />,
   mine: <User />,
   open: <Inbox />,
+  new: <CircleDot />,
+  in_progress: <CirclePlay />,
   pending: <Clock />,
   solved: <CircleCheck />,
   spam: <ShieldAlert />,
@@ -128,7 +130,7 @@ function DetailFallback() {
 }
 
 export default function InboxPage() {
-  const { t: tNav } = useTranslation("navigation");
+  const folderLabel = useFolderName();
   const { t: tr } = useTranslation("inbox");
   const params = useParams({ strict: false }) as { folder?: string; viewId?: string; teamId?: string; ticketId?: string };
   const search = useSearch({ strict: false }) as InboxSearch;
@@ -155,7 +157,7 @@ export default function InboxPage() {
   const query = useMemo(() => listQuery(base, search), [JSON.stringify(base), JSON.stringify(search)]); // eslint-disable-line react-hooks/exhaustive-deps
   const listKey = JSON.stringify(query);
   const teamCounts = teamId ? (teamId === "mine" ? counts?.my_teams : counts?.teams?.[teamId]) : undefined;
-  const title = (folder ? tNav(folder.labelKey) : undefined) ?? (view && viewName(view)) ?? (teamId ? (teamId === "mine" ? tr("teams.myTeams") : (team?.name ?? tr("teams.team"))) : tr("list.view"));
+  const title = (folder ? folderLabel(folder) : undefined) ?? (view && viewName(view)) ?? (teamId ? (teamId === "mine" ? tr("teams.myTeams") : (team?.name ?? tr("teams.team"))) : tr("list.view"));
   // One ticket inbox (?mailbox=) counts its own folder; Solved, Spam, Snoozed and All are not counted per inbox.
   const inboxCount = folder && search.mailbox && counts?.mailboxes && folder.id !== "solved" && folder.id !== "spam" && folder.id !== "all" && folder.id !== "snoozed" ? (counts.mailboxes[search.mailbox]?.[folder.id] ?? 0) : undefined;
   const count = folder
@@ -166,9 +168,10 @@ export default function InboxPage() {
         : null
     : params.viewId
       ? counts?.views?.[params.viewId]
-      : teamCounts && (tab === "unassigned" || tab === "open")
-        ? teamCounts[tab]
+      : teamCounts
+        ? teamTabCount(teamCounts, tab)
         : null;
+  const oneStatus = [folder?.id, teamId ? tab : undefined].some((x) => x === "new" || x === "in_progress");
   useDocumentTitle(params.ticketId ? null : title);
 
   const list = useInfiniteQuery(q.tickets(query));
@@ -221,7 +224,7 @@ export default function InboxPage() {
     setSelected(new Set());
     setAllMatching(false);
     setFocusIdx(0);
-  }, [params.folder, params.viewId, params.teamId, tab]);
+  }, [params.folder, params.viewId, params.teamId, tab, search.state]);
 
   useEffect(() => {
     setSelected(new Set());
@@ -390,7 +393,7 @@ export default function InboxPage() {
     update.mutateThen({ id: t.id, patch: { status: done ? "open" : display.finish } }, () =>
       toast.success(
         done ? tr("toast.reopened", { number: t.number }) : display.finishWords.toast(t.number),
-        done ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
+        done ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: restoreStatus(t) }) } },
       ),
     );
   }
@@ -511,6 +514,11 @@ export default function InboxPage() {
   const { data: listSummary } = useQuery({ ...q.ticketSummary(summaryQuery), enabled: !query.q });
   const loaded = useMemo(() => loadedCounts(tickets), [tickets]);
   const summary = stripCounts(listSummary, loaded, !!list.hasNextPage);
+  // The same list with every status, for the statuses over it: the numbers to pick from.
+  const everyStatus = useMemo(() => ({ ...listQuery(base, { ...search, state: undefined }), sort: undefined, order: undefined }), [JSON.stringify(base), JSON.stringify(search)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: statusSummary } = useQuery({ ...q.ticketSummary(everyStatus), enabled: !query.q });
+  const statuses = !query.q && statusSummary?.complete ? { counts: statusSummary.states, total: statusSummary.total } : undefined;
+  const shownCount = search.state ? (listSummary?.complete ? listSummary.total : null) : count;
 
   return (
     <div ref={pageRef} className="relative flex h-full min-h-0">
@@ -528,7 +536,9 @@ export default function InboxPage() {
         <ListToolbar
           title={title}
           icon={folder ? folderIcon[folder.id] : team ? <TeamDot team={team} className="size-2.5" /> : teamId ? <Users /> : <ViewIcon icon={view?.icon} size={16} />}
-          count={count}
+          count={shownCount}
+          statuses={statuses}
+          statusStates={filterableStates(base)}
           inTeam={!!teamId}
           inboxBelow={!!folder}
           dragItem={{ ...(folder ? { kind: "ticket_folder" as const, id: folder.id } : teamId ? { kind: "team" as const, id: teamId } : { kind: "view" as const, id: params.viewId ?? "" }), label: title }}
@@ -544,7 +554,7 @@ export default function InboxPage() {
                 <TeamTabs
                   tab={tab}
                   counts={teamCounts}
-                  onTab={(next) => go(params.ticketId, { ...search, tab: next }, true)}
+                  onTab={(next) => go(params.ticketId, { ...search, tab: next, state: undefined }, true)}
                 />
               </>
             ) : folder ? (
@@ -586,6 +596,7 @@ export default function InboxPage() {
                     selecting={selecting}
                     compact={compact}
                     hideAssignee={fid === "mine"}
+                    oneStatus={oneStatus}
                     fresh={Date.parse(t.last_message_at) > shownAt}
                     href={rowHrefs.get(t.id) ?? ""}
                     onOpen={open}
@@ -638,7 +649,7 @@ export default function InboxPage() {
               onClose={close}
               onPrev={idx > 0 ? () => open(tickets[idx - 1]) : undefined}
               onNext={idx >= 0 && idx < tickets.length - 1 ? () => open(tickets[idx + 1]) : undefined}
-              position={idx >= 0 ? { index: idx + 1, total: count ?? tickets.length } : undefined}
+              position={idx >= 0 ? { index: idx + 1, total: shownCount ?? tickets.length } : undefined}
               onSent={canEdit ? onSent : undefined}
             />
           </Suspense>

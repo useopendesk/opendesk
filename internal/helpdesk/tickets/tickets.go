@@ -42,6 +42,7 @@ type patchedTicketOut struct {
 type listIn struct {
 	httpx.ListParams
 	Status     string `query:"status" doc:"Comma separated statuses"`
+	State      string `query:"state" doc:"Comma separated: new, in_progress, pending, on_hold, solved, closed (each with the workspace's own statuses that belong to it) or ids of the workspace's own statuses"`
 	Priority   string `query:"priority" doc:"Comma separated priorities"`
 	Severity   string `query:"severity" doc:"Comma separated severities (sev1..sev4), none for tickets without one"`
 	Assignee   string `query:"assignee" doc:"me, none or a user id"`
@@ -78,6 +79,7 @@ type listIn struct {
 // matching ticket rather than an explicit page of ticket IDs.
 type ticketBulkQuery struct {
 	Status     []string         `json:"status,omitempty"`
+	State      []string         `json:"state,omitempty"`
 	Priority   []string         `json:"priority,omitempty"`
 	Severity   []string         `json:"severity,omitempty"`
 	Assignee   string           `json:"assignee,omitempty"`
@@ -105,7 +107,7 @@ type ticketBulkQuery struct {
 }
 
 func (q ticketBulkQuery) listInput() listIn {
-	return listIn{Status: strings.Join(q.Status, ","), Priority: strings.Join(q.Priority, ","), Severity: strings.Join(q.Severity, ","), Assignee: q.Assignee,
+	return listIn{Status: strings.Join(q.Status, ","), State: strings.Join(q.State, ","), Priority: strings.Join(q.Priority, ","), Severity: strings.Join(q.Severity, ","), Assignee: q.Assignee,
 		TeamID: q.TeamID, TeamNot: q.TeamNot, MailboxID: q.MailboxID, MailboxNot: q.MailboxNot, ReceivedAt: q.ReceivedAt, BrandID: q.BrandID, WidgetID: q.WidgetID, Tag: q.Tag, TagNot: q.TagNot, Untagged: q.Untagged,
 		Channel: q.Channel, ChannelNot: strings.Join(q.ChannelNot, ","), ContactID: q.ContactID, ContactNot: q.ContactNot, CompanyNot: q.CompanyNot, ViewID: q.ViewID,
 		Q: q.Q, Spam: q.Spam, Merged: q.Merged, Snoozed: q.Snoozed, fields: q.Fields}
@@ -115,7 +117,7 @@ func ticketListQuery(ctx context.Context, q db.Querier, p *auth.Principal, in li
 	if in.fieldsErr != nil {
 		return listQuery{}, in.fieldsErr
 	}
-	req := hd.TicketFilters{Status: hd.SplitCSV(in.Status), Priority: hd.SplitCSV(in.Priority), Severity: hd.SplitCSV(in.Severity), Assignee: in.Assignee,
+	req := hd.TicketFilters{Status: hd.SplitCSV(in.Status), State: hd.SplitCSV(in.State), Priority: hd.SplitCSV(in.Priority), Severity: hd.SplitCSV(in.Severity), Assignee: in.Assignee,
 		TeamID: in.TeamID, TeamNot: in.TeamNot, MailboxID: in.MailboxID, MailboxNot: in.MailboxNot, ReceivedAt: in.ReceivedAt, BrandID: in.BrandID, WidgetID: in.WidgetID, Tag: in.Tag, TagNot: in.TagNot, Untagged: in.Untagged, Channel: in.Channel, ChannelNot: hd.SplitCSV(in.ChannelNot),
 		ContactNot: in.ContactNot, CompanyNot: in.CompanyNot, Q: in.Q, Fields: in.fields}
 	f := req
@@ -236,6 +238,8 @@ type ticketPatchBody struct {
 	Subject      *string        `json:"subject,omitempty" maxLength:"500"`
 	Alias        Opt[string]    `json:"alias,omitempty" doc:"Optional workspace-unique reference; null clears it"`
 	Status       *string        `json:"status,omitempty" enum:"open,pending,on_hold,solved,closed"`
+	Progress     *string        `json:"progress,omitempty" enum:"new,in_progress" doc:"Marks the ticket new or in progress. It opens a ticket in another status, so status may only be open with it"`
+	CustomStatus Opt[string]    `json:"custom_status_id,omitempty" doc:"One of the workspace's own statuses, which sets status and progress to its state's; null goes back to the built-in status"`
 	Priority     *string        `json:"priority,omitempty" enum:"low,normal,high,urgent"`
 	Severity     Opt[string]    `json:"severity,omitempty" doc:"sev1, sev2, sev3, sev4, or null to clear"`
 	ContactID    Opt[string]    `json:"contact_id,omitempty" doc:"Contact id in this workspace"`
@@ -254,9 +258,12 @@ type ticketPatchBody struct {
 }
 
 func (b ticketPatchBody) toPatch() (Patch, error) {
-	p := Patch{Subject: b.Subject, Alias: b.Alias, Status: b.Status, Priority: b.Priority, Severity: b.Severity, Spam: b.Spam, Tags: b.Tags, AddTags: b.AddTags,
+	p := Patch{Subject: b.Subject, Alias: b.Alias, Status: b.Status, Progress: b.Progress, Priority: b.Priority, Severity: b.Severity, Spam: b.Spam, Tags: b.Tags, AddTags: b.AddTags,
 		RemoveTags: b.RemoveTags, Custom: b.Custom, Fields: b.Fields, Snooze: b.SnoozedUntil, Note: b.Note}
 	var err error
+	if p.CustomStatus, err = optID(b.CustomStatus, "custom_status_id"); err != nil {
+		return p, err
+	}
 	if p.Contact, err = optID(b.ContactID, "contact_id"); err != nil {
 		return p, err
 	}
@@ -946,6 +953,8 @@ func createTicket(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principa
 		return domain.Ticket{}, httpx.RateLimited()
 	}
 
+	// A person who creates a ticket for themselves has started on it.
+	nt.Started = p.Kind == auth.KindUser && nt.AssigneeID != nil && *nt.AssigneeID == p.UserID
 	t, err := domain.CreateTicket(ctx, tx, nt)
 	if err != nil {
 		return domain.Ticket{}, err
@@ -1208,6 +1217,7 @@ func merge(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, src, dst uuid.UUID
 			WHERE o.workspace_id = $1 AND o.ticket_id = $2 AND o.kind = 'reply' AND o.direction = 'outbound'), '-infinity')),
 		last_message_preview = COALESCE(s.preview, t.last_message_preview),
 		first_responded_at = LEAST(t.first_responded_at, (SELECT first_responded_at FROM tickets WHERE id = $3)),
+		started_at = LEAST(t.started_at, (SELECT started_at FROM tickets WHERE id = $3)),
 		updated_at = now()
 		FROM (SELECT count(*) FILTER (WHERE kind = 'reply') AS n,
 			max(created_at) FILTER (WHERE kind = 'reply') AS last_at,

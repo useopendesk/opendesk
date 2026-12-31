@@ -251,8 +251,10 @@ func ValidateConditions(ctx context.Context, q db.Querier, wid uuid.UUID, cs []C
 				return nil, httpx.Validation("priority must be one of " + strings.Join(domain.Priorities, ", "))
 			}
 		case "status":
-			if exact && !slices.Contains(domain.Statuses, c.Value) {
-				return nil, httpx.Validation("status must be one of " + strings.Join(domain.Statuses, ", "))
+			if exact {
+				if err := checkStatusValue(ctx, q, wid, &c.Value, "status"); err != nil {
+					return nil, err
+				}
 			}
 		case "severity":
 			if !exact || (c.Value != "none" && !slices.Contains(domain.Severities, c.Value)) {
@@ -422,6 +424,21 @@ func phraseList(v string) (string, error) {
 	return out, nil
 }
 
+// checkStatusValue checks what a status condition or a set_status action names: a status, new
+// or in_progress, or the id of one of the workspace's own statuses.
+func checkStatusValue(ctx context.Context, q db.Querier, wid uuid.UUID, v *string, field string) error {
+	if slices.Contains(domain.Statuses, *v) || slices.Contains(domain.Progresses, *v) {
+		return nil
+	}
+	id, err := uuid.Parse(*v)
+	if err != nil {
+		return httpx.Validation(field + " must be one of " + strings.Join(domain.Statuses, ", ") + ", " + strings.Join(domain.Progresses, ", ") +
+			", or the id of one of the workspace's own statuses")
+	}
+	*v = id.String()
+	return CheckRef(ctx, q, wid, "ticket_status", id)
+}
+
 // ValidateActions checks actions and sanitizes reply and note bodies.
 func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Action) ([]Action, error) {
 	if len(as) == 0 {
@@ -435,8 +452,8 @@ func ValidateActions(ctx context.Context, q db.Querier, wid uuid.UUID, as []Acti
 		a.Type = strings.TrimSpace(a.Type)
 		switch a.Type {
 		case "set_status":
-			if !slices.Contains(domain.Statuses, a.Value) {
-				return nil, httpx.Validation("set_status value must be one of " + strings.Join(domain.Statuses, ", "))
+			if err := checkStatusValue(ctx, q, wid, &a.Value, "set_status value"); err != nil {
+				return nil, err
 			}
 		case "set_priority":
 			if !slices.Contains(domain.Priorities, a.Value) {

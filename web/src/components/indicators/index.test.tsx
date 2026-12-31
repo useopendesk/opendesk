@@ -3,7 +3,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n, loadAgentCatalogs } from "@/i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { channelItems, priorityItems, severityItems, statusItems } from "@/components/settings2/pickers";
+import { statusChoices } from "@/components/tickets/fields";
+import { statusPickerItems } from "@/components/tickets/status";
+import { channelItems, priorityItems, severityItems } from "@/components/settings2/pickers";
 import { presets, rangeLabel } from "@/components/reports/RangePicker";
 import { VolumeLegend, VolumeTable } from "@/components/reports/VolumeChart";
 import { ChannelIcon, PriorityIcon, PriorityPill, SentimentIcon, SeverityChip, SeverityPill, SlaPill, SpamIcon, StatusIcon, StatusPill, slaAtRisk, slaState } from ".";
@@ -87,11 +89,12 @@ describe("indicator localization", () => {
   });
 
   it("builds localized picker labels without changing enum values", async () => {
+    const statusItems = () => statusPickerItems(statusChoices({}, []));
     const english = [statusItems(), priorityItems(), severityItems(), channelItems()];
     await i18n.changeLanguage("fr");
     const french = [statusItems(), priorityItems(), severityItems(), channelItems()];
     expect(french.map((items) => items.map((item) => item.value))).toEqual(english.map((items) => items.map((item) => item.value)));
-    expect(french[0].map((item) => item.label)).toEqual(["Ouvert", "En attente", "En pause", "Résolu", "Fermé"]);
+    expect(french[0].map((item) => item.label)).toEqual(["Nouveau", "En cours", "En attente", "En pause", "Résolu", "Fermé"]);
     expect(french[1][1].label).toBe("Élevée");
     expect(french[2][0].hint).toBe("Panne critique");
     expect(french[3][3].label).toBe("Portail");

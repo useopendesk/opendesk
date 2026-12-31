@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronDown, Clock, CornerDownRight, Hash, Import as ImportIcon, Inbox, Lock, Mail, Pencil, Route, Star, UserRound, Users } from "lucide-react";
 import { forwardRef, Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Priority, Severity, Team, Ticket, TicketStatus } from "@/lib/api/types";
+import type { Priority, Severity, Team, Ticket } from "@/lib/api/types";
 import { q, qk } from "@/lib/queries";
 import { fullDate, minutes, relLong, shortDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -20,7 +20,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { ContactCard } from "@/components/contacts/ContactCard";
 import { api } from "@/lib/api/endpoints";
 import { OlliePanel } from "@/components/ai/ticket/OlliePanel";
-import { ChannelIcon, channelLabel, PriorityIcon, priorityOrder, SeverityChip, severityHint, severityLabel, severityOrder, slaState, StatusIcon } from "../bits";
+import { ChannelIcon, channelLabel, PriorityIcon, priorityOrder, SeverityChip, severityHint, severityLabel, severityOrder, slaState } from "../bits";
 import { aiDecisions } from "@/lib/decisions";
 import { LabelPicker } from "./LabelPicker";
 import { SetByOllie, useAISet, useOllieNote } from "../ollie";
@@ -35,7 +35,8 @@ import { defaultSections, useDetailsArrangement, useDetailsFold } from "@/lib/ti
 import { useAI } from "@/lib/ai";
 import { useAssistantName } from "@/components/assistant/name";
 import { importedFrom } from "@/components/imports/sources";
-import { useDisplay, type FieldPatch, type TicketWithFields } from "../fields";
+import { statusPatch, useDisplay, type FieldPatch, type TicketWithFields } from "../fields";
+import { statusPickerItems, TicketStatusIcon } from "../status";
 import { useUpdateTicket } from "../useTicketActions";
 import { addressLabel, BrandChip, replyAddresses, sendingAddress, TeamDot, TeamMove, useRoutedText, useTeamsCtx } from "../teams";
 
@@ -374,6 +375,8 @@ function PropertyControls({ t, picker, onPicker, bar }: { t: Ticket; picker: Pro
   const severityItems = useSeverityItems();
   const ctx = useTeamsCtx();
   const display = useDisplay();
+  const status = display.of(t);
+  const statuses = display.choices(t);
   const aiSet = useAISet(t.id);
   const note = useOllieNote();
   const decided = aiDecisions(t)?.fields;
@@ -418,17 +421,17 @@ function PropertyControls({ t, picker, onPicker, bar }: { t: Ticket; picker: Pro
         "s",
         <Picker
           {...openFor("status")}
-          value={t.status}
+          value={status.value}
           placeholder={tr("props.setStatus")}
-          items={display.statuses(t.status).map((s) => ({ value: s, label: display.status(s), icon: <StatusIcon status={s} /> }))}
-          onSelect={(v) => patch({ status: v as TicketStatus })}
+          items={statusPickerItems(statuses)}
+          onSelect={(v) => patch(statusPatch(statuses.find((s) => s.value === v)!))}
           trigger={trigger(
             tr("props.status"),
             "s",
             {},
             <>
-              <StatusIcon status={t.status} />
-              <span className="truncate">{display.status(t.status)}</span>
+              <TicketStatusIcon ticket={t} />
+              <span className="truncate">{status.label}</span>
               {aiSet.status && <SetByOllie />}
             </>,
           )}
@@ -761,7 +764,7 @@ export function TicketProperties({
         title={tr("props.properties")}
         open={propsFold.open}
         onToggle={propsFold.toggle}
-        summary={`${display.status(t.status)} · ${t.assignee?.name ?? tr("props.unassigned")}`}
+        summary={`${display.of(t).label} · ${t.assignee?.name ?? tr("props.unassigned")}`}
         className="px-1.5 pb-1.5 pt-1"
       />
       {propsFold.open && <PropertyControls t={t} picker={picker} onPicker={onPicker} />}

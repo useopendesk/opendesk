@@ -21,7 +21,8 @@ vi.mock("../teams", () => ({
   TeamMove: () => null,
 }));
 vi.mock("../fields", () => ({
-  useDisplay: () => ({ statuses: () => ["open", "pending", "solved"], status: (value: string) => value, priority: (value: string) => value }),
+  statusPatch: () => ({}),
+  useDisplay: () => ({ of: () => ({ value: "in_progress", state: "in_progress", label: "In progress", tone: "teal" }), choices: () => [], priority: (value: string) => value }),
   FieldsSection: () => null,
 }));
 vi.mock("../ollie", () => ({

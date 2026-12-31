@@ -344,13 +344,15 @@ func TestCountStats(t *testing.T) {
 	}
 	e.Do("GET", "/v1/tickets/counts", ws.Agent.As(ws), nil).Want(t, 200).JSON(t, &c)
 	want := map[string]stats{
-		"ticket_folder:unassigned": {1, 1, 1}, // t1, t3 (t8 is in a team the agent cannot see)
-		"ticket_folder:mine":       {1, 1, 1}, // t2, t4, t5
-		"ticket_folder:open":       {2, 2, 0}, // t1, t4, t5
-		"ticket_folder:pending":    {0, 0, 2}, // t2, t3
-		"team:" + team.String():    {1, 1, 1}, // t1, t2
-		"team:mine":                {1, 1, 1},
-		"view:" + view.String():    {2, 3, 0}, // t1, t4, t7 (t8 is in a team the agent cannot see)
+		"ticket_folder:unassigned":  {1, 1, 1}, // t1, t3 (t8 is in a team the agent cannot see)
+		"ticket_folder:mine":        {1, 1, 1}, // t2, t4, t5
+		"ticket_folder:open":        {2, 2, 0}, // t1, t4, t5
+		"ticket_folder:new":         {0, 0, 0},
+		"ticket_folder:in_progress": {2, 2, 0}, // the open ones: a teammate wrote the first message
+		"ticket_folder:pending":     {0, 0, 2}, // t2, t3
+		"team:" + team.String():     {1, 1, 1}, // t1, t2
+		"team:mine":                 {1, 1, 1},
+		"view:" + view.String():     {2, 3, 0}, // t1, t4, t7 (t8 is in a team the agent cannot see)
 	}
 	for k, w := range want {
 		if got, ok := c.Stats[k]; !ok || got != w {
@@ -562,8 +564,8 @@ func TestFolderCounts(t *testing.T) {
 				Solved: 3, Spam: 4, // t6 t7 t17; t10 t11 t12 t18
 				MyTeams: 2, MyTeamsUnassigned: 1, // t4 t5; t4
 			},
-			urgent{Unassigned: 2, Mine: 1, Open: 1, Pending: 2},                // t1 t3; t16; t1; t3 t16
-			tickets.MailboxCount{Unassigned: 1, Mine: 1, Open: 1, Pending: 1}}, // t1; t2; t1; t2 (t13 is the private team's)
+			urgent{Unassigned: 2, Mine: 1, Open: 1, Pending: 2},                               // t1 t3; t16; t1; t3 t16
+			tickets.MailboxCount{Unassigned: 1, Mine: 1, Open: 1, InProgress: 1, Pending: 1}}, // t1; t2; t1; t2 (t13 is the private team's)
 		// The private team's lead counts its tickets too.
 		{"lead", ws.Admin.As(ws),
 			folders{
@@ -571,8 +573,8 @@ func TestFolderCounts(t *testing.T) {
 				Solved: 4, Spam: 5, // t6 t7 t14 t17; t10 t11 t12 t15 t18
 				MyTeams: 2, MyTeamsUnassigned: 1, // t13 t16; t13
 			},
-			urgent{Unassigned: 3, Open: 2, Pending: 2, MyTeams: 2},    // t1 t3 t13; t1 t13; t3 t16; t13 t16
-			tickets.MailboxCount{Unassigned: 2, Open: 2, Pending: 1}}, // t1 t13; t1 t13; t2
+			urgent{Unassigned: 3, Open: 2, Pending: 2, MyTeams: 2},                   // t1 t3 t13; t1 t13; t3 t16; t13 t16
+			tickets.MailboxCount{Unassigned: 2, Open: 2, InProgress: 2, Pending: 1}}, // t1 t13; t1 t13; t2
 	}
 	for _, c := range cases {
 		var got tickets.TicketCounts

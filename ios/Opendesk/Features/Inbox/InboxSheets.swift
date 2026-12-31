@@ -97,6 +97,15 @@ struct FilterSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     sortSection
+                    if statuses.count > 1 {
+                        section("Status") {
+                            ForEach(statuses) { choice in
+                                InboxFilterChip(title: choice.label, on: inbox.filters.states.contains(choice.value)) {
+                                    toggle(&env.inbox.filters.states, choice.value)
+                                } mark: { StatusIcon(choice, size: 13) }
+                            }
+                        }
+                    }
                     section("Priority") {
                         ForEach(Priority.allCases) { priority in
                             InboxFilterChip(title: priority.title, on: inbox.filters.priorities.contains(priority)) {
@@ -194,6 +203,13 @@ struct FilterSheet: View {
             }
             .task { await inbox.loadMailboxes() }
         }
+    }
+
+    /// The statuses this list can be narrowed to; none on a server that doesn't filter by them.
+    private var statuses: [StatusChoice] {
+        guard env.directory.counts?.states != nil else { return [] }
+        let states = inbox.scope.states
+        return env.statusDisplay.choices().filter { states.contains($0.state) }
     }
 
     private var myTeams: [Team] {

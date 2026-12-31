@@ -8,14 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuSub, MenuTrigger } from "@/components/ui/menu";
 import { Picker } from "@/components/ui/picker";
 import { Tooltip } from "@/components/ui/tooltip";
-import type { Channel, InboxLayout, Priority, Severity } from "@/lib/api/types";
+import type { Channel, InboxLayout, Priority, Severity, StatusCounts, TicketState } from "@/lib/api/types";
 import { encodeFieldFilters, parseFieldFilters, type InboxSearch } from "@/lib/folders";
 import { fieldText, useDisplay, useTicketFields, type CustomField } from "./fields";
 import { q } from "@/lib/queries";
 import { cn } from "@/lib/cn";
 import { AnimatedNumber } from "@/components/motion";
 import { TagSwatch } from "./TagSwatch";
-import { ChannelIcon, PriorityIcon, SeverityChip, channelLabel, priorityLabel, priorityOrder, severityLabel, severityOrder } from "./bits";
+import { pickedStatuses, StatusFilter, toggleStatus } from "./StatusFilter";
+import { ChannelIcon, PriorityIcon, SeverityChip, StatusIcon, channelLabel, priorityLabel, priorityOrder, severityLabel, severityOrder } from "./bits";
 import { addressLabel, BrandChip, sortTeams, TeamDot, useTeamsCtx } from "./teams";
 import { inSentence } from "@/i18n";
 
@@ -64,7 +65,13 @@ export function ListToolbar({
   inboxBelow,
   titleAction,
   dragItem,
+  statuses,
+  statusStates,
 }: {
+  /** The list's tickets by status, whatever status is picked, and how many there are (StatusFilter). */
+  statuses?: { counts?: StatusCounts; total?: number };
+  /** The states its statuses can be picked from. */
+  statusStates: TicketState[];
   /** What the title is as a sidebar row: dragged into the sidebar, it is added there. */
   dragItem?: SidebarDragItem;
   /** Beside the title and count (Add to sidebar). */
@@ -188,6 +195,10 @@ export function ListToolbar({
     teamSel.length +
     (brandSel ? 1 : 0) +
     fieldFilters.length;
+  // The picked statuses show under the title, not among the filter chips.
+  const statusSel = pickedStatuses(search);
+  const filterCount = activeFilters + statusSel.length;
+  const statusItems = display.choices().filter((c) => statusStates.includes(c.state));
   const closeSearch = () => {
     setTerm("");
     setSearchOpen(false);
@@ -245,12 +256,12 @@ export function ListToolbar({
               <Button
                 variant="ghost"
                 size="sm"
-                square={compact || !activeFilters}
+                square={compact || !filterCount}
                 aria-label={t("toolbar.filter")}
                 icon={<Filter className="size-3.5" />}
-                className={cn(activeFilters > 0 && "bg-hover text-fg")}
+                className={cn(filterCount > 0 && "bg-hover text-fg")}
               >
-                {!compact && activeFilters > 0 ? <span className="mono text-[11px] tabular-nums">{activeFilters}</span> : null}
+                {!compact && filterCount > 0 ? <span className="mono text-[11px] tabular-nums">{filterCount}</span> : null}
               </Button>
             </MenuTrigger>
           </Tooltip>
@@ -263,6 +274,17 @@ export function ListToolbar({
               openingAddress.current = false;
             }}
           >
+            {statusItems.length > 1 && (
+              <MenuSub label={t("props.status")}>
+                <div className="max-h-[300px] overflow-y-auto">
+                  {statusItems.map((c) => (
+                    <MenuCheckItem key={c.value} checked={statusSel.includes(c.value)} onSelect={() => onSearch(toggleStatus(search, c.value))} icon={<StatusIcon status={c.state} label={c.label} hue={c.tone} />}>
+                      {c.label}
+                    </MenuCheckItem>
+                  ))}
+                </div>
+              </MenuSub>
+            )}
             <MenuSub label={t("filter.priority")}>
               {priorityOrder.map((p) => (
                 <MenuCheckItem key={p} checked={priorities.includes(p)} onSelect={() => togglePriority(p)} icon={<PriorityIcon priority={p} />}>
@@ -479,6 +501,7 @@ export function ListToolbar({
         )}
       </div>
       {below}
+      <StatusFilter counts={statuses?.counts} total={statuses?.total} search={search} onSearch={onSearch} />
       <AnimatePresence initial={false}>
         {activeFilters > 0 && (
           <motion.div

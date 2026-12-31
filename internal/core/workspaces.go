@@ -66,8 +66,9 @@ type CoreWorkspaceSettings struct {
 	// SnoozePresets are the times the snooze menu offers on tickets and in Mail, in order, besides a date picked by hand.
 	SnoozePresets *[]SnoozePreset `json:"snooze_presets,omitempty" maxItems:"8" doc:"The times the snooze menu offers on tickets and in Mail (Snooze and Send and snooze), in order, on each agent's own clock. Empty (the default): in 1 hour, in 4 hours, tomorrow at 09:00 and next week (Monday) at 09:00"`
 	// StatusLabels and PriorityLabels rename and recolour the fixed values for display only;
-	// a status can also be hidden from the menus agents pick from.
-	StatusLabels   map[string]DisplayOverride `json:"status_labels,omitempty"`
+	// a status can also be hidden from the menus agents pick from. new and in_progress name an
+	// open ticket's progress.
+	StatusLabels   map[string]DisplayOverride `json:"status_labels,omitempty" doc:"By status, and by progress (new, in_progress) for open tickets"`
 	PriorityLabels map[string]DisplayOverride `json:"priority_labels,omitempty"`
 }
 
@@ -89,8 +90,8 @@ func validOverrides(field string, in map[string]DisplayOverride, allowed []strin
 		if v.Hidden && field != "status_labels" {
 			return nil, httpx.Validation("only statuses can be hidden.")
 		}
-		if v.Hidden && (k == domain.StatusOpen || k == domain.StatusSolved) {
-			return nil, httpx.Validation("the open and solved statuses cannot be hidden.")
+		if v.Hidden && (k == domain.StatusOpen || k == domain.StatusSolved || slices.Contains(domain.Progresses, k)) {
+			return nil, httpx.Validation("the open and solved statuses cannot be hidden, nor new and in progress.")
 		}
 		label := displayname.Normalize(v.Label)
 		if utf8.RuneCountInString(label) > 40 || strings.ContainsAny(label, "<>`") || strings.IndexFunc(label, unicode.IsControl) >= 0 {
@@ -311,7 +312,7 @@ func validateSettings(s *CoreWorkspaceSettings) (map[string]any, error) {
 		out["label_creation"] = *s.LabelCreation
 	}
 	if s.StatusLabels != nil {
-		m, err := validOverrides("status_labels", s.StatusLabels, domain.Statuses)
+		m, err := validOverrides("status_labels", s.StatusLabels, append(slices.Clone(domain.Statuses), domain.Progresses...))
 		if err != nil {
 			return nil, err
 		}

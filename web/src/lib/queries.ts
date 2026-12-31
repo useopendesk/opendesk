@@ -108,6 +108,9 @@ export const qk = {
   get tags() {
     return w(["tags"] as const);
   },
+  get ticketStatuses() {
+    return w(["ticket-statuses"] as const);
+  },
   get tagGroups() {
     return w(["tag-groups"] as const);
   },
@@ -444,7 +447,7 @@ async function bothAreas<R extends object>(fn: (area: WikiArea) => Promise<{ dat
 }
 
 /** A workspace with Tickets off has no tickets to count. */
-const NO_TICKET_COUNTS: TicketCounts = { unassigned: 0, mine: 0, open: 0, pending: 0, on_hold: 0, solved: 0, spam: 0, views: {} };
+const NO_TICKET_COUNTS: TicketCounts = { unassigned: 0, mine: 0, open: 0, new: 0, in_progress: 0, pending: 0, on_hold: 0, solved: 0, spam: 0, views: {} };
 
 async function allPages<R>(fn: (q: { limit: number; cursor: string | null }) => Promise<Page<R>>) {
   const all: R[] = [];
@@ -528,6 +531,7 @@ export const q = {
     }),
   company: (id: string) => queryOptions({ queryKey: qk.company(id), queryFn: () => api.companies.get(id) }),
   tags: () => list(qk.tags, () => api.tags.list()),
+  ticketStatuses: () => list(qk.ticketStatuses, () => api.ticketStatuses.list()),
   tagGroups: () => list(qk.tagGroups, () => api.tagGroups.list()),
   customFields: () => list(qk.customFields, () => api.customFields.list()),
   /** Every saved reply, page after page: the composer's menu and Settings search the whole list in the browser. */

@@ -4,12 +4,13 @@
 
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api, type TicketBulkQuery } from "@/lib/api/endpoints";
-import type { Contact, Mailbox, Member, SuggestionField, Tag, TagGroup, TagRef, Team, Ticket, TicketPatch } from "@/lib/api/types";
+import type { Contact, Mailbox, Member, OwnStatus, SuggestionField, Tag, TagGroup, TagRef, Team, Ticket, TicketPatch } from "@/lib/api/types";
 import { withoutSuggestion } from "@/lib/decisions";
 import { qk } from "@/lib/queries";
 import { cachedTicket, forgetTicket, patchTicketEverywhere, removeTicketEverywhere, teamsOf } from "@/lib/ticketCache";
 import { markHidden } from "@/lib/realtime/store";
 import { useSession } from "@/lib/session";
+import { stateOf } from "@/components/indicators";
 import { toast } from "@/components/ui/toast";
 import { isApiError } from "@/lib/api/client";
 import { focusField, isUnknownLabel, requiredFieldKeys, useDisplay } from "./fields";
@@ -42,6 +43,13 @@ export function applyPatch(qc: QueryClient, t: Ticket, p: TicketPatch): Ticket {
     // The server resumes the clock using the team's schedule. Hide the old deadlines until it answers.
     if (t.solved_at && !next.solved_at) next.sla = null;
   }
+  // A person starts on a new ticket by taking it or changing its status (contracts/api.md "Ticket statuses").
+  const takes = !!p.assignee_id && p.assignee_id !== t.assignee?.id && p.assignee_id === useSession.getState().user?.id;
+  next.progress = next.status !== "open" ? null : (p.progress ?? (t.progress === "new" && !takes ? "new" : "in_progress"));
+  if (p.custom_status_id !== undefined) {
+    const own = p.custom_status_id ? qc.getQueryData<OwnStatus[]>(qk.ticketStatuses)?.find((x) => x.id === p.custom_status_id) : null;
+    next.custom_status = own ? { id: own.id, name: own.name, color: own.color } : null;
+  } else if (stateOf(next) !== stateOf(t)) next.custom_status = null;
   if (p.priority !== undefined) next.priority = p.priority;
   if (p.severity !== undefined) next.severity = p.severity;
   if (p.spam !== undefined) next.spam = p.spam;

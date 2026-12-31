@@ -52,7 +52,7 @@ struct TicketRow: View {
 
         return HStack(alignment: .top, spacing: 11) {
             VStack(spacing: 8) {
-                StatusIcon(status: ticket.status, size: 15)
+                TicketStatusIcon(ticket: ticket, size: 15)
                 ZStack(alignment: .topTrailing) {
                     PriorityIcon(priority: ticket.priority, size: 15)
                     if aiSet {
@@ -103,6 +103,8 @@ struct TicketRow: View {
 
                 HStack(spacing: 5) {
                     TicketNumber(number: ticket.number)
+                    TicketStatusPill(ticket: ticket)
+                        .layoutPriority(1)
                     if !viewers.isEmpty {
                         LiveViewersPill(viewers: viewers)
                             .transition(.scale(scale: 0.9).combined(with: .opacity))

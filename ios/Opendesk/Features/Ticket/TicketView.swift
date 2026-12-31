@@ -178,8 +178,9 @@ struct TicketScreen: View {
                         Button("Snooze", systemImage: "moon.zzz") { c.open(.snooze) }
                     }
                     Menu("Status", systemImage: "circle.dashed") {
-                        ForEach(env.statusDisplay.offered().filter { $0 != ticket.status }, id: \.self) { status in
-                            Button(env.statusDisplay.title(status)) { status == .solved ? c.solve() : c.setStatus(status) }
+                        let display = env.statusDisplay
+                        ForEach(display.choices().filter { $0.value != display.of(ticket).value }) { choice in
+                            Button(choice.label, systemImage: choice.state.symbol) { c.pick(choice) }
                         }
                     }
                 }
@@ -250,7 +251,7 @@ struct TicketScreen: View {
                                         canWrite: c.canWrite, teamName: { env.directory.team($0)?.name }, expanded: $c.ollieExpanded,
                                         onSummarize: c.summarize, onApply: c.accept, onSkip: c.skip, onApplyAll: c.acceptAll)
                     }
-                    TicketThreadList(items: store.thread, phrasing: ActivityPhrasing(directory: env.directory, me: meID, contactName: ticket.contactName)) { message in
+                    TicketThreadList(items: store.thread, phrasing: ActivityPhrasing(directory: env.directory, me: meID, contactName: ticket.contactName, display: env.statusDisplay)) { message in
                         cell(message, ticket: ticket)
                     }
                     live(ticket)
@@ -453,10 +454,8 @@ struct TicketSheetContent: View {
             case .details:
                 TicketDetailsSheet(c: c)
             case .status:
-                StatusPicker(current: ticket.status) { status in
-                    status == .solved ? c.solve() : c.setStatus(status)
-                }
-                .presentationDetents([.medium])
+                StatusPicker(ticket: ticket, onPick: c.pick)
+                    .presentationDetents([.medium, .large])
             case .priority:
                 PriorityPicker(current: ticket.priority, onPick: c.setPriority)
                     .presentationDetents([.medium])

@@ -534,10 +534,51 @@
     "requireTwoFactorOn": "现在要求双重身份验证",
     "requireTwoFactorOff": "不再要求双重身份验证"
   },
+  "statuses": {
+    "title": "状态",
+    "description": "工单经过的各个步骤。你可以重命名内置状态，也可以在任何一个下面添加自己的状态。处于自定义状态的工单仍计入它所属的状态，因此列表、SLA、报表和 API 照常工作。",
+    "about": {
+      "new": "团队中还没有人回复或接手。",
+      "in_progress": "团队成员已回复或接手。",
+      "pending": "正在等待客户答复。",
+      "on_hold": "正在等待其他事项。SLA 计时可以在此暂停。",
+      "solved": "已完成。客户再次来信时会重新打开。",
+      "closed": "彻底结束。新消息会创建新工单。"
+    },
+    "builtIn": "内置",
+    "builtInHint": "工单进入这一步时从这里开始",
+    "hidden": "在菜单中隐藏",
+    "add": "添加状态",
+    "addTo": "在 {{name}} 下添加状态",
+    "newName": "新状态的名称",
+    "nameOf": "{{name}} 的名称",
+    "placeholder": "等待配件",
+    "editAria": "编辑 {{name}}",
+    "menu": {
+      "edit": "编辑",
+      "hide": "在菜单中隐藏",
+      "show": "在菜单中显示",
+      "reset": "恢复默认",
+      "delete": "删除"
+    },
+    "count_other": "{{count}} 个工单",
+    "created": "已添加状态“{{name}}”",
+    "saved": "状态已保存",
+    "deleted": "已删除状态“{{name}}”",
+    "duplicate": "已有其他状态使用这个名称。",
+    "delete": {
+      "title": "删除“{{name}}”？",
+      "moves_other": "其中的 {{count}} 个工单会改为 {{to}}。使用它的自动化和视图会改用 {{to}}。",
+      "none": "目前没有工单处于此状态。使用它的自动化和视图会改用 {{to}}。",
+      "confirm": "删除状态"
+    }
+  },
   "display": {
     "title": "状态和优先级",
     "description": "为你的团队重命名或更改颜色，并在客服选择用的菜单中隐藏你不使用的状态。已处于隐藏状态的工单会保持该状态；筛选、自动化和 API 仍照常工作。",
     "statuses": "状态",
+    "statusesHint": "重命名、选择颜色并添加自己的状态。",
+    "statusesEdit": "编辑状态",
     "priorities": "优先级",
     "labelFor": "{{name}} 显示的名称",
     "colourFor": "{{name}} 的颜色",

@@ -30,14 +30,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "@/components/ui/confirm";
 import { toast } from "@/components/ui/toast";
 import { copyText } from "@/components/ui/copy-button";
-import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "../bits";
+import { ChannelIcon, channelLabel, PriorityPill, SeverityChip, severityLabel, severityOrder, SlaPill, slaAtRisk, slaState, TicketNumber } from "../bits";
+import { TicketStatusPill } from "../status";
 import { useOllieNote } from "../ollie";
 import { aiDecisions } from "@/lib/decisions";
 import type { Message, Thread, Ticket, TicketStatus } from "@/lib/api/types";
 import { Morph } from "@/components/motion";
 import { CheckBurst } from "../CheckBurst";
 import { intent } from "../motion";
-import { focusField, missingForSolve, useDisplay, useTicketFields } from "../fields";
+import { focusField, missingForSolve, restoreStatus, useDisplay, useTicketFields } from "../fields";
 import { usePageCrumb } from "@/app/useBreadcrumbs";
 import { useMarkNotificationsReadOnOpen } from "@/app/notificationRead";
 import { useTicketViewers } from "../presence";
@@ -247,7 +248,7 @@ export default function TicketDetail({
     update.mutateThen({ id: t.id, patch: { status: solved ? "open" : display.finish } }, () => {
       toast.success(
         solved ? tr("toast.reopened", { number: t.number }) : finish.toast(t.number),
-        solved ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { status: t.status } }) } },
+        solved ? undefined : { action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: restoreStatus(t) }) } },
       );
       if (solved) return;
       // A short check burst on the button, then on to the next ticket.
@@ -708,7 +709,7 @@ export function HeaderPills({ t, bar }: { t: Ticket; bar: boolean }) {
       {/* The subject keeps the room on a narrow ticket: these are in the details too. */}
       {!bar && (
         <span className="hidden items-center gap-1.5 @min-[640px]/ticket-head:flex">
-          <StatusPill status={t.status} label={display.status(t.status)} hue={display.statusTone(t.status)} />
+          <TicketStatusPill ticket={t} />
           <PriorityPill priority={t.priority} label={display.priority(t.priority)} hue={display.priorityTone(t.priority)} />
           {display.severity && t.severity && <HeaderSeverity t={t} />}
         </span>

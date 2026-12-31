@@ -190,7 +190,11 @@ struct WorkspaceSidebar: View {
                         } else {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                                 if index > 0 || waiting > 0 { Hairline(inset: 46) }
-                                rowButton(row, section: id)
+                                StatusRows(row: row.model, place: id, onOpen: onOpen) { model in
+                                    var shown = row
+                                    shown.model = model
+                                    return rowButton(shown, section: id)
+                                }
                             }
                         }
                         if rows.isEmpty, own != nil { emptyOwnRow(id) }

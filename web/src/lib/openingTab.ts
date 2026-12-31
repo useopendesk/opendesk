@@ -5,11 +5,11 @@ import { q } from "./queries";
 export const COUNTS_WAIT_MS = 400;
 
 /**
- * The tab a team inbox opens on when none was picked: Open when nothing is unassigned and
- * Open has tickets, else Unassigned. The counts are usually here already, for the sidebar;
+ * The tab a team inbox opens on when none was picked: Unassigned while something is, else New
+ * or In progress, whichever has tickets. The counts are usually here already, for the sidebar;
  * when they are slow or fail, the page opens on Unassigned without them.
  */
-export async function openingTab(qc: QueryClient, teamId: string, waitMs = COUNTS_WAIT_MS): Promise<"open" | "unassigned"> {
+export async function openingTab(qc: QueryClient, teamId: string, waitMs = COUNTS_WAIT_MS): Promise<"unassigned" | "new" | "in_progress"> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const counts = await Promise.race([
     qc.ensureQueryData(q.counts()).catch(() => null),
@@ -17,5 +17,6 @@ export async function openingTab(qc: QueryClient, teamId: string, waitMs = COUNT
   ]);
   clearTimeout(timer);
   const team = teamId === "mine" ? counts?.my_teams : counts?.teams?.[teamId];
-  return team && !team.unassigned && team.open ? "open" : "unassigned";
+  if (!team || team.unassigned || !team.open) return "unassigned";
+  return team.new ? "new" : "in_progress";
 }

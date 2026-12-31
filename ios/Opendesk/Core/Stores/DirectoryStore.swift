@@ -9,6 +9,8 @@ final class DirectoryStore {
     private(set) var members: [Member] = []
     private(set) var teams: [Team] = []
     private(set) var tags: [Tag] = []
+    /// The workspace's own ticket statuses, in the order of their step.
+    private(set) var statuses: [OwnStatus] = []
     private(set) var views: [SavedView] = []
     private(set) var savedReplies: [SavedReply] = []
     /// Custom field definitions for tickets, contacts and companies, archived ones included.
@@ -34,6 +36,7 @@ final class DirectoryStore {
         members = []
         teams = []
         tags = []
+        statuses = []
         views = []
         savedReplies = []
         fields = []
@@ -52,6 +55,7 @@ final class DirectoryStore {
         async let tags: Page<Tag>? = try? api.get("v1/tags", query: [
             URLQueryItem(name: "archived", value: "false"), URLQueryItem(name: "applies_to", value: "tickets"), URLQueryItem(name: "limit", value: "100"),
         ])
+        async let statuses: Page<OwnStatus>? = try? api.get("v1/ticket-statuses")
         async let views: Page<SavedView>? = try? api.get("v1/views", query: [URLQueryItem(name: "limit", value: "100")])
         async let replies: Page<SavedReply>? = try? api.get("v1/saved-replies", query: [URLQueryItem(name: "limit", value: "100")])
         async let fields: Page<CustomField>? = try? api.get("v1/custom-fields")
@@ -63,6 +67,7 @@ final class DirectoryStore {
         if let all = await members { self.members = all }
         if let page = await teams { self.teams = page.data.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } }
         if let page = await tags { self.tags = page.data.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } }
+        if let page = await statuses { self.statuses = page.data }
         if let page = await views { self.views = page.data.sorted { ($0.position ?? 0) < ($1.position ?? 0) } }
         if let page = await replies { self.savedReplies = page.data.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending } }
         if let page = await fields { self.fields = page.data.sorted { $0.position < $1.position } }
@@ -130,6 +135,15 @@ final class DirectoryStore {
     }
 
     @ObservationIgnored private var countsDirty = false
+
+    /// The server tells new tickets from the ones in progress (an older one counts only open).
+    var tracksProgress: Bool { counts.map { $0.new != nil } ?? true }
+
+    /// Read again after a status was added, changed, moved or deleted.
+    func refreshStatuses() async {
+        guard let api, let page: Page<OwnStatus> = try? await api.get("v1/ticket-statuses") else { return }
+        statuses = page.data
+    }
 
     // MARK: Lookups
 
@@ -212,6 +226,11 @@ final class DirectoryStore {
             scheduleCounts()
         case "view.deleted":
             if let id = envelope.string("view_id") { views.removeAll { $0.id == id } }
+        case "ticket_status.created", "ticket_status.updated":
+            if let status = envelope.member("ticket_status", as: OwnStatus.self) { upsert(&statuses, status) }
+        case "ticket_status.deleted":
+            if let id = envelope.string("ticket_status_id") { statuses.removeAll { $0.id == id } }
+            scheduleCounts()
         case "saved_reply.created", "saved_reply.updated":
             if let reply = envelope.member("saved_reply", as: SavedReply.self) { upsert(&savedReplies, reply) }
         case "saved_reply.deleted":

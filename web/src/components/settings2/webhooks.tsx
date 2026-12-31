@@ -23,6 +23,7 @@ export const eventGroups: { label: ParseKeys<"ui">; events: string[] }[] = [
   { label: "webhookGroups.contacts", events: ["contact.created", "contact.updated", "contact.deleted"] },
   { label: "webhookGroups.companies", events: ["company.created", "company.updated", "company.deleted"] },
   { label: "webhookGroups.labels", events: ["tag.created", "tag.updated", "tag.deleted"] },
+  { label: "webhookGroups.ticketStatuses", events: ["ticket_status.created", "ticket_status.updated", "ticket_status.deleted"] },
   { label: "webhookGroups.mailboxes", events: ["mailbox.created", "mailbox.updated", "mailbox.deleted"] },
   { label: "webhookGroups.members", events: ["member.added", "member.updated", "member.removed"] },
   { label: "webhookGroups.knowledgeBase", events: ["kb_article.created", "kb_article.updated", "kb_article.deleted", "kb_collection.created", "kb_collection.updated", "kb_collection.deleted"] },

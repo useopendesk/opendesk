@@ -5,29 +5,48 @@ import SwiftUI
 
 private let stroke: CGFloat = 1.5
 
-/// Rings that fill as the ticket moves along, in the status tone.
+/// Rings that fill as the ticket moves along, in the status's colour.
 struct StatusIcon: View {
-    let status: TicketStatus
+    let state: TicketState
+    let tone: Tone
+    let label: String
     var size: CGFloat = 14
+
+    init(_ choice: StatusChoice, size: CGFloat = 14) {
+        self.init(state: choice.state, tone: choice.tone, label: choice.label, size: size)
+    }
+
+    init(state: TicketState, tone: Tone? = nil, label: String? = nil, size: CGFloat = 14) {
+        self.state = state
+        self.tone = tone ?? state.tone
+        self.label = label ?? state.title
+        self.size = size
+    }
 
     var body: some View {
         Canvas { context, canvas in
             let s = canvas.width / 16
-            let color = status.tone.solid
+            let color = tone.solid
             func circle(_ r: CGFloat) -> Path {
                 Path(ellipseIn: CGRect(x: (8 - r) * s, y: (8 - r) * s, width: 2 * r * s, height: 2 * r * s))
             }
-            switch status {
-            case .open:
+            func slice(to end: Double) -> Path {
+                var path = Path()
+                path.move(to: CGPoint(x: 8 * s, y: 8 * s))
+                path.addArc(center: CGPoint(x: 8 * s, y: 8 * s), radius: 3.75 * s, startAngle: .degrees(-90), endAngle: .degrees(end), clockwise: false)
+                path.closeSubpath()
+                return path
+            }
+            switch state {
+            case .new:
                 context.stroke(circle(5.75), with: .color(color), lineWidth: stroke * s)
                 context.fill(circle(2.25), with: .color(color))
+            case .inProgress:
+                context.stroke(circle(5.75), with: .color(color), lineWidth: stroke * s)
+                context.fill(slice(to: 180), with: .color(color))
             case .pending:
                 context.stroke(circle(5.75), with: .color(color), lineWidth: stroke * s)
-                var half = Path()
-                half.move(to: CGPoint(x: 8 * s, y: 4.25 * s))
-                half.addArc(center: CGPoint(x: 8 * s, y: 8 * s), radius: 3.75 * s, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
-                half.closeSubpath()
-                context.fill(half, with: .color(color))
+                context.fill(slice(to: 90), with: .color(color))
             case .onHold:
                 context.stroke(circle(5.75), with: .color(color), style: StrokeStyle(lineWidth: stroke * s, dash: [2.4 * s, 1.9 * s]))
                 var bars = Path()
@@ -44,7 +63,7 @@ struct StatusIcon: View {
             }
         }
         .frame(width: size, height: size)
-        .accessibilityLabel(status.title)
+        .accessibilityLabel(label)
     }
 }
 
@@ -120,10 +139,11 @@ extension TonePill where Leading == EmptyView {
 }
 
 struct StatusPill: View {
-    let status: TicketStatus
+    let choice: StatusChoice
+    var height: CGFloat = 20
 
     var body: some View {
-        TonePill(text: status.title, tone: status.tone) { StatusIcon(status: status, size: 12) }
+        TonePill(text: choice.label, tone: choice.tone, height: height) { StatusIcon(choice, size: 12) }
     }
 }
 

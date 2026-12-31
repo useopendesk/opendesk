@@ -183,9 +183,10 @@ struct TicketSubjectBlock: View {
 
     private var chips: some View {
         FlowLayout(spacing: 6) {
-            PropertyChip(tone: ticket.status.tone, action: canWrite ? { onOpen(.status) } : nil) {
-                StatusIcon(status: ticket.status, size: 12)
-                Text(env.statusDisplay.title(ticket.status))
+            let status = env.statusDisplay.of(ticket)
+            PropertyChip(tone: status.tone, action: canWrite ? { onOpen(.status) } : nil) {
+                StatusIcon(status, size: 12)
+                Text(status.label)
             }
             PropertyChip(tone: ticket.priority == .urgent || ticket.priority == .high ? ticket.priority.tone : nil, action: canWrite ? { onOpen(.priority) } : nil) {
                 PriorityIcon(priority: ticket.priority, size: 12)

@@ -96,7 +96,7 @@ Tickets without a sender address, such as most calls and chats, don't offer it.
 | **Team** | The ticket's team, or no team. |
 | **Brand** | The ticket's [brand](/guides/brands-and-widgets/). |
 | **Chat widget** | The chat widget the conversation started on, or none. |
-| **Priority**, **Severity**, **Status** | Current values. Severity can be "No severity". |
+| **Priority**, **Severity**, **Status** | Current values. Severity can be "No severity". Status offers New, In progress and [your own statuses](/guides/inbox-and-tickets/#your-own-statuses) too. |
 | **Tag** | A label on the ticket. |
 | **Sentiment** | What triage recorded: positive, neutral, negative or frustrated. |
 | **Ask Ollie a yes/no question** | A question Ollie answers about the ticket. See below. |
@@ -116,7 +116,7 @@ Conditions join one way for the whole rule: there are no groups of conditions.
 
 | Action | What it does |
 | --- | --- |
-| **Set status to**, **Set priority to**, **Set severity to** | Changes the value. Severity can be cleared. |
+| **Set status to**, **Set priority to**, **Set severity to** | Changes the value. Severity can be cleared. Status can be one of [your own](/guides/inbox-and-tickets/#your-own-statuses). |
 | **Assign to** | Assigns a member, or **Nobody** to take the assignee off. |
 | **Assign to the agent who replied** | Assigns the agent whose reply started the run, on **An agent replies**. With the condition Assignee is Unassigned, whoever answers a ticket first takes it. Skipped when no agent wrote the message: a customer's message, an automation's, the API's or the AI agent's reply. |
 | **Assign to team** | Moves the ticket to a team, recorded as routed by an automation. An unassigned ticket is then assigned within that team. |

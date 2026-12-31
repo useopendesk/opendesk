@@ -42,6 +42,8 @@ struct DemoWorkspace: Sendable {
     var tags: [Tag] = []
     var views: [SavedView] = []
     var savedReplies: [SavedReply] = []
+    /// The workspace's own ticket statuses.
+    var statuses: [OwnStatus] = []
     var tickets: [Ticket] = []
     var messages: [String: [Message]] = [:]
     var activities: [String: [Activity]] = [:]
@@ -777,6 +779,7 @@ extension DemoSeed {
         ticket.messageCount = messages.count
         ticket.lastCustomerMessageAt = replies.last(where: \.isInbound)?.createdAt
         ticket.firstRespondedAt = replies.first { !$0.isInbound && !$0.ai }?.createdAt
+        ticket.progress = spec.status == .open ? (ticket.firstRespondedAt == nil ? .new : .inProgress) : nil
         if let last, last.isInbound {
             let lastAnswer = replies.last { !$0.isInbound }?.createdAt ?? .distantPast
             ticket.waitingSince = replies.first { $0.isInbound && $0.createdAt > lastAnswer }?.createdAt
@@ -910,6 +913,8 @@ extension Ticket {
         self.number = number
         self.subject = subject
         status = .open
+        progress = .new
+        customStatus = nil
         priority = .normal
         severity = nil
         channel = .email

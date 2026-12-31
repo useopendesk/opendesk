@@ -39,6 +39,7 @@ export const SETTINGS_RULES: Record<string, SettingsRule> = {
   "/settings/ai": { needs: ["aiOrAdmin"], role: "admin" },
   "/settings/integrations": { role: "admin" },
   "/settings/import": { role: "admin" },
+  "/settings/statuses": { role: "admin" },
   "/settings/tags": { role: "admin" },
   "/settings/custom-fields": { role: "admin" },
   "/settings/assignment": { role: "admin" },

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
-import { StatusIcon } from "../bits";
+import { TicketStatusIcon } from "../status";
 import { useMergeTicket } from "../useTicketActions";
 import { requesterLabel } from "../requester";
 import { EmptyState } from "@/components/ui/empty";
@@ -116,7 +116,7 @@ export function MergeDialog({ ticket, open, onOpenChange }: { ticket: Ticket; op
                 target?.id === t.id && "bg-active shadow-[inset_0_0_0_1px_var(--line-strong)]",
               )}
             >
-              <StatusIcon status={t.status} />
+              <TicketStatusIcon ticket={t} />
               <span className="mono w-12 shrink-0 text-fg-3">#{t.number}</span>
               <span className="min-w-0 flex-1 truncate" data-ph-mask>
                 {t.subject}

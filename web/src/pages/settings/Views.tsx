@@ -26,7 +26,8 @@ import { ViewIcon, viewIconTone, viewName } from "@/components/tickets/ViewIcon"
 import { viewAudience, viewAudienceHint, viewDeleteBody } from "@/components/settings2/viewAudience";
 import { splitList } from "@/components/settings2/viewFilters";
 import { useCompanyItems, useContactItems } from "@/components/settings2/pickers";
-import { ChannelIcon, PriorityIcon, SeverityChip, StatusIcon, channelLabel, priorityLabel, severityLabel, statusLabel } from "@/components/tickets/bits";
+import { ChannelIcon, PriorityIcon, SeverityChip, StatusIcon, channelLabel, priorityLabel, severityLabel } from "@/components/tickets/bits";
+import { useDisplay } from "@/components/tickets/fields";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { TicketFilters, View, ViewIcon as ViewIconValue } from "@/lib/api/types";
@@ -43,6 +44,7 @@ const chip =
 function FilterChips({ f }: { f: TicketFilters }) {
   const { t } = useTranslation("settingsInbox");
   useTranslation("indicators");
+  const display = useDisplay();
   const members = useQuery(q.members()).data;
   const teams = useQuery(q.teams()).data;
   const mailboxes = useQuery(q.mailboxes()).data;
@@ -55,9 +57,19 @@ function FilterChips({ f }: { f: TicketFilters }) {
     out.push(
       <span key="s" className={chip}>
         {f.status.map((s) => (
-          <StatusIcon key={s} status={s} />
+          <StatusIcon key={s} status={s} hue={display.statusTone(s)} />
         ))}
-        <span className="truncate">{or(f.status.map((s) => statusLabel(s)))}</span>
+        <span className="truncate">{or(f.status.map((s) => display.status(s)))}</span>
+      </span>,
+    );
+  const states = display.allChoices.filter((c) => f.state?.includes(c.value));
+  if (states.length)
+    out.push(
+      <span key="st" className={chip}>
+        {states.map((c) => (
+          <StatusIcon key={c.value} status={c.state} label={c.label} hue={c.tone} />
+        ))}
+        <span className="truncate">{or(states.map((c) => c.label))}</span>
       </span>,
     );
   if (f.priority?.length)

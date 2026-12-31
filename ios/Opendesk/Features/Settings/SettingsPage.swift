@@ -26,6 +26,7 @@ enum SettingsPage: String, CaseIterable, Hashable {
     case integrations
     case `import`
 
+    case statuses
     case labels = "tags"
     case customFields = "custom-fields"
     case assignment, triage
@@ -61,7 +62,7 @@ enum SettingsPage: String, CaseIterable, Hashable {
     var group: SettingsGroup? {
         switch self {
         case .general, .members, .teams, .billing, .ai, .integrations, .import: .workspace
-        case .labels, .customFields, .assignment, .triage, .businessHours, .sla, .automations: .inbox
+        case .statuses, .labels, .customFields, .assignment, .triage, .businessHours, .sla, .automations: .inbox
         case .mailboxes, .phone, .supportChannels, .mailAccounts, .mailCategories, .routing, .brands, .emailDesign: .channels
         case .agentOverview, .bots, .behaviour, .knowledge, .procedures, .tools, .playground, .tests: .agent
         case .apiKeys, .aiClients, .webhooks: .developers
@@ -79,6 +80,7 @@ enum SettingsPage: String, CaseIterable, Hashable {
         case .ai: "AI"
         case .integrations: "Integrations"
         case .import: "Import"
+        case .statuses: "Statuses"
         case .labels: "Labels"
         case .customFields: "Custom fields"
         case .assignment: "Assignment"
@@ -119,6 +121,7 @@ enum SettingsPage: String, CaseIterable, Hashable {
         case .ai: "cpu"
         case .integrations: "puzzlepiece.extension"
         case .import: "square.and.arrow.down"
+        case .statuses: "smallcircle.filled.circle"
         case .labels: "tag"
         case .customFields: "slider.horizontal.3"
         case .assignment: "shuffle"
@@ -159,7 +162,7 @@ enum SettingsPage: String, CaseIterable, Hashable {
     /// (`TICKET_SETTINGS` in the web app).
     var ticketsOnly: Bool {
         switch self {
-        case .labels, .customFields, .assignment, .triage, .businessHours, .sla, .automations,
+        case .statuses, .labels, .customFields, .assignment, .triage, .businessHours, .sla, .automations,
              .mailboxes, .phone, .supportChannels, .routing, .brands, .emailDesign: true
         default: false
         }
@@ -188,6 +191,8 @@ enum SettingsPage: String, CaseIterable, Hashable {
         let collab = env.directory.collab.enabled
         if ticketsOnly, session.workspace?.workspace.ticketsOn == false { return false }
         switch self {
+        // An older server has no statuses of the workspace's own; General renames the built-in ones there.
+        case .statuses: return env.directory.tracksProgress
         case .ai: return ai || admin
         case .mailAccounts, .mailCategories: return collab
         case .agentToAgent: return collab && ai

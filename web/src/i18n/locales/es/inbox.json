@@ -221,6 +221,14 @@
       "title": "Bandeja en cero",
       "description": "No hay conversaciones abiertas. Cuando escriban los clientes, aparecen aquí."
     },
+    "new": {
+      "title": "Nada nuevo",
+      "description": "Un ticket es nuevo hasta que alguien del equipo lo responde o lo toma. Los nuevos llegan aquí."
+    },
+    "in_progress": {
+      "title": "Nada en curso",
+      "description": "Los tickets pasan aquí cuando alguien del equipo los responde o los toma."
+    },
     "pending": {
       "title": "Nada pendiente",
       "description": "Pendiente quiere decir que respondiste y esperas al cliente. Su siguiente mensaje vuelve a dejar el ticket abierto."
@@ -286,6 +294,8 @@
     "team": {
       "unassigned": "Nada sin asignar en {{team}}",
       "open": "Nada abierto en {{team}}",
+      "new": "Nada nuevo en {{team}}",
+      "in_progress": "Nada en curso en {{team}}",
       "pending": "Nada pendiente en {{team}}",
       "all": "Todavía no hay tickets en {{team}}",
       "description": "Las conversaciones nuevas llegan aquí cuando una dirección, un widget o una regla de enrutamiento las envía a este equipo.",
@@ -1089,6 +1099,8 @@
     "tab": {
       "unassigned": "Sin asignar",
       "open": "Abiertos",
+      "new": "Nuevos",
+      "in_progress": "En curso",
       "pending": "Pendientes",
       "all": "Todos"
     }

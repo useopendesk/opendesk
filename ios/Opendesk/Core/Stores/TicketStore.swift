@@ -619,7 +619,7 @@ final class TicketStore {
                 messages.append(sent)
             }
             if let status = outgoing.status, var current = ticket {
-                current.status = status
+                current.move(to: status)
                 ticket = current
             }
             if outgoing.kind == .reply { sharedDraft = nil }

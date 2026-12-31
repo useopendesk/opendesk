@@ -7,7 +7,7 @@ import { MergeDialog, mergedTicketDest } from "./MergeDialog";
 
 const list = vi.fn();
 const merge = vi.fn();
-vi.mock("@/lib/api/endpoints", () => ({ api: { tickets: { list: (q: unknown) => list(q), merge: (id: string, into: string) => merge(id, into) } } }));
+vi.mock("@/lib/api/endpoints", () => ({ api: { workspaces: { current: async () => ({ settings: {} }) }, ticketStatuses: { list: async () => ({ data: [], next_cursor: null }) }, tickets: { list: (q: unknown) => list(q), merge: (id: string, into: string) => merge(id, into) } } }));
 const navigate = vi.fn();
 let params: Record<string, string> = {};
 vi.mock("@tanstack/react-router", async (orig) => ({ ...(await orig<object>()), useNavigate: () => navigate, useParams: () => params }));

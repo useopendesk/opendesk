@@ -601,7 +601,7 @@ func registerTags(d *deps.Deps, api huma.API) {
 			}
 			var out []domain.Tag
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
-				moved, err := reorder(ctx, tx, p.WorkspaceID, "tags", "", nil, in.Body.IDs, "label")
+				moved, err := reorder(ctx, tx, p.WorkspaceID, "tags", "", nil, in.Body.IDs, "labels")
 				if err != nil {
 					return err
 				}
@@ -676,7 +676,7 @@ func reorder(ctx context.Context, tx pgx.Tx, wid uuid.UUID, table, scopeCol stri
 		return nil, err
 	}
 	if len(pos) != len(list) {
-		return nil, httpx.Validation("ids must all be " + what + "s of this workspace")
+		return nil, httpx.Validation("ids must all be " + what + " of this workspace")
 	}
 	var moved []uuid.UUID
 	for i, id := range list {
@@ -938,7 +938,7 @@ func registerTagGroups(d *deps.Deps, api huma.API) {
 			}
 			var out []domain.TagGroup
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
-				moved, err := reorder(ctx, tx, p.WorkspaceID, "tag_groups", "", nil, in.Body.IDs, "label group")
+				moved, err := reorder(ctx, tx, p.WorkspaceID, "tag_groups", "", nil, in.Body.IDs, "label groups")
 				if err != nil {
 					return err
 				}

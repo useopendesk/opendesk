@@ -27,7 +27,11 @@ var SeverityFilterValues = append(append([]string{}, domain.Severities...), "non
 // team id. Label names never contain a comma, so Tag and TagNot are comma-separated lists
 // like TeamID. Each *Not field leaves out the tickets its values would match.
 type TicketFilters struct {
-	Status    []string `json:"status,omitempty" enum:"open,pending,on_hold,solved,closed"`
+	Status []string `json:"status,omitempty" enum:"open,pending,on_hold,solved,closed"`
+	// State is finer than Status: open split into new and in_progress, and the workspace's own
+	// statuses by id. A state holds the workspace's statuses that belong to it; only:<state>
+	// leaves them out.
+	State     []string `json:"state,omitempty" maxItems:"70" doc:"Tickets in any of these: new, in_progress, pending, on_hold, solved, closed (each with the workspace's own statuses that belong to it), only:<state> (without them) or the id of one of the workspace's own statuses"`
 	Priority  []string `json:"priority,omitempty" enum:"low,normal,high,urgent"`
 	Severity  []string `json:"severity,omitempty" enum:"sev1,sev2,sev3,sev4,none" doc:"none: tickets without a severity"`
 	Assignee  string   `json:"assignee,omitempty"`
@@ -59,6 +63,9 @@ type TicketFilters struct {
 func (f *TicketFilters) Normalize(ctx context.Context, q db.Querier, wid uuid.UUID) error {
 	var err error
 	if f.Status, err = enumList(f.Status, domain.Statuses, "status"); err != nil {
+		return err
+	}
+	if f.State, err = NormStates(ctx, q, wid, f.State, "state"); err != nil {
 		return err
 	}
 	if f.Priority, err = enumList(f.Priority, domain.Priorities, "priority"); err != nil {
@@ -153,6 +160,31 @@ func (f *TicketFilters) Normalize(ctx context.Context, q db.Querier, wid uuid.UU
 		f.Fields = nil
 	}
 	return nil
+}
+
+// NormStates checks states (domain.States, each also as only:<state>) and ids of the workspace's own
+// statuses, dropping repeats.
+func NormStates(ctx context.Context, q db.Querier, wid uuid.UUID, in []string, field string) ([]string, error) {
+	var out []string
+	for _, v := range in {
+		if v = strings.TrimSpace(v); v == "" {
+			continue
+		}
+		if !slices.Contains(domain.States, strings.TrimPrefix(v, domain.OnlyState)) {
+			id, err := uuid.Parse(v)
+			if err != nil {
+				return nil, httpx.Validation(field + " must be one of " + strings.Join(domain.States, ", ") + ", or the id of one of the workspace's own statuses")
+			}
+			if err := CheckRef(ctx, q, wid, "ticket_status", id); err != nil {
+				return nil, err
+			}
+			v = id.String()
+		}
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out, nil
 }
 
 // normTeams validates a comma-separated list of team ids, mine and none, dropping repeats.

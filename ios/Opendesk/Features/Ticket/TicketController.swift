@@ -208,19 +208,23 @@ final class TicketController {
             sheet = .required(missing)
             return
         }
-        setStatus(.solved, advance: true)
+        setStatus(env.statusDisplay.choice(.solved), advance: true)
     }
 
-    func reopen() { setStatus(.open, advance: false) }
+    /// What a status menu picked. Solving asks for the required fields first, whatever the workspace calls it.
+    func pick(_ choice: StatusChoice) {
+        if choice.own == nil, choice.state == .solved { return solve() }
+        setStatus(choice)
+    }
+
+    func reopen() { setStatus(env.statusDisplay.choice(.inProgress)) }
 
     /// Sets the status with an Undo, and after solving moves on to the next ticket that needs an answer.
-    func setStatus(_ status: TicketStatus, advance: Bool = false, fields: [String: JSONValue]? = nil) {
-        guard let current = ticket, status != current.status || fields != nil else { return }
+    func setStatus(_ choice: StatusChoice, advance: Bool = false) {
+        let display = env.statusDisplay
+        guard let current = ticket, choice.value != display.of(current).value else { return }
         let next = advance ? nextTicket() : nil
-        var change = TicketPatch()
-        change.status = status
-        change.fields = fields
-        let before = current.status
+        let change = display.patch(choice)
         let number = current.number
         Task {
             do {
@@ -228,13 +232,12 @@ final class TicketController {
                 guard let updated = store.ticket else { return }
                 env.inbox.place(updated)
                 Haptics.success()
-                let message = env.statusDisplay.statusToast(status, number: number)
+                let message = display.statusToast(choice, number: number)
                 let inbox = env.inbox
                 let members = members
                 let me = me
                 env.toasts.show(Toast(message: message, kind: .success, actionTitle: "Undo", action: {
-                    var revert = TicketPatch()
-                    revert.status = before
+                    let revert = TicketPatch(restoring: current, from: updated)
                     Task {
                         if let back = try? await inbox.patch(updated, revert, members: members, meRef: me) { inbox.place(back) }
                     }
@@ -299,9 +302,8 @@ final class TicketController {
         let next = nextTicket()
         var change = TicketPatch()
         change.snoozedUntil = .set(date)
-        var undo = TicketPatch()
+        var undo = TicketPatch(restoring: current)
         undo.snoozedUntil = .clear
-        undo.status = current.status
         apply(change, toast: "Snoozed until \(Format.shortDate(date)), \(Format.clock(date))", undo: undo)
         go(to: next)
     }
@@ -566,7 +568,7 @@ final class TicketController {
         if status.isDone { return true }
         guard env.inbox.search.isEmpty else { return false }
         var moved = ticket
-        moved.status = status
+        moved.move(to: status)
         let inbox = env.inbox
         switch inbox.scope {
         case let .folder(folder):

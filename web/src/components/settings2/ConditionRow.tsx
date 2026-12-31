@@ -12,7 +12,7 @@ import {
   priorityItems,
   sentimentItems,
   severityFilterItems,
-  statusItems,
+  useStatusItems,
   useMailboxItems,
   useMemberItems,
 } from "@/components/settings2/pickers";
@@ -247,6 +247,7 @@ function ConditionValue({ c, invalid, onChange }: { c: Condition; invalid: boole
   const { t: ts } = useTranslation("settingsInbox");
   const { t: tt } = useTranslation("settingsTeams");
   const mailboxes = useMailboxItems();
+  const statuses = useStatusItems(true);
   const members = useMemberItems();
   const { teams } = useTeams();
   const { brands } = useBrands();
@@ -270,7 +271,7 @@ function ConditionValue({ c, invalid, onChange }: { c: Condition; invalid: boole
   }
   switch (c.field) {
     case "status":
-      return <SinglePick items={statusItems()} value={c.value} onChange={onChange} placeholder={ts("edit.chooseStatus")} invalid={invalid} className="w-full" />;
+      return <SinglePick items={statuses} value={c.value} onChange={onChange} placeholder={ts("edit.chooseStatus")} invalid={invalid} className="w-full" />;
     case "priority":
       return (
         <SinglePick items={priorityItems()} value={c.value} onChange={onChange} placeholder={ts("edit.choosePriority")} invalid={invalid} className="w-full" />

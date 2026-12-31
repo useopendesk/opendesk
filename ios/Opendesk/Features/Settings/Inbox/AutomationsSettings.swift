@@ -218,7 +218,7 @@ private struct AutomationEditor: View {
     private var existing: AutomationRule? { store.rule(id) }
     private var canEdit: Bool { env.session.isAdmin }
     private var dirty: Bool { draft != nil && draft != initial }
-    private var choices: AutomationChoices { AutomationChoices(directory: env.directory, store: store) }
+    private var choices: AutomationChoices { AutomationChoices(directory: env.directory, store: store, display: env.statusDisplay) }
 
     var body: some View {
         content

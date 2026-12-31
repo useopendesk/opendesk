@@ -217,6 +217,14 @@
       "title": "Posteingang leer",
       "description": "Keine offenen Unterhaltungen. Wenn Kunden schreiben, erscheinen sie hier."
     },
+    "new": {
+      "title": "Nichts Neues",
+      "description": "Ein Ticket ist neu, bis jemand im Team darauf antwortet oder es übernimmt. Neue landen hier."
+    },
+    "in_progress": {
+      "title": "Nichts in Bearbeitung",
+      "description": "Tickets kommen hierher, sobald jemand im Team darauf antwortet oder sie übernimmt."
+    },
     "pending": {
       "title": "Nichts wartend",
       "description": "Wartend heißt: Du hast geantwortet und wartest auf den Kunden. Seine nächste Nachricht setzt das Ticket wieder auf offen."
@@ -280,6 +288,8 @@
     "team": {
       "unassigned": "Keine nicht zugewiesenen Tickets in {{team}}",
       "open": "Keine offenen Tickets in {{team}}",
+      "new": "Keine neuen Tickets in {{team}}",
+      "in_progress": "Keine Tickets in Bearbeitung in {{team}}",
       "pending": "Keine wartenden Tickets in {{team}}",
       "all": "Noch keine Tickets in {{team}}",
       "description": "Neue Unterhaltungen landen hier, wenn eine Adresse, ein Widget oder eine Routing-Regel sie an dieses Team schickt.",
@@ -1109,6 +1119,8 @@
     "tab": {
       "unassigned": "Nicht zugewiesen",
       "open": "Offen",
+      "new": "Neu",
+      "in_progress": "In Bearbeitung",
       "pending": "Wartend",
       "all": "Alle"
     }

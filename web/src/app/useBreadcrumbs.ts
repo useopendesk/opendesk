@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
 import { useMatches } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { folderById } from "@/lib/folders";
+import { folderById, useFolderName } from "@/lib/folders";
 import { q } from "@/lib/queries";
 import { useCrumbStore, type TrailCrumb } from "./shellStore";
 import { useCollab } from "@/lib/collab/hooks";
@@ -46,6 +46,7 @@ export function useBreadcrumbs(): Crumb[] {
   const { data: views } = useQuery(q.views());
   const { data: teams } = useQuery(q.teams());
   const collab = useCollab();
+  const folderLabel = useFolderName();
   const leaf = matches[matches.length - 1];
   const path = leaf?.pathname ?? "";
   const params = (leaf?.params ?? {}) as Record<string, string | undefined>;
@@ -55,7 +56,7 @@ export function useBreadcrumbs(): Crumb[] {
   if (path.startsWith("/inbox/")) {
     crumbs.push({ label: t(collab.enabled ? "titles.tickets" : "titles.inbox"), to: "/inbox/$folder/{-$ticketId}", params: { folder: "unassigned", ticketId: undefined } });
     const f = folderById(params.folder ?? "");
-    if (f) crumbs.push({ label: t(f.labelKey), to: "/inbox/$folder/{-$ticketId}", params: { folder: f.id, ticketId: undefined } });
+    if (f) crumbs.push({ label: folderLabel(f), to: "/inbox/$folder/{-$ticketId}", params: { folder: f.id, ticketId: undefined } });
   } else if (path.startsWith("/views/")) {
     crumbs.push({ label: t("titles.views") });
     const v = views?.find((x) => x.id === params.viewId);

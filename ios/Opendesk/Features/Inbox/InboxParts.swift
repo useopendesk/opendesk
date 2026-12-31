@@ -1,60 +1,85 @@
 import SwiftUI
 
-/// A team inbox's tabs: Unassigned, Open, Pending, All, with an underline that glides.
+/// The number beside a tab. New tickets stand out in a blue pill.
+struct TabCount: View {
+    let count: Int
+    let isNew: Bool
+
+    init(_ count: Int, isNew: Bool) {
+        self.count = count
+        self.isNew = isNew
+    }
+
+    var body: some View {
+        Text("\(count)")
+            .font(ODFont.mono(11, weight: isNew ? .medium : .regular))
+            .monospacedDigit()
+            .foregroundStyle(isNew ? Tone.blue.text : Theme.fg4)
+            .contentTransition(.numericText())
+            .padding(.horizontal, isNew ? 6 : 0)
+            .frame(height: 18)
+            .background(isNew ? Tone.blue.soft : .clear, in: Capsule())
+    }
+}
+
+/// A team inbox's tabs: Unassigned, New, In progress, Pending, All, with an underline that glides.
 struct InboxTeamTabs: View {
     let tab: TeamTab
     var counts: TicketCounts.TeamCount?
     let onTab: (TeamTab) -> Void
     @Namespace private var underline
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(TeamTab.allCases) { item in
-                let active = item == tab
-                Button {
-                    guard !active else { return }
-                    Haptics.selection()
-                    withAnimation(reduceMotion ? nil : Motion.snappy) { onTab(item) }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(item.title)
-                            .font(ODFont.sans(14, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? Theme.fg : Theme.fg3)
-                        if let count = count(item), count > 0 {
-                            Text("\(count)")
-                                .font(ODFont.mono(11))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.fg4)
-                                .contentTransition(.numericText())
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
-                    .overlay(alignment: .bottom) {
-                        if active {
-                            Capsule().fill(Theme.fg).frame(height: 2)
-                                .padding(.horizontal, 8)
-                                .matchedGeometryEffect(id: "underline", in: underline)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(active ? [.isSelected, .isButton] : .isButton)
-            }
-            Spacer(minLength: 0)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) { tabs }.padding(.horizontal, 12)
         }
-        .padding(.horizontal, 12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Team inbox")
     }
 
-    private func count(_ item: TeamTab) -> Int? {
-        switch item {
-        case .unassigned: counts?.unassigned
-        case .open: counts?.open
-        default: nil
+    private var tabs: some View {
+        ForEach(TeamTab.shown(tab, tracksProgress: env.directory.tracksProgress)) { item in
+            let active = item == tab
+            Button {
+                guard !active else { return }
+                Haptics.selection()
+                withAnimation(reduceMotion ? nil : Motion.snappy) { onTab(item) }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(item.title(env))
+                        .font(ODFont.sans(14, weight: active ? .semibold : .regular))
+                        .foregroundStyle(active ? Theme.fg : Theme.fg3)
+                    if let count = item.count(in: counts), count > 0 {
+                        TabCount(count, isNew: item == .new)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 36)
+                .overlay(alignment: .bottom) {
+                    if active {
+                        Capsule().fill(Theme.fg).frame(height: 2)
+                            .padding(.horizontal, 8)
+                            .matchedGeometryEffect(id: "underline", in: underline)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(active ? [.isSelected, .isButton] : .isButton)
+        }
+    }
+}
+
+extension TeamTab {
+    /// The tab's name, with the workspace's own word for New and In progress.
+    @MainActor
+    func title(_ env: AppEnvironment) -> String {
+        switch self {
+        case .new: env.statusDisplay.title(TicketState.new)
+        case .inProgress: env.statusDisplay.title(TicketState.inProgress)
+        default: title
         }
     }
 }
@@ -163,6 +188,77 @@ struct InboxSummaryStrip: View {
                 content
             }
         }
+    }
+}
+
+/// A list by status, over its rows: how many of its tickets are in each, the workspace's own
+/// statuses included, and a tap lists that status alone. The numbers are the whole list's with
+/// its other filters on, so they add up to All.
+struct InboxStatusStrip: View {
+    @Environment(AppEnvironment.self) private var env
+
+    var body: some View {
+        let picked = env.inbox.filters.states
+        let counts = env.inbox.statusCounts
+        let shown = env.statusDisplay.allChoices.filter { (counts?.states?[$0.value] ?? 0) > 0 || picked.contains($0.value) }
+        // One status has nothing to choose between.
+        if !picked.isEmpty || shown.count > 1 {
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        chip("All", count: counts?.total, on: picked.isEmpty) {
+                            env.inbox.filters.states = []
+                        } mark: { EmptyView() }
+                        ForEach(shown) { choice in
+                            let on = picked.contains(choice.value)
+                            chip(choice.label, count: counts.map { $0.states?[choice.value] ?? 0 }, on: on) {
+                                env.inbox.filters.states = on && picked.count == 1 ? [] : [choice.value]
+                            } mark: { StatusIcon(choice, size: 13) }
+                            .id(choice.value)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                }
+                .scrollIndicators(.hidden)
+                .onChange(of: picked, initial: true) { _, picked in
+                    guard let value = shown.first(where: { picked.contains($0.value) })?.value else { return }
+                    withAnimation(Motion.snappy) { scroll.scrollTo(value) }
+                }
+            }
+            .overlay(alignment: .bottom) { Hairline() }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Status")
+        }
+    }
+
+    private func chip<Mark: View>(_ title: String, count: Int?, on: Bool, action: @escaping () -> Void, @ViewBuilder mark: () -> Mark) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                mark()
+                Text(title)
+                    .font(ODFont.sans(12.5, weight: on ? .semibold : .medium))
+                    .foregroundStyle(on ? Theme.fg : Theme.fg2)
+                    .lineLimit(1)
+                if let count {
+                    Text("\(count)")
+                        .font(ODFont.mono(11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.fg3)
+                        .contentTransition(.numericText())
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(on ? Theme.active : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TapScaleStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

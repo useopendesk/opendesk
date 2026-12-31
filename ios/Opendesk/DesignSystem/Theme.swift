@@ -166,6 +166,17 @@ extension TicketStatus {
     }
 }
 
+extension TicketState {
+    /// The colour of its built-in status unless the workspace chose another.
+    var tone: Tone {
+        switch self {
+        case .new: .blue
+        case .inProgress: .teal
+        default: status.tone
+        }
+    }
+}
+
 extension Priority {
     var tone: Tone {
         switch self {

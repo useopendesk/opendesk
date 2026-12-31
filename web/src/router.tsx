@@ -380,9 +380,10 @@ const teamRoute = createRoute({
   beforeLoad: async ({ context, params, search }) => {
     const s = withRememberedSort({ teamId: params.teamId }, search);
     if (s) throw redirect({ to: "/teams/$teamId/{-$ticketId}", params, search: s, replace: true });
-    // With no tab picked it opens on Unassigned, or on Open when only Open has tickets.
-    if (!search.tab && (await openingTab(context.queryClient, params.teamId)) === "open")
-      throw redirect({ to: "/teams/$teamId/{-$ticketId}", params, search: { ...search, tab: "open" }, replace: true });
+    // With no tab picked it opens on Unassigned, or on New or In progress when nothing is.
+    const tab = search.tab ?? (await openingTab(context.queryClient, params.teamId));
+    if (!search.tab && tab !== "unassigned")
+      throw redirect({ to: "/teams/$teamId/{-$ticketId}", params, search: { ...search, tab }, replace: true });
   },
   loaderDeps: ({ search }) => search,
   loader: async ({ context, params, deps }) => {
@@ -1038,6 +1039,7 @@ const sMailFollowUps = createRoute({
   component: page(() => import("./pages/settings/MailFollowUps")),
   staticData: { title: "mailFollowUps" },
 });
+const sStatuses = settingsPage("/statuses", "statuses", () => import("./pages/settings/Statuses"), (qc) => qc.ensureQueryData(q.ticketStatuses()));
 const sTags = settingsPage("/tags", "labels", () => import("./pages/settings/Tags"), (qc) => qc.ensureQueryData(q.tags()));
 const sCustomFields = settingsPage("/custom-fields", "customFields", () => import("./pages/settings/CustomFields"));
 const sAssignment = settingsPage("/assignment", "assignment", () => import("./pages/settings/Assignment"), (qc) =>
@@ -1296,6 +1298,7 @@ const routeTree = rootRoute.addChildren([
       sMailAccountDetail,
       sMailCategories,
       sMailFollowUps,
+      sStatuses,
       sTags,
       sCustomFields,
       sAssignment,

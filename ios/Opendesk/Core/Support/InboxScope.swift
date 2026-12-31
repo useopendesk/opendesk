@@ -2,7 +2,24 @@ import Foundation
 
 /// The inbox folders, as on the web (`web/src/lib/folders.ts`).
 enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
-    case unassigned, mine, open, pending, solved, spam
+    case unassigned, mine, open, new
+    case inProgress = "in_progress"
+    case pending, solved, spam
+
+    /// The folders on show: an older server doesn't tell new tickets from the ones in progress.
+    static func shown(_ counts: TicketCounts?) -> [Folder] {
+        guard let counts, counts.new == nil else { return allCases }
+        return allCases.filter { $0 != .new && $0 != .inProgress }
+    }
+
+    /// The step a folder lists.
+    var state: TicketState? {
+        switch self {
+        case .new: .new
+        case .inProgress: .inProgress
+        default: nil
+        }
+    }
 
     var id: String { rawValue }
 
@@ -11,6 +28,8 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
         case .unassigned: "Unassigned"
         case .mine: "My tickets"
         case .open: "All open"
+        case .new: TicketState.new.title
+        case .inProgress: TicketState.inProgress.title
         case .pending: "Pending"
         case .solved: "Solved"
         case .spam: "Spam"
@@ -22,6 +41,8 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
         case .unassigned: "tray"
         case .mine: "person.crop.circle"
         case .open: "circle"
+        case .new: "smallcircle.filled.circle"
+        case .inProgress: "play.circle"
         case .pending: "clock"
         case .solved: "checkmark.circle"
         case .spam: "xmark.octagon"
@@ -33,6 +54,7 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
         case .unassigned: [.init(name: "status", value: "open,pending,on_hold"), .init(name: "assignee", value: "none")]
         case .mine: [.init(name: "status", value: "open,pending,on_hold"), .init(name: "assignee", value: "me")]
         case .open: [.init(name: "status", value: "open")]
+        case .new, .inProgress: [.init(name: "state", value: rawValue)]
         case .pending: [.init(name: "status", value: "pending,on_hold")]
         case .solved: [.init(name: "status", value: "solved,closed")]
         case .spam: [.init(name: "spam", value: "true")]
@@ -47,6 +69,8 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
         case .unassigned: return inbox.unassigned
         case .mine: return inbox.mine
         case .open: return inbox.open
+        case .new: return inbox.new
+        case .inProgress: return inbox.inProgress
         case .pending: return inbox.pending
         case .solved, .spam: return nil
         }
@@ -58,20 +82,25 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
         case .unassigned: return counts.unassigned
         case .mine: return counts.mine
         case .open: return counts.open
+        case .new: return counts.new
+        case .inProgress: return counts.inProgress
         case .pending: return counts.pending + counts.onHold
         case .solved: return nil
         case .spam: return counts.spam
         }
     }
 
-    /// Whether a ticket belongs here, to keep a loaded list right as events arrive.
-    func contains(_ ticket: Ticket, me: String?) -> Bool {
+    /// Whether a ticket belongs here, to keep a loaded list right as events arrive. `anyStatus` is
+    /// for a list narrowed to picked statuses, which replace the folder's own.
+    func contains(_ ticket: Ticket, me: String?, anyStatus: Bool = false) -> Bool {
         if self == .spam { return ticket.spam }
         if ticket.spam { return false }
+        let waits = anyStatus || [.open, .pending, .onHold].contains(ticket.status)
         switch self {
-        case .unassigned: return [.open, .pending, .onHold].contains(ticket.status) && ticket.assignee == nil
-        case .mine: return [.open, .pending, .onHold].contains(ticket.status) && ticket.assignee?.id == me && me != nil
+        case .unassigned: return waits && ticket.assignee == nil
+        case .mine: return waits && ticket.assignee?.id == me && me != nil
         case .open: return ticket.status == .open
+        case .new, .inProgress: return ticket.state == state
         case .pending: return ticket.status == .pending || ticket.status == .onHold
         case .solved: return ticket.status.isDone
         case .spam: return ticket.spam
@@ -81,13 +110,24 @@ enum Folder: String, CaseIterable, Identifiable, Sendable, Codable {
 
 /// A team inbox's tabs (`/teams/<id>?tab=`), as the web's `teamTabs`.
 enum TeamTab: String, CaseIterable, Identifiable, Sendable {
-    case unassigned, open, pending, all
+    case unassigned, new
+    case inProgress = "in_progress"
+    case open, pending, all
+
+    /// The tabs on show. Open (new and in progress together) shows for a link that names it, and
+    /// instead of the two on an older server.
+    static func shown(_ current: TeamTab?, tracksProgress: Bool) -> [TeamTab] {
+        guard tracksProgress else { return [.unassigned, .open, .pending, .all] }
+        return allCases.filter { $0 != .open || current == .open }
+    }
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .unassigned: "Unassigned"
+        case .new: TicketState.new.title
+        case .inProgress: TicketState.inProgress.title
         case .open: "Open"
         case .pending: "Pending"
         case .all: "All"
@@ -99,16 +139,32 @@ enum TeamTab: String, CaseIterable, Identifiable, Sendable {
         let team = URLQueryItem(name: "team_id", value: team)
         switch self {
         case .unassigned: return [team, .init(name: "status", value: "open,pending"), .init(name: "assignee", value: "none")]
+        case .new, .inProgress: return [team, .init(name: "state", value: rawValue)]
         case .open: return [team, .init(name: "status", value: "open")]
         case .pending: return [team, .init(name: "status", value: "pending,on_hold")]
         case .all: return [team]
         }
     }
 
-    func contains(_ ticket: Ticket) -> Bool {
+    /// How many tickets the tab lists; All isn't counted.
+    func count(in counts: TicketCounts.TeamCount?) -> Int? {
+        switch self {
+        case .unassigned: counts?.unassigned
+        case .new: counts?.new
+        case .inProgress: counts?.inProgress
+        case .open: counts?.open
+        case .pending: counts?.pending
+        case .all: nil
+        }
+    }
+
+    /// `anyStatus` as for a folder.
+    func contains(_ ticket: Ticket, anyStatus: Bool = false) -> Bool {
         if ticket.spam { return false }
         switch self {
-        case .unassigned: return (ticket.status == .open || ticket.status == .pending) && ticket.assignee == nil
+        case .unassigned: return (anyStatus || ticket.status == .open || ticket.status == .pending) && ticket.assignee == nil
+        case .new: return ticket.state == .new
+        case .inProgress: return ticket.state == .inProgress
         case .open: return ticket.status == .open
         case .pending: return ticket.status == .pending || ticket.status == .onHold
         case .all: return true
@@ -191,6 +247,41 @@ enum InboxScope: Hashable, Sendable {
     var teamTab: TeamTab? {
         if case let .team(_, tab) = self { return tab }
         return nil
+    }
+
+    /// The scope's own filters, before the member's.
+    var query: [URLQueryItem] {
+        switch self {
+        case let .folder(folder): folder.query
+        case let .view(id): [URLQueryItem(name: "view_id", value: id)]
+        case let .team(id, tab): tab.query(team: id)
+        case let .mailbox(id, folder): folder.query + [URLQueryItem(name: "mailbox_id", value: id)]
+        }
+    }
+
+    private func values(_ name: String) -> [String]? {
+        query.first { $0.name == name }?.value?.split(separator: ",").map(String.init)
+    }
+
+    /// A list of both open and waiting tickets, such as My tickets: a status picked on it replaces its own.
+    var mixesStatuses: Bool {
+        guard values("state") == nil else { return false }
+        guard let status = values("status") else { return true }
+        return status.contains(TicketStatus.open.rawValue) && status.contains(TicketStatus.pending.rawValue)
+    }
+
+    /// The steps the list can be narrowed to: every one where it mixes statuses, else its own.
+    var states: [TicketState] {
+        if mixesStatuses { return TicketState.allCases }
+        let state = values("state")
+        let status = values("status") ?? []
+        return TicketState.allCases.filter { state?.contains($0.rawValue) ?? status.contains($0.status.rawValue) }
+    }
+
+    /// The list's row in `TicketCounts.states`: My tickets and Unassigned, and those of one ticket inbox.
+    var statusKey: String? {
+        guard let folder, folder == .mine || folder == .unassigned else { return nil }
+        return (mailboxID.map { "mailbox:" + $0 } ?? "ticket_folder") + ":" + folder.rawValue
     }
 
     /// The web path of a ticket in this scope (`/inbox/<folder>/<id>`, `/views/<view>/<id>`,
@@ -306,6 +397,8 @@ enum InboxFilterOp: String, CaseIterable, Identifiable, Sendable {
 
 /// Extra filters on top of a folder, view or team inbox (the web's `InboxSearch`).
 struct InboxFilters: Hashable, Sendable {
+    /// Statuses: a step's built-in one by the step's name, the workspace's own by id.
+    var states: Set<String> = []
     var priorities: Set<Priority> = []
     /// `sev1`..`sev4`, and `none` for tickets without one.
     var severities: Set<String> = []
@@ -336,7 +429,7 @@ struct InboxFilters: Hashable, Sendable {
     var isEmpty: Bool { count == 0 }
 
     var count: Int {
-        priorities.count + severities.count + (channel == nil ? 0 : 1) + teams.count + tags.count
+        states.count + priorities.count + severities.count + (channel == nil ? 0 : 1) + teams.count + tags.count
             + (mailboxID == nil ? 0 : 1) + (receivedAt == nil ? 0 : 1) + fields.count
             + tagsNot.count + (untagged ? 1 : 0) + teamsNot.count + mailboxesNot.count + channelsNot.count
     }
@@ -399,6 +492,10 @@ struct InboxFilters: Hashable, Sendable {
 
     var query: [URLQueryItem] {
         var items: [URLQueryItem] = []
+        if !states.isEmpty {
+            // `only:` leaves the workspace's own statuses out of a step's built-in one.
+            items.append(.init(name: "state", value: states.sorted().map { TicketState(rawValue: $0) == nil ? $0 : "only:" + $0 }.joined(separator: ",")))
+        }
         if !priorities.isEmpty {
             items.append(.init(name: "priority", value: Priority.allCases.filter(priorities.contains).map(\.rawValue).joined(separator: ",")))
         }
@@ -444,6 +541,7 @@ struct InboxFilters: Hashable, Sendable {
 
     /// Whether a ticket passes the filters that can be checked here (custom fields are left to the server).
     func matches(_ ticket: Ticket, myTeams: Set<String> = []) -> Bool {
+        if !states.isEmpty, !states.contains(ticket.customStatus?.id ?? ticket.state.rawValue) { return false }
         if !priorities.isEmpty, !priorities.contains(ticket.priority) { return false }
         if !severities.isEmpty, !severities.contains(ticket.severity?.rawValue ?? Self.noSeverity) { return false }
         if let channel, ticket.channel != channel { return false }

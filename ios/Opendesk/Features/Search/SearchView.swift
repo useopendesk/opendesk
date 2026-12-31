@@ -363,7 +363,7 @@ struct SearchTicketRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            StatusIcon(status: ticket.status, size: 15).padding(.top, 2)
+            TicketStatusIcon(ticket: ticket, size: 15).padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(ticket.displaySubject)

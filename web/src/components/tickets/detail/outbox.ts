@@ -95,8 +95,10 @@ export async function deliver(temp: Message, body: SendMessageBody, me: string, 
   const { prevTicket, prevDraft } = here(() => {
     qc.setQueryData<Message[]>(qk.messages(tid), (old) => old && [...old.filter((x) => x.id !== temp.id), temp]);
     const prevTicket = qc.getQueryData<Ticket>(qk.ticket(tid));
-    if ((body.status || body.mailbox_id) && prevTicket)
-      patchTicketEverywhere(qc, applyPatch(qc, prevTicket, { status: body.status, mailbox_id: body.mailbox_id }), me);
+    // A teammate's reply starts a new ticket.
+    const starts = body.kind === "reply" && prevTicket?.progress === "new" && (body.status ?? "open") === "open";
+    if ((body.status || body.mailbox_id || starts) && prevTicket)
+      patchTicketEverywhere(qc, applyPatch(qc, prevTicket, { status: body.status, mailbox_id: body.mailbox_id, ...(starts ? { progress: "in_progress" } : {}) }), me);
     // A reply going out clears the ticket's shared draft (contracts/api.md "Drafts").
     const prevDraft = body.kind === "reply" ? qc.getQueryData<TicketDraft | null>(qk.ticketDraft(tid)) : undefined;
     if (prevDraft) qc.setQueryData(qk.ticketDraft(tid), null);

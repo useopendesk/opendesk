@@ -121,7 +121,7 @@ describe("ticket properties in a bar above the conversation", () => {
     const bar = host.querySelector("[data-properties-bar]")!;
     expect(bar.getAttribute("role")).toBe("group");
     expect(bar.getAttribute("aria-label")).toBe("Ticket properties");
-    expect(names(bar)).toEqual(["Status: Open", "Priority: High", "Severity: No severity", "Assignee: Lea Martin", "Team: Support", "Reply from: support@margin.test"]);
+    expect(names(bar)).toEqual(["Status: In progress", "Priority: High", "Severity: No severity", "Assignee: Lea Martin", "Team: Support", "Reply from: support@margin.test"]);
     // The labels: a named group of removable chips and the picker to add more.
     const labels = bar.querySelector("[role='group'][aria-label='Labels']")!;
     expect(labels.textContent).toContain("Refund");
@@ -202,7 +202,7 @@ describe("a workspace without severity", () => {
 
   it("leaves it out of the bar, the column and the header, even on a ticket that has one", async () => {
     await render(<TicketPropertiesBar t={ticket({ severity: "sev2" })} picker={null} onPicker={() => {}} />, "agent", off);
-    expect(names(host.querySelector("[data-properties-bar]")!)).toEqual(["Status: Open", "Priority: High", "Assignee: Lea Martin", "Team: Support", "Reply from: support@margin.test"]);
+    expect(names(host.querySelector("[data-properties-bar]")!)).toEqual(["Status: In progress", "Priority: High", "Assignee: Lea Martin", "Team: Support", "Reply from: support@margin.test"]);
     await render(<TicketProperties t={ticket({ severity: "sev2" })} picker={null} onPicker={() => {}} />, "agent", off);
     expect(host.textContent).toContain("Priority");
     expect(host.textContent).not.toContain("Severity");
@@ -220,7 +220,7 @@ describe("the ticket header", () => {
   it("shows status, priority and team next to the subject by default", async () => {
     await render(<HeaderPills t={ticket({ severity: "sev2" })} bar={false} />);
     const text = host.textContent ?? "";
-    expect(text).toContain("Open");
+    expect(text).toContain("In progress");
     expect(text).toContain("High");
     expect(text).toContain("Support");
   });

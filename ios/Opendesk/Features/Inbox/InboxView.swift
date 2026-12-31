@@ -78,7 +78,7 @@ struct InboxListView: View {
 
     private var title: String {
         switch inbox.scope {
-        case let .folder(folder): folder.title
+        case let .folder(folder): folder.title(env)
         case let .view(id): directory.view(id)?.displayName ?? "View"
         case let .team(id, _): teamName(id)
         case let .mailbox(id, _): mailboxName(id)
@@ -282,6 +282,7 @@ struct InboxListView: View {
                     onSelect: { startSelecting(nil) }
                 )
             }
+            InboxStatusStrip().disabled(selecting)
             InboxActiveFilters()
             list
         }
@@ -447,6 +448,10 @@ struct InboxListView: View {
                 }
             case .folder(.open):
                 EmptyState(symbol: "tray", title: "Inbox zero", message: "No open conversations. When customers write in, they show up here.")
+            case .folder(.new):
+                EmptyState(symbol: "smallcircle.filled.circle", title: "Nothing new", message: "Somebody replied to or took every open conversation. New ones show up here first.")
+            case .folder(.inProgress):
+                EmptyState(symbol: "play.circle", title: "Nothing in progress", message: "A ticket moves here when a teammate replies to it or takes it.")
             case .folder(.pending):
                 EmptyState(symbol: "clock", title: "Nothing pending", message: "Pending means you replied and are waiting on the customer. Their next message moves the ticket back to open.")
             case .folder(.solved):
@@ -466,6 +471,8 @@ struct InboxListView: View {
     private func teamEmpty(_ team: String, tab: TeamTab) -> some View {
         let title = switch tab {
         case .unassigned: "Nothing unassigned in \(team)"
+        case .new: "Nothing new in \(team)"
+        case .inProgress: "Nothing in progress in \(team)"
         case .open: "Nothing open in \(team)"
         case .pending: "Nothing pending in \(team)"
         case .all: "No tickets in \(team) yet"
@@ -478,6 +485,8 @@ struct InboxListView: View {
         case .unassigned: "Nothing unassigned in \(name)"
         case .mine: "Nothing of yours in \(name)"
         case .open: "Nothing open in \(name)"
+        case .new: "Nothing new in \(name)"
+        case .inProgress: "Nothing in progress in \(name)"
         case .pending: "Nothing pending in \(name)"
         case .solved: "No solved tickets in \(name) yet"
         case .spam: "No spam in \(name)"
@@ -577,8 +586,14 @@ struct InboxListView: View {
         }
         Button { assigning = ticket } label: { Label("Assign to\u{2026}", systemImage: "person.2") }
         Menu {
-            ForEach(TicketStatus.allCases) { status in
-                Button(status.title) { Task { await apply(ticket, TicketPatch(status: status), done: nil) } }
+            let display = env.statusDisplay
+            let now = display.of(ticket)
+            ForEach(display.choices(for: ticket)) { choice in
+                Button {
+                    Task { await apply(ticket, display.patch(choice), done: nil) }
+                } label: {
+                    if choice == now { Label(choice.label, systemImage: "checkmark") } else { Text(choice.label) }
+                }
             }
         } label: { Label("Status", systemImage: "circle.dashed") }
         Menu {
@@ -594,12 +609,11 @@ struct InboxListView: View {
     }
 
     private func solve(_ ticket: Ticket) async {
-        let previous = ticket.status
         do {
-            _ = try await inbox.patch(ticket, TicketPatch(status: .solved), members: directory.members, meRef: env.session.userRef)
+            let solved = try await inbox.patch(ticket, TicketPatch(status: .solved), members: directory.members, meRef: env.session.userRef)
             Haptics.success()
             env.toasts.show(Toast(message: env.statusDisplay.finishToast(ticket.number), kind: .success, actionTitle: "Undo") {
-                Task { await apply(ticket, TicketPatch(status: previous), done: nil) }
+                Task { await apply(solved, TicketPatch(restoring: ticket, from: solved), done: nil) }
             })
         } catch {
             env.toasts.error(error)

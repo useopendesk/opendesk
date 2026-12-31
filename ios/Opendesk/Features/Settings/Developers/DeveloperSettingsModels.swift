@@ -491,6 +491,7 @@ enum WebhookEvents {
 
     static let groups: [Group] = [
         Group(label: "Tickets", events: ["ticket.created", "ticket.updated", "ticket.deleted"]),
+        Group(label: "Ticket statuses", events: ["ticket_status.created", "ticket_status.updated", "ticket_status.deleted"]),
         Group(label: "Messages", events: ["message.created", "message.updated", "message.withdrawn"]),
         Group(label: "Activity", events: ["activity.created", "activity.updated"]),
         Group(label: "Contacts", events: ["contact.created", "contact.updated", "contact.deleted"]),

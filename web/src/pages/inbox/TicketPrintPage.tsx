@@ -166,7 +166,7 @@ function TicketHeader({ t }: { t: Ticket }) {
           </>
         )}
         <dt className="text-fg-3">{tr("print.status")}</dt>
-        <dd>{display.status(t.status)}</dd>
+        <dd>{display.of(t).label}</dd>
         <dt className="text-fg-3">{tr("print.created")}</dt>
         <dd>{fullDate(t.created_at)}</dd>
       </dl>

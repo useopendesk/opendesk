@@ -40,7 +40,7 @@ var refTables = map[string]string{
 	"contact": "contacts", "company": "companies", "team": "teams", "mailbox": "mailboxes",
 	"tag": "tags", "kb_collection": "kb_collections", "sla_policy": "sla_policies",
 	"brand": "brands", "widget": "widgets", "ai_procedure": "ai_procedures",
-	"webhook": "webhooks",
+	"webhook": "webhooks", "ticket_status": "ticket_statuses",
 }
 
 // CheckRef confirms id is a row of kind in the workspace, answering 422 otherwise.

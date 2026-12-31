@@ -24,6 +24,12 @@ Scopes: `tickets:read` to read, `tickets:write` to change.
 | `GET` | `/v1/tickets/{id}/activities` | The ticket's activity, ascending |
 | `GET` | `/v1/tickets/{id}/wiki` | The wiki pages you can see that mention the ticket. Also needs `wiki:read`. See [Wiki](/api/resources/wiki/#tickets-and-the-help-center) |
 
+| `GET` | `/v1/ticket-statuses` | List [your own statuses](#ticket-statuses) |
+| `POST` | `/v1/ticket-statuses` | Add one |
+| `PATCH` | `/v1/ticket-statuses/{id}` | Rename or recolour one |
+| `DELETE` | `/v1/ticket-statuses/{id}` | Delete one |
+| `POST` | `/v1/ticket-statuses/reorder` | Order the ones of a state |
+
 Messages are on their own page: [Messages and attachments](/api/resources/messages/).
 
 ## The ticket object
@@ -35,6 +41,8 @@ type Ticket = {
   alias: string | null; // optional workspace-unique reference; not an authorization token
   subject: string;
   status: "open" | "pending" | "on_hold" | "solved" | "closed";
+  progress: "new" | "in_progress" | null; // open tickets only: in progress once a person replied to it or took it
+  custom_status: { id: string; name: string; color: LabelColor } | null; // your own status it is in
   priority: "low" | "normal" | "high" | "urgent";
   severity: "sev1" | "sev2" | "sev3" | "sev4" | null; // business impact, sev1 the most severe
   channel: "email" | "chat" | "api" | "portal";
@@ -95,6 +103,7 @@ curl "https://api.opendesk.sh/v1/tickets?status=open,pending&assignee=none&sort=
 | Filter | Values |
 | --- | --- |
 | `status` | comma-separated statuses |
+| `state` | comma-separated `new`, `in_progress`, `pending`, `on_hold`, `solved`, `closed` and ids of your own statuses: tickets in any of them. A state includes your own statuses that belong to it; `only:in_progress` leaves them out |
 | `priority` | comma-separated priorities |
 | `severity` | comma-separated `sev1` to `sev4`, and `none` for tickets without one |
 | `assignee` | `me`, `none` or a user id |
@@ -128,8 +137,10 @@ curl https://api.opendesk.sh/v1/tickets/counts -H "Authorization: Bearer od_live
 ```
 
 ```json
-{ "unassigned": 4, "mine": 7, "open": 23, "pending": 9, "on_hold": 2, "solved": 310, "spam": 1, "views": { "<view_id>": 5 } }
+{ "unassigned": 4, "mine": 7, "open": 23, "new": 6, "in_progress": 17, "pending": 9, "on_hold": 2, "solved": 310, "spam": 1, "custom": { "<ticket_status_id>": 3 }, "views": { "<view_id>": 5 }, "states": { "ticket_folder:mine": { "new": 1, "in_progress": 4, "pending": 2 } } }
 ```
+
+`new` and `in_progress` add up to `open`. `custom` counts the tickets in each of [your own statuses](#ticket-statuses). `states` breaks your tickets (`ticket_folder:mine`) and the unassigned ones (`ticket_folder:unassigned`) down by status, keyed by state or by the id of your own status.
 
 ## Summarize a list
 
@@ -140,10 +151,10 @@ curl "https://api.opendesk.sh/v1/tickets/summary?view_id=<view_id>" -H "Authoriz
 ```
 
 ```json
-{ "complete": true, "total": 115, "awaiting": 36, "urgent": 2, "overdue": 9, "due_soon": 4 }
+{ "complete": true, "total": 115, "awaiting": 36, "urgent": 2, "overdue": 9, "due_soon": 4, "states": { "new": 21, "in_progress": 60, "pending": 34 } }
 ```
 
-`awaiting` counts open and pending tickets where the customer wrote last, `overdue` those past the due time that applies or with an SLA breach recorded, and `due_soon` those due within the hour. A list of more than 10 000 tickets, or a full-text search (`q`), is not counted: `complete` is then `false` and every count 0.
+`awaiting` counts open and pending tickets where the customer wrote last, `overdue` those past the due time that applies or with an SLA breach recorded, and `due_soon` those due within the hour. `states` counts the list by status and adds up to `total`. A list of more than 10 000 tickets, or a full-text search (`q`), is not counted: `complete` is then `false` and every count 0.
 
 ## Create a ticket
 
@@ -217,6 +228,42 @@ curl -X PATCH https://api.opendesk.sh/v1/tickets/1042 \
 
 Fields: `subject`, `status`, `priority`, `severity` (`null` clears), `contact_id` (a contact in this workspace), `assignee_id`, `team_id`, `snoozed_until`, `spam`, `tags` (replaces the set), `add_tags`, `remove_tags`, `fields` (merged, `null` clears), `custom`. Changing `contact_id` changes the recipient of future replies and records `contact_changed`; past messages stay as sent. A live chat stays with the visitor who started it, so changing its contact answers `422`, and a bulk update cannot change contacts. The update publishes `ticket.updated` with `contact_id` in `changes`. See [Labels and custom fields](/api/resources/labels-fields/) for the label rules and value types. Solving a ticket while a required field is empty answers `422 field_required`. Changing `priority`, `severity`, `team_id`, `spam` or labels removes Ollie's pending suggestion for that field (see [Decisions](/api/resources/ai/#decisions)).
 
+## Ticket statuses
+
+`status` keeps five fixed values. An `open` ticket also has a `progress`: `new` until a person replies to it or takes it, then `in_progress`. Together they make the six states a ticket can be in.
+
+A workspace can add its own statuses under any state. A ticket in one has it in `custom_status`, and still has the `status` and `progress` of its state, so an integration that only reads `status` keeps working.
+
+```sh
+curl https://api.opendesk.sh/v1/ticket-statuses \
+  -H "Authorization: Bearer od_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "state": "in_progress", "name": "With engineering", "color": "violet" }'
+```
+
+```ts
+type TicketStatus = {
+  id: string;
+  state: "new" | "in_progress" | "pending" | "on_hold" | "solved" | "closed"; // never changes
+  name: string; // 1 to 40 characters, unique in the workspace
+  color: LabelColor;
+  position: number; // within its state
+};
+```
+
+Changing them needs `settings:write` and an admin. Listing them works with `tickets:read`.
+
+Move a ticket with `PATCH /v1/tickets/{id}`:
+
+| Body | Result |
+| --- | --- |
+| `{ "progress": "in_progress" }` | open, in progress |
+| `{ "custom_status_id": "<id>" }` | in your status, with its state's `status` and `progress` |
+| `{ "custom_status_id": null }` | back to the built-in status of the state it is in |
+| `{ "status": "pending" }` | pending; a status of your own from another state is left |
+
+Deleting a status puts its tickets in the built-in one of its state. Automations and views that named it use the state instead.
+
 ## Bulk update
 
 ```sh
@@ -281,6 +328,7 @@ curl https://api.opendesk.sh/v1/tickets/1042/related \
 | Type | Data |
 | --- | --- |
 | `status_changed`, `priority_changed`, `severity_changed`, `assigned` | `{ from, to }`. A `status_changed` with `reason: "sender_unverified"` and `message_id` has `from` equal to `to`: a reply that failed sender checks left the status as it was |
+| `state_changed` | `{ from, to }`: moved between states or your own statuses while `status` stayed the same. Both this and `status_changed` carry `from_custom` and `to_custom` (`{ id, name, color }`) when your own statuses were involved |
 | `team_changed` | |
 | `tagged`, `untagged` | `{ tag }` |
 | `sla_breached` | `{ kind }` |

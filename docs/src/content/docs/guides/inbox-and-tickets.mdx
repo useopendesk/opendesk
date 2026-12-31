@@ -16,7 +16,7 @@ Every conversation in opendesk is a **ticket**. Email, live chat, the API and th
 
 <Legend>
 
-1. **Folders**: Unassigned, My tickets, All open, Pending, Solved and Spam, each with a live count.
+1. **Folders**: Unassigned, My tickets, All open, New, In progress, Pending, Solved and Spam, each with a live count. **New** stands out while something waits in it. Under **My tickets** and **Unassigned**, small marks show how many tickets are in each status: click one to list them, or the arrow to see the statuses by name.
 2. **Views**: saved filters your team shares, like Urgent or Billing queue. See [Saved replies and views](/guides/saved-replies-and-views/).
 3. **Ticket list**: the tickets in the folder or view, with search, filter and sort at the top.
 4. **Ticket actions**: **Solve**, **Snooze**, and the **⋯** menu to assign to yourself, merge, copy a link, copy the ticket for an AI agent, print or save as PDF, mark as spam or delete.
@@ -99,15 +99,28 @@ Put the panel in your own order with **Arrange sections** at its foot: drag a se
 
 | Status | Meaning |
 | --- | --- |
-| `open` | Waiting on your team. |
-| `pending` | Waiting on the customer. |
-| `on_hold` | Waiting on something else, such as another team or a third party. |
-| `solved` | Resolved. A new reply from the customer reopens the conversation. |
-| `closed` | Finished and kept for the record. The customer cannot reopen it: an email that answers it opens a new ticket, a help center reply leaves it closed, and the chat widget asks them to start a new conversation. |
+| **New** | Nobody on your team has replied to it or taken it yet. |
+| **In progress** | A teammate replied to it or took it. |
+| **Pending** | Waiting on the customer. |
+| **On hold** | Waiting on something else, such as another team or a third party. |
+| **Solved** | Resolved. A new reply from the customer reopens the conversation, in progress. |
+| **Closed** | Finished and kept for the record. The customer cannot reopen it: an email that answers it opens a new ticket, a help center reply leaves it closed, and the chat widget asks them to start a new conversation. |
 
-An admin can rename, recolour or hide statuses in **Settings**, under **Workspace**, **Statuses and priorities**. A hidden status leaves the menus agents pick from; a ticket already in it keeps it, and **Snooze** still works when **on hold** is hidden. **Open** and **Solved** always stay available. To call the finish action **Close**, rename **Solved** to **Closed** and hide the terminal **Closed** status. Finishing still sends satisfaction surveys when enabled, and a customer reply reopens the same ticket.
+Every ticket shows its status in the list and at the top of the ticket. A new ticket moves to **In progress** by itself when a teammate replies to it or assigns it to themselves. Opening it, adding a note, an automatic assignment and an answer from Ollie leave it **New**, so the count shows what still needs a person. You can move a ticket to any status by hand, back to **New** included.
 
-If your team ranks tickets by priority alone, an admin can turn **Severity** off in the same place. Severity then leaves the ticket's details, the list, filters and sort, views, bulk changes, automation conditions and actions, triage and the reports, and Ollie no longer sets or suggests it. Tickets keep the severity they had, the API still reads and writes it, and automations that use it keep running. Turn it back on to see it again.
+New and In progress are both open: **All open** lists them together, and the API, automations and reports still know them as `open`.
+
+### Your own statuses
+
+An admin can add statuses in **Settings → Statuses**. Each one sits under a built-in status, such as **With engineering** under In progress or **Waiting for release** under On hold, with a name and a colour. Click **+** beside a status to add one, drag to reorder, and click one to change it.
+
+A ticket in your own status still counts as the one it sits under, so folders, response targets, reports and connected tools keep working. To list the tickets of one status, pick it above the list or under **Status** in the filter menu. To keep it in the sidebar, save a [view](/guides/saved-replies-and-views/) that filters on it. Customers never see your own statuses: the help center shows them the built-in one.
+
+Deleting a status moves its tickets to the built-in one it sits under, and automations and views that used it follow.
+
+The built-in statuses can be renamed, recoloured or hidden on the same page. A hidden status leaves the menus agents pick from; a ticket already in it keeps it, and **Snooze** still works when **On hold** is hidden. **New**, **In progress** and **Solved** always stay available. To call the finish action **Close**, rename **Solved** to **Closed** and hide the terminal **Closed** status. Finishing still sends satisfaction surveys when enabled, and a customer reply reopens the same ticket.
+
+If your team ranks tickets by priority alone, an admin can turn **Severity** off in **Settings → Workspace**, under **Statuses and priorities**. Severity then leaves the ticket's details, the list, filters and sort, views, bulk changes, automation conditions and actions, triage and the reports, and Ollie no longer sets or suggests it. Tickets keep the severity they had, the API still reads and writes it, and automations that use it keep running. Turn it back on to see it again.
 
 A workspace can also assign new tickets automatically, by round robin or by load, in **Settings**, under **Assignment**, and [automations](/guides/automations/) can assign by rule. See [Triage and assignment](/guides/triage-and-assignment/).
 

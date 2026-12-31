@@ -50,7 +50,7 @@ interface SpaceItem {
 
 type SpaceItemKind =
   | "section"        // a whole built-in section, kept up to date: id "favorites" | "inbox" | "mail" | "teams" | "views" | "pages" | "workspace"
-  | "ticket_folder"  // an inbox folder: id "unassigned" | "mine" | "open" | "pending" | "solved" | "spam" (web/src/lib/folders.ts)
+  | "ticket_folder"  // an inbox folder: id "unassigned" | "mine" | "open" | "new" | "in_progress" | "pending" | "solved" | "spam" (web/src/lib/folders.ts)
   | "team"           // id: team uuid
   | "view"           // id: view uuid
   | "box"            // a Collab box across accounts: id "inbox" (All inboxes) | "shared" | "assigned" | "mentions" | "drafts"

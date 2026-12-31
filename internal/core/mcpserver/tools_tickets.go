@@ -31,6 +31,8 @@ func ticketTools() []*tool {
 	filterProps := map[string]any{
 		"query":          strN("Full-text search over subjects and messages, or a ticket number like #123.", 1, 200),
 		"status":         arr("Only these statuses.", enum("", statuses...), 5),
+		"progress":       enum("Of the open tickets, only the new ones or only those in progress. Open tickets are new until a person replies, takes them or marks them, then in_progress.", progresses...),
+		"custom_status":  str("Only tickets in one of the workspace's own statuses, by name."),
 		"priority":       arr("Only these priorities.", enum("", priorities...), 4),
 		"severity":       arr("Only these severities; none for tickets without one.", enum("", append(append([]string{}, severities...), "none")...), 5),
 		"assignee":       str(`"none" for unassigned tickets, or a teammate's user id or email (an email needs the settings:read scope).`),
@@ -47,6 +49,8 @@ func ticketTools() []*tool {
 	changeProps := map[string]any{
 		"ticket":        str(ticketArg),
 		"status":        enum("New status. on_hold waits on a third party; solved and closed end the conversation.", statuses...),
+		"progress":      enum("Mark the ticket new or in_progress. It opens the ticket, so leave status out or send open.", progresses...),
+		"custom_status": str("One of the workspace's own statuses, by name (such as Waiting for parts). It sets status and progress too, so leave those out."),
 		"priority":      enum("New priority.", priorities...),
 		"severity":      enum("New severity (sev1 most severe), or none to clear it.", append(append([]string{}, severities...), "none")...),
 		"assignee":      str(`Assign to a teammate by user id or email (an email needs the settings:read scope), or "none" to unassign.`),
@@ -143,7 +147,7 @@ func ticketTools() []*tool {
 		},
 		{
 			Name: "update_ticket", Title: "Update a ticket", Scopes: []string{auth.ScopeTicketsWrite}, Destructive: true, Idempotent: true,
-			Description: "Change a ticket's status, priority, severity, assignee, team, labels or custom fields. Only the arguments you pass change. " +
+			Description: "Change a ticket's status, progress, one of the workspace's own statuses, priority, severity, assignee, team, labels or custom fields. Only the arguments you pass change. " +
 				"Custom fields go in fields, by the keys list_custom_fields returns; null clears one. Returns the updated ticket.",
 			Schema: obj(changeProps, "ticket"),
 			Run:    updateTicket,
@@ -182,6 +186,8 @@ func ticketTools() []*tool {
 type ticketFilter struct {
 	Query         string   `json:"query"`
 	Status        []string `json:"status"`
+	Progress      string   `json:"progress"`
+	CustomStatus  string   `json:"custom_status"`
 	Priority      []string `json:"priority"`
 	Severity      []string `json:"severity"`
 	Assignee      string   `json:"assignee"`
@@ -214,6 +220,9 @@ func searchTickets(ctx context.Context, c *caller, raw json.RawMessage) (any, er
 	if err := allOf(f.Status, "status", statuses...); err != nil {
 		return nil, err
 	}
+	if err := oneOf(f.Progress, "progress", progresses...); err != nil {
+		return nil, err
+	}
 	if err := allOf(f.Priority, "priority", priorities...); err != nil {
 		return nil, err
 	}
@@ -237,7 +246,17 @@ func searchTickets(ctx context.Context, c *caller, raw json.RawMessage) (any, er
 	if s := strings.TrimSpace(f.Query); s != "" {
 		q.Set("q", clip(s, 200))
 	}
-	if len(f.Status) > 0 {
+	switch {
+	case f.CustomStatus != "":
+		id, err := resolveOwnStatus(ctx, c, f.CustomStatus)
+		if err != nil {
+			return nil, err
+		}
+		q.Set("state", id)
+	case f.Progress != "":
+		// Only the open tickets have a progress: the other statuses asked for stay.
+		q.Set("state", strings.Join(append(slices.DeleteFunc(slices.Clone(f.Status), func(s string) bool { return s == "open" }), f.Progress), ","))
+	case len(f.Status) > 0:
 		q.Set("status", strings.Join(f.Status, ","))
 	}
 	if len(f.Priority) > 0 {
@@ -829,6 +848,8 @@ func updateTicket(ctx context.Context, c *caller, raw json.RawMessage) (any, err
 	a, err := decode[struct {
 		Ticket       string         `json:"ticket"`
 		Status       string         `json:"status"`
+		Progress     string         `json:"progress"`
+		CustomStatus string         `json:"custom_status"`
 		Priority     string         `json:"priority"`
 		Severity     string         `json:"severity"`
 		Assignee     string         `json:"assignee"`
@@ -850,6 +871,17 @@ func updateTicket(ctx context.Context, c *caller, raw json.RawMessage) (any, err
 			return nil, err
 		}
 		body["status"] = a.Status
+	}
+	if a.Progress != "" {
+		if err := oneOf(a.Progress, "progress", progresses...); err != nil {
+			return nil, err
+		}
+		body["progress"] = a.Progress
+	}
+	if a.CustomStatus != "" {
+		if body["custom_status_id"], err = resolveOwnStatus(ctx, c, a.CustomStatus); err != nil {
+			return nil, err
+		}
 	}
 	if a.Priority != "" {
 		if err := oneOf(a.Priority, "priority", priorities...); err != nil {
@@ -899,7 +931,7 @@ func updateTicket(ctx context.Context, c *caller, raw json.RawMessage) (any, err
 		body["fields"] = a.Fields
 	}
 	if len(body) == 0 {
-		return nil, invalid("nothing to change: pass status, priority, severity, assignee, team, add_labels, remove_labels or fields")
+		return nil, invalid("nothing to change: pass status, progress, custom_status, priority, severity, assignee, team, add_labels, remove_labels or fields")
 	}
 	var t apiTicket
 	if err := c.do(ctx, http.MethodPatch, "/v1/tickets/"+ref, nil, body, &t); err != nil {
@@ -1148,6 +1180,28 @@ func resolveAssignee(ctx context.Context, c *caller, raw string) (string, error)
 		return "", invalid("more than one teammate matches " + strconv.Quote(clip(v, 100)) + "; use their email or user id")
 	}
 	return "", invalid("no teammate matches " + strconv.Quote(clip(v, 100)))
+}
+
+// resolveOwnStatus finds one of the workspace's own statuses by name or id.
+func resolveOwnStatus(ctx context.Context, c *caller, raw string) (string, error) {
+	var pg page[struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}]
+	if err := c.get(ctx, "/v1/ticket-statuses", nil, &pg); err != nil {
+		return "", err
+	}
+	var names []string
+	for _, s := range pg.Data {
+		if v := strings.TrimSpace(raw); s.ID == v || strings.EqualFold(s.Name, v) {
+			return s.ID, nil
+		}
+		names = append(names, s.Name)
+	}
+	if len(names) == 0 {
+		return "", invalid("the workspace has no statuses of its own; use status or progress")
+	}
+	return "", invalid("no status is named " + strconv.Quote(clip(raw, 100)) + "; the workspace's own are " + strings.Join(names, ", "))
 }
 
 // resolveTeam turns "none", a team id or a team name into a team id ("" for none).

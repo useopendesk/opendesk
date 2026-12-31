@@ -8,7 +8,8 @@ import Foundation
 /// `opendesk://open?path=/inbox/mine/<ticket_id>`.
 enum DeepLink: Hashable, Sendable {
     case ticket(id: String, scope: InboxScope?)
-    case scope(InboxScope)
+    /// A list, with the statuses picked on it (`?state=pending`).
+    case scope(InboxScope, states: Set<String> = [])
     case notifications
     case contact(String?)
     case company(String?)
@@ -41,6 +42,7 @@ enum DeepLink: Hashable, Sendable {
         let path = raw.split(separator: "?", maxSplits: 1).first.map(String.init) ?? raw
         let segments = path.split(separator: "/").map { String($0).removingPercentEncoding ?? String($0) }.filter { !$0.isEmpty }
         guard let head = segments.first else { return nil }
+        let states = Set(URLComponents(string: raw)?.queryItems?.first { $0.name == "state" }?.value?.split(separator: ",").map(String.init) ?? [])
         switch head {
         case "inbox":
             let folder = segments.count > 1 ? Folder(rawValue: segments[1]) : nil
@@ -48,26 +50,26 @@ enum DeepLink: Hashable, Sendable {
             if let mailbox = URLComponents(string: raw)?.queryItems?.first(where: { $0.name == "mailbox" })?.value, !mailbox.isEmpty {
                 let scope = InboxScope.mailbox(mailbox, folder ?? .unassigned)
                 if segments.count >= 3, let id = segments.last { return .ticket(id: id, scope: scope) }
-                return .scope(scope)
+                return .scope(scope, states: states)
             }
             if segments.count >= 3, let id = segments.last {
                 return .ticket(id: id, scope: folder.map(InboxScope.folder))
             }
-            return .scope(.folder(folder ?? .mine))
+            return .scope(.folder(folder ?? .mine), states: states)
         case "views":
             guard segments.count >= 2 else { return nil }
             let view = InboxScope.view(segments[1])
             if segments.count >= 3, let id = segments.last {
                 return .ticket(id: id, scope: view)
             }
-            return .scope(view)
+            return .scope(view, states: states)
         case "teams":
             // A team inbox (`/teams/<id|mine>[/<ticket_id>][?tab=open]`).
             guard segments.count >= 2 else { return nil }
             let tab = URLComponents(string: raw)?.queryItems?.first { $0.name == "tab" }?.value.flatMap(TeamTab.init(rawValue:)) ?? .unassigned
             let team = InboxScope.team(segments[1], tab)
             if segments.count >= 3, let id = segments.last { return .ticket(id: id, scope: team) }
-            return .scope(team)
+            return .scope(team, states: states)
         case "notifications":
             return .notifications
         case "contacts":

@@ -16,7 +16,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { TagChip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ChannelIcon, channelLabel, PriorityPill, SlaPill, slaAtRisk, slaState, StatusPill, TicketNumber } from "./bits";
+import { ChannelIcon, channelLabel, PriorityPill, SlaPill, slaAtRisk, slaState, TicketNumber } from "./bits";
+import { TicketStatusPill } from "./status";
 import { Timeline } from "./detail/Timeline";
 import { useDisplay } from "./fields";
 import { TicketTeamChips, useTeamsCtx } from "./teams";
@@ -57,7 +58,7 @@ export function TicketPreview({ ticket: t, onOpen, onReply }: { ticket: Ticket; 
       </header>
       <div className="shrink-0 border-b border-line-soft px-4 py-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <StatusPill status={t.status} label={display.status(t.status)} hue={display.statusTone(t.status)} />
+          <TicketStatusPill ticket={t} />
           <PriorityPill priority={t.priority} label={display.priority(t.priority)} hue={display.priorityTone(t.priority)} />
           {slaAtRisk(sla) && <SlaPill ticket={t} />}
           <TicketTeamChips t={t} ctx={teams} />

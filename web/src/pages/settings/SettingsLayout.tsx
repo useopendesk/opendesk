@@ -14,6 +14,7 @@ import {
   Bell,
   BookOpen,
   Bot,
+  CircleDot,
   ClipboardCheck,
   FlaskConical,
   LayoutDashboard,
@@ -81,6 +82,7 @@ type NavPath =
   | "/settings/brands"
   | "/settings/email-design"
   | "/settings/routing"
+  | "/settings/statuses"
   | "/settings/tags"
   | "/settings/custom-fields"
   | "/settings/assignment"
@@ -135,6 +137,7 @@ const groups: { title: keyof typeof navigation.groups; items: { to: NavPath; lab
   {
     title: "inbox",
     items: [
+      { to: "/settings/statuses", label: "statuses", icon: <CircleDot /> },
       { to: "/settings/tags", label: "labels", icon: <Tag /> },
       { to: "/settings/custom-fields", label: "customFields", icon: <SlidersHorizontal /> },
       { to: "/settings/assignment", label: "assignment", icon: <Shuffle /> },

@@ -25,7 +25,7 @@ import { useSession } from "@/lib/session";
 import { canSeeTeam, useOverview, useWorkspacesData, type WorkspaceData } from "@/lib/spaces/hooks";
 import { isEverywhere, isSectionId, itemKey, needsWiki, removeSection, replaceSpace, showSpace, SPACE_PAGES, updateItem, updateSection } from "@/lib/spaces/model";
 import { spaceUi } from "@/lib/spaces/store";
-import { buildEverywhereRow, buildRow, InWorkspace, NavItemRow, useMailLocation, useRowLabels, type RowContext, type RowModel } from "./rows";
+import { buildEverywhereRow, buildRow, InWorkspace, NavItemRow, useMailLocation, useRowLabels, type RowContext, type RowModel, WithStatuses } from "./rows";
 import { SpaceRowMenu } from "./SpaceRowMenu";
 import { useSpaceActions } from "./actions";
 import { defaultSidebarPrefs } from "@/lib/collab/sidebarPrefs";
@@ -178,8 +178,9 @@ export function SpaceView({
     const key = itemKey(item);
     const name = item.name || model.label;
     return (
+      <WithStatuses key={key} model={model} place={`space:${section.id}`} rail={rail} name={name} ws={d && !d.open ? d.id : undefined}>
+      {(yields) => (
       <SidebarRow
-        key={key}
         id={`space:${section.id}|${key}`}
         scope="space"
         source={{ kind: "row", from: section.id, key }}
@@ -202,6 +203,7 @@ export function SpaceView({
         label={item.name}
         emoji={item.icon}
         place={`space:${section.id}`}
+        yields={yields}
         ws={d && !d.open ? d.id : undefined}
         mark={d ? badgeFor(d) : null}
         menu={(row) => (
@@ -211,6 +213,8 @@ export function SpaceView({
         )}
       />
       </SidebarRow>
+      )}
+      </WithStatuses>
     );
   };
 

@@ -545,7 +545,7 @@ struct SpaceAddRowsSheet: View {
         }
         if !rowsOnly { groups.append(CatalogGroup(title: "Whole sections, kept up to date", items: sections.map { item(.section, $0) })) }
         if tickets {
-            groups.append(CatalogGroup(title: "Inbox folders", items: Folder.allCases.map { item(.ticketFolder, $0.rawValue) }))
+            groups.append(CatalogGroup(title: "Inbox folders", items: Folder.shown(builder.ticketCounts(w)).map { item(.ticketFolder, $0.rawValue) }))
             let teams = builder.teams(w)
             if !teams.isEmpty { groups.append(CatalogGroup(title: "Teams", items: teams.map { item(.team, $0.id) })) }
             let views = builder.views(w)

@@ -31,6 +31,7 @@ function filtersFrom(ctx: Ctx): ListFilters {
   const q = ctx.query;
   return {
     status: csv(q.get("status"), STATUSES),
+    state: q.get("state")?.split(",").filter(Boolean),
     priority: csv(q.get("priority"), PRIORITIES),
     severity: csv(q.get("severity"), [...SEVERITIES, "none" as const]),
     assignee: q.get("assignee") ?? undefined,
@@ -143,6 +144,11 @@ function readPatch(body: Record<string, unknown>): TicketPatch {
     if (!STATUSES.includes(body.status as TicketStatus)) throw invalid("Unknown status");
     p.status = body.status as TicketStatus;
   }
+  if (typeof body.progress === "string") {
+    if (body.progress !== "new" && body.progress !== "in_progress") throw invalid("Unknown progress");
+    p.progress = body.progress;
+  }
+  if (body.custom_status_id === null || typeof body.custom_status_id === "string") p.custom_status_id = body.custom_status_id;
   if (typeof body.priority === "string") {
     if (!PRIORITIES.includes(body.priority as Priority)) throw invalid("Unknown priority");
     p.priority = body.priority as Priority;

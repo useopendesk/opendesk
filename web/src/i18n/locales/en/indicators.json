@@ -1,6 +1,8 @@
 {
   "status": {
     "open": "Open",
+    "new": "New",
+    "in_progress": "In progress",
     "pending": "Pending",
     "on_hold": "On hold",
     "solved": "Solved",

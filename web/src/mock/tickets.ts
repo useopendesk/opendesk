@@ -13,18 +13,24 @@ import type {
   TagRef,
   Ticket,
   MailboxCount,
+  StatusCounts,
+  TeamCount,
   TicketCounts,
   TicketListSummary,
   TicketStats,
   TicketFilters,
+  TicketProgress,
   TicketPatch,
   TicketRouted,
   TicketStatus,
   UserRef,
 } from "@/lib/api/types";
+import { stateOf, stateStatus } from "@/components/indicators";
 import { labelsMatch } from "@/lib/labelFilter";
+import { stateMatches } from "@/lib/ticketCache";
 import { contactRef, db, userRef, type WsData } from "./db";
 import { publish } from "./gateway";
+import { invalid } from "./router";
 import { canSeeTicket, defaultBrand, teamRole } from "./teams";
 import { applyLabels, checkRequiredOnSolve, fieldDefs, fieldFiltersFromQuery, fieldsText, fieldSortValue, matchFields, mergeFields, type FieldFilterIn } from "./labels";
 import { MIN, nowIso, parseUUID, preview, stripHtml, uuid } from "./util";
@@ -181,7 +187,9 @@ export function resolveFilters(ws: WsData, f: ListFilters): ListFilters {
   if (!v) return f;
   // Only filters the request actually sets narrow the view's own.
   const set = Object.fromEntries(Object.entries(f).filter(([, x]) => x !== undefined)) as ListFilters;
-  return { ...v.filters, ...set, fields: [...(v.filters.fields ?? []), ...(f.fields ?? [])], view_id: undefined };
+  // Statuses or states asked for replace the view's of either kind.
+  const asked = set.status || set.state ? { status: undefined, state: undefined } : {};
+  return { ...v.filters, ...asked, ...set, fields: [...(v.filters.fields ?? []), ...(f.fields ?? [])], view_id: undefined };
 }
 
 export function matches(ws: WsData, t: Ticket, raw: ListFilters, meId: string): boolean {
@@ -191,6 +199,7 @@ export function matches(ws: WsData, t: Ticket, raw: ListFilters, meId: string): 
   if ((f.spam ?? false) !== t.spam) return false;
   if (f.merged !== undefined && f.merged !== ws.mergedInto.has(t.id)) return false;
   if (f.status?.length && !f.status.includes(t.status)) return false;
+  if (f.state?.length && !stateMatches(f.state, t)) return false;
   if (f.priority?.length && !f.priority.includes(t.priority)) return false;
   if (f.severity?.length && !f.severity.includes(t.severity ?? "none")) return false;
   if (f.assignee === "me" && t.assignee?.id !== meId) return false;
@@ -279,9 +288,19 @@ export function ticketStats(list: Ticket[], now = Date.now()): TicketStats {
   return { awaiting, urgent, overdue };
 }
 
+/** Tickets by status: the workspace's own one by id, else the state. */
+function byStatus(list: Ticket[]): StatusCounts {
+  const out: StatusCounts = {};
+  for (const t of list) {
+    const key = t.custom_status?.id ?? stateOf(t);
+    out[key] = (out[key] ?? 0) + 1;
+  }
+  return out;
+}
+
 /** A whole list (GET /v1/tickets/summary): its stats, and due soon (not overdue, due within the hour). Searches are not counted. */
 export function ticketSummary(list: Ticket[], f: ListFilters, now = Date.now()): TicketListSummary {
-  if (f.q?.trim()) return { complete: false, total: 0, awaiting: 0, urgent: 0, overdue: 0, due_soon: 0 };
+  if (f.q?.trim()) return { complete: false, total: 0, awaiting: 0, urgent: 0, overdue: 0, due_soon: 0, states: {} };
   let dueSoon = 0;
   for (const t of list) {
     if (t.status === "solved" || t.status === "closed" || !t.sla || t.sla.breached || t.sla.paused_at) continue;
@@ -289,21 +308,28 @@ export function ticketSummary(list: Ticket[], f: ListFilters, now = Date.now()):
     const left = due ? Date.parse(due) - now : -1;
     if (left >= 0 && left < 3_600_000) dueSoon++;
   }
-  return { complete: true, total: list.length, ...ticketStats(list, now), due_soon: dueSoon };
+  return { complete: true, total: list.length, ...ticketStats(list, now), due_soon: dueSoon, states: byStatus(list) };
 }
 
 export function counts(ws: WsData, meId: string): TicketCounts {
-  const live = ws.tickets.filter((t) => !ws.deletedTickets.has(t.id));
+  // Like the server, only tickets the caller can see: a private team's count for its members and assignee.
+  const live = ws.tickets.filter((t) => !ws.deletedTickets.has(t.id) && canSeeTicket(ws, t, meId));
   const ns = live.filter((t) => !t.spam);
   const views: Record<string, number> = {};
   for (const v of ws.views) views[v.id] = live.filter((t) => matches(ws, t, { view_id: v.id }, meId)).length;
-  // Every team the caller can see; private teams' tickets still count in the totals. Like the
+  // Every team the caller can see. Like the
   // server, a team counts its open and pending tickets, and the unassigned ones among them.
   const teamCount = (list: Ticket[]) => {
     const active = list.filter((t) => t.status === "open" || t.status === "pending");
-    return { open: active.length, unassigned: active.filter((t) => !t.assignee).length };
+    return {
+      open: active.length,
+      unassigned: active.filter((t) => !t.assignee).length,
+      new: active.filter((t) => t.progress === "new").length,
+      in_progress: active.filter((t) => t.progress === "in_progress").length,
+      pending: list.filter((t) => t.status === "pending" || t.status === "on_hold").length,
+    };
   };
-  const teams: Record<string, { open: number; unassigned: number }> = {};
+  const teams: Record<string, TeamCount> = {};
   for (const team of ws.teams) {
     if (team.private && !teamRole(team, meId)) continue;
     teams[team.id] = teamCount(ns.filter((t) => t.team_id === team.id));
@@ -315,11 +341,17 @@ export function counts(ws: WsData, meId: string): TicketCounts {
     "ticket_folder:unassigned": ticketStats(ns.filter((t) => OPENISH.includes(t.status) && !t.assignee)),
     "ticket_folder:mine": ticketStats(ns.filter((t) => OPENISH.includes(t.status) && t.assignee?.id === meId)),
     "ticket_folder:open": ticketStats(ns.filter((t) => t.status === "open")),
+    "ticket_folder:new": ticketStats(ns.filter((t) => t.progress === "new")),
+    "ticket_folder:in_progress": ticketStats(ns.filter((t) => t.progress === "in_progress")),
     "ticket_folder:pending": ticketStats(ns.filter((t) => t.status === "pending" || t.status === "on_hold")),
     "team:mine": ticketStats(myTeams),
   };
   for (const id of Object.keys(teams)) stats[`team:${id}`] = ticketStats(ns.filter((t) => t.team_id === id && (t.status === "open" || t.status === "pending")));
   for (const v of ws.views) stats[`view:${v.id}`] = ticketStats(live.filter((t) => matches(ws, t, { view_id: v.id }, meId)));
+  const states: Record<string, StatusCounts> = {
+    "ticket_folder:unassigned": byStatus(ns.filter((t) => OPENISH.includes(t.status) && !t.assignee)),
+    "ticket_folder:mine": byStatus(ns.filter((t) => OPENISH.includes(t.status) && t.assignee?.id === meId)),
+  };
   // Each reply address's folders, for a ticket inbox shown as a section of its own.
   const mailboxes: Record<string, MailboxCount> = {};
   for (const m of ws.mailboxes) {
@@ -329,19 +361,27 @@ export function counts(ws: WsData, meId: string): TicketCounts {
       unassigned: its.filter((t) => !t.assignee),
       mine: its.filter((t) => t.assignee?.id === meId),
       open: its.filter((t) => t.status === "open"),
+      new: its.filter((t) => t.progress === "new"),
+      in_progress: its.filter((t) => t.progress === "in_progress"),
       pending: its.filter((t) => t.status === "pending" || t.status === "on_hold"),
     };
-    mailboxes[m.id] = { unassigned: parts.unassigned.length, mine: parts.mine.length, open: parts.open.length, pending: parts.pending.length };
+    mailboxes[m.id] = { unassigned: parts.unassigned.length, mine: parts.mine.length, open: parts.open.length, new: parts.new.length, in_progress: parts.in_progress.length, pending: parts.pending.length };
     for (const [f, list] of Object.entries(parts)) stats[`mailbox:${m.id}:${f}`] = ticketStats(list);
+    states[`mailbox:${m.id}:unassigned`] = byStatus(parts.unassigned);
+    states[`mailbox:${m.id}:mine`] = byStatus(parts.mine);
   }
   return {
     teams,
     mailboxes,
     stats,
+    states,
     my_teams: teamCount(ns.filter((t) => !!t.team_id && mine.has(t.team_id))),
     unassigned: ns.filter((t) => OPENISH.includes(t.status) && !t.assignee).length,
     mine: ns.filter((t) => OPENISH.includes(t.status) && t.assignee?.id === meId).length,
     open: ns.filter((t) => t.status === "open").length,
+    new: ns.filter((t) => t.progress === "new").length,
+    in_progress: ns.filter((t) => t.progress === "in_progress").length,
+    custom: Object.fromEntries(ws.statuses.map((s) => [s.id, ns.filter((t) => t.custom_status?.id === s.id).length])),
     pending: ns.filter((t) => t.status === "pending").length,
     on_hold: ns.filter((t) => t.status === "on_hold").length,
     solved: ns.filter((t) => t.status === "solved").length,
@@ -420,6 +460,14 @@ export function publishTicketUpdated(ws: WsData, t: Ticket, changes: string[]) {
   publish(ws, "ticket.updated", { ticket: t, changes }, { topics: ticketTopics(t, changes) });
 }
 
+/** A teammate replied to the ticket or took it: it is in progress from then on. */
+function start(t: Ticket, changes: string[]) {
+  if (t.progress !== "new") return;
+  t.progress = "in_progress";
+  t.custom_status = null;
+  changes.push("progress");
+}
+
 export type PatchResult = { changes: string[] };
 
 export type PatchOpts = {
@@ -442,7 +490,11 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     patch.tags || patch.add_tags?.length || patch.remove_tags?.length
       ? applyLabels(ws, "tickets", t.tags, { replace: patch.tags, add: patch.add_tags, remove: patch.remove_tags }, { create: opts.createLabels ?? true, lenient: opts.lenient, publishEvents })
       : null;
-  const closing = (patch.status === "solved" || patch.status === "closed") && t.status !== "solved" && t.status !== "closed";
+  const own = patch.custom_status_id ? ws.statuses.find((s) => s.id === patch.custom_status_id) : undefined;
+  if (patch.custom_status_id && !own) throw invalid("Unknown status");
+  const toStatus = own ? stateStatus(own.state) : patch.progress ? "open" : patch.status;
+  const toProgress = own ? (toStatus === "open" ? (own.state as TicketProgress) : undefined) : patch.progress;
+  const closing = (toStatus === "solved" || toStatus === "closed") && t.status !== "solved" && t.status !== "closed";
   if (closing && opts.requireFields) checkRequiredOnSolve(ws, merged?.next ?? t.fields);
 
   if (patch.subject !== undefined && patch.subject !== t.subject) {
@@ -455,15 +507,27 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     changes.push("alias");
     act("alias_changed", { from, to: t.alias });
   }
-  if (patch.status && patch.status !== t.status) {
-    const from = t.status;
-    t.status = patch.status;
-    if (patch.status === "solved" || patch.status === "closed") t.solved_at = t.solved_at ?? nowIso();
-    else t.solved_at = null;
-    if (patch.status !== "pending" && patch.status !== "on_hold") t.snoozed_until = null;
-    changes.push("status");
-    if (syncSlaPause(ws, t)) changes.push("sla");
-    act("status_changed", { from, to: patch.status });
+  if (toStatus || patch.custom_status_id !== undefined) {
+    const from = { status: t.status, state: stateOf(t), own: t.custom_status };
+    if (toStatus && toStatus !== t.status) {
+      t.status = toStatus;
+      if (toStatus === "solved" || toStatus === "closed") t.solved_at = t.solved_at ?? nowIso();
+      else t.solved_at = null;
+      if (toStatus !== "pending" && toStatus !== "on_hold") t.snoozed_until = null;
+      changes.push("status");
+      if (syncSlaPause(ws, t)) changes.push("sla");
+    }
+    const progress = t.status !== "open" ? null : (toProgress ?? t.progress ?? "in_progress");
+    if (progress !== t.progress) {
+      t.progress = progress;
+      changes.push("progress");
+    }
+    if (patch.custom_status_id !== undefined) t.custom_status = own ? { id: own.id, name: own.name, color: own.color } : null;
+    else if (stateOf(t) !== from.state) t.custom_status = null;
+    if (t.custom_status?.id !== from.own?.id) changes.push("custom_status_id");
+    const named = { ...(from.own ? { from_custom: from.own } : {}), ...(t.custom_status ? { to_custom: t.custom_status } : {}) };
+    if (t.status !== from.status) act("status_changed", { from: from.status, to: t.status, ...named });
+    else if (stateOf(t) !== from.state || t.custom_status?.id !== from.own?.id) act("state_changed", { from: from.state, to: stateOf(t), ...named });
   }
   if (patch.priority && patch.priority !== t.priority) {
     const from = t.priority;
@@ -489,6 +553,7 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     t.assignee = userRef(patch.assignee_id);
     changes.push("assignee_id");
     act("assigned", { from, to: t.assignee });
+    if (actor && t.assignee?.id === actor.id) start(t, changes);
     if (t.assignee && actor?.id !== t.assignee.id && t.assignee.id === db.meId) {
       notify(ws, "assigned", t, {
         actor,
@@ -532,6 +597,8 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     changes.push("snoozed_until");
     if (t.snoozed_until && t.status === "open") {
       t.status = "pending";
+      t.progress = null;
+      t.custom_status = null;
       changes.push("status");
       if (syncSlaPause(ws, t)) changes.push("sla");
       act("status_changed", { from: "open", to: "pending" });
@@ -736,6 +803,8 @@ export function addMessage(ws: WsData, t: Ticket, m: NewMessage, opts: { publish
       } else if (t.status !== "open" && !t.spam) {
         const from = t.status;
         t.status = "open";
+        t.progress = "in_progress";
+        t.custom_status = null;
         t.solved_at = null;
         changes.push("status");
         syncSlaPause(ws, t);
@@ -745,6 +814,7 @@ export function addMessage(ws: WsData, t: Ticket, m: NewMessage, opts: { publish
     } else {
       t.waiting_since = null;
       t.unanswered_count = 0;
+      if (!m.bot && m.user) start(t, changes);
       if (!t.first_responded_at && !m.bot) {
         t.first_responded_at = msg.created_at;
         changes.push("first_responded_at");
@@ -804,6 +874,8 @@ export function newTicket(
     number,
     subject: init.subject,
     status: init.status ?? "open",
+    progress: (init.status ?? "open") === "open" ? "new" : null,
+    custom_status: null,
     priority: init.priority ?? "normal",
     severity: init.severity ?? null,
     channel: init.channel,

@@ -11,7 +11,7 @@ import type { FolderId } from "./folders";
 import { q } from "./queries";
 
 /** The inbox folder that lists a ticket, by its status (lib/folders.ts). */
-export function ticketFolder(t: Pick<Ticket, "status" | "spam">): FolderId {
+export function ticketFolder(t: Pick<Ticket, "status" | "progress" | "spam">): FolderId {
   if (t.spam) return "spam";
   switch (t.status) {
     case "pending":
@@ -21,7 +21,7 @@ export function ticketFolder(t: Pick<Ticket, "status" | "spam">): FolderId {
     case "closed":
       return "solved";
     default:
-      return "open";
+      return t.progress ?? "open";
   }
 }
 
