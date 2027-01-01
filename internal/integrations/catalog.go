@@ -34,8 +34,19 @@ type Provider struct {
 	// SecretInForm sends the registered app's secret as form fields at the token
 	// endpoint, for servers that publish no client authentication methods.
 	SecretInForm bool `json:"-"`
+	// Scopes are what a connection asks for, when that is less than the server offers.
+	Scopes []string `json:"-"`
+	// OwnApp is set where the workspace signs in with an app of its own, made in the product.
+	OwnApp *OwnApp `json:"own_app,omitempty" doc:"The workspace signs in with an app of its own: send its client_id and client_secret (contracts/integrations.md \"The workspace's own app\")"`
+	// ownAppURL is the product's page for creating that app, filled in.
+	ownAppURL func(redirectURI string, scopes []string) string
 	// Starters are one-click asks offered on a ticket once connected.
 	Starters []Starter `json:"starters"`
+}
+
+// OwnApp is how a workspace makes the app it signs in with.
+type OwnApp struct {
+	CreateURL string `json:"create_url" doc:"The product's page for creating the app, with its settings filled in"`
 }
 
 // Starter is a ready-made request to Ollie about the open ticket.
@@ -81,7 +92,7 @@ var Catalog = []Provider{
 		URL: "https://mcp.monday.com/sse", Auth: "oauth", Hosts: []string{"monday.com"},
 		Starters: []Starter{{"Create a monday.com item", "Create a monday.com item for this ticket on the right board." + linkBack}}},
 	{Key: "slack", Name: "Slack", Category: "chat", Description: "Post to channels and search conversations.",
-		URL: "https://mcp.slack.com/mcp", Auth: "oauth", Hosts: []string{"slack.com"},
+		URL: "https://mcp.slack.com/mcp", Auth: "oauth", Hosts: []string{"slack.com"}, Scopes: slackScopes, ownAppURL: slackAppURL,
 		Starters: []Starter{{"Ask the team in Slack", "Post a short summary of this ticket to the right Slack channel and ask the team for help."}}},
 	{Key: "intercom", Name: "Intercom", Category: "chat", Description: "Look up conversations and contacts in Intercom.",
 		URL: "https://mcp.intercom.com/mcp", Auth: "oauth",
@@ -119,12 +130,22 @@ func provider(key string) (Provider, bool) {
 }
 
 // catalog is the Catalog as this instance offers it.
-func catalog() []Provider {
+func (s *Service) catalog() []Provider {
 	out := make([]Provider, len(Catalog))
 	for i, p := range Catalog {
-		out[i] = resolved(p)
+		p = resolved(p)
+		if p.needsOwnApp() {
+			p.OwnApp = &OwnApp{CreateURL: p.ownAppURL(s.redirectURI(), p.Scopes)}
+		}
+		out[i] = p
 	}
 	return out
+}
+
+// needsOwnApp: the product takes the workspace's own app and the operator registered none.
+func (p Provider) needsOwnApp() bool {
+	id, _ := preRegistered(p.Key)
+	return p.ownAppURL != nil && id == ""
 }
 
 // resolved applies the instance's registered apps: a provider that signs in with

@@ -15,7 +15,8 @@ and every change is approved by, and attributed to, the agent who asked.
 ```ts
 interface Provider { key: string; name: string; category: "issues"|"docs"|"chat"|"crm"|"payments"|"automation"|"files";
   description: string; url: string; auth: "oauth"|"token"; token_help?: string; token_url?: string;
-  app_actor?: true /* the product can act as the app on this instance ("Acting as the app") */; starters: Starter[] }
+  app_actor?: true /* the product can act as the app on this instance ("Acting as the app") */;
+  own_app?: { create_url: string } /* the workspace signs in with an app of its own ("The workspace's own app") */; starters: Starter[] }
 interface Starter { label: string; prompt: string } // one-click asks on a ticket
 interface Integration { id: string; provider: string /* catalog key or "custom" */; name: string; host: string;
   url?: string /* catalog only; custom servers show the host, since a path can carry a secret */;
@@ -39,8 +40,8 @@ interface Link { id: string; ticket_id: string; integration_id: string | null; p
 | --- | --- | --- | --- |
 | GET | `/v1/integrations/catalog` | viewer | → `{data: Provider[]}` |
 | GET | `/v1/integrations` | viewer | → `{data: Integration[]}` |
-| POST | `/v1/integrations` | admin user | `{provider, name?, url? /* custom */, auth? /* custom: oauth (default), token, none */, token?, actor? /* app_actor providers: app (default) or user; app elsewhere is 422 invalid_actor */}` → 201 `{integration, authorize_url?}` |
-| POST | `/v1/integrations/{id}/authorize` | admin user | `{actor?}` (optional; the connection's own by default, `user` once the instance no longer has the app) → `{integration, authorize_url}` (sign in again) |
+| POST | `/v1/integrations` | admin user | `{provider, name?, url? /* custom */, auth? /* custom: oauth (default), token, none */, token?, actor? /* app_actor providers: app (default) or user; app elsewhere is 422 invalid_actor */, client_id?, client_secret? /* own_app providers */}` → 201 `{integration, authorize_url?}` |
+| POST | `/v1/integrations/{id}/authorize` | admin user | `{actor?, client_id?, client_secret?}` (optional; the connection's own by default, `user` once the instance no longer has the app) → `{integration, authorize_url}` (sign in again) |
 | POST | `/v1/integrations/{id}/sync` | admin user | → `Integration` (fetches the tool list again) |
 | PATCH | `/v1/integrations/{id}` | admin user | `{name?, enabled?, disabled_tools? /* replaces */, ask_tools? /* replaces */, auto_tools? /* replaces */, token?}` → `Integration` |
 | DELETE | `/v1/integrations/{id}` | admin user | → 204. Credentials are deleted; ticket links stay as plain links |
@@ -60,7 +61,7 @@ normalized across providers; `external_state_name` is the provider's label. A st
 - At most 25 connections per workspace (`409`), 30 connection attempts per workspace per hour (`429`),
   50 links per ticket.
 - Callback errors: `oauth_state`, `access_denied`, `forbidden` (no longer admin), `not_found`,
-  `provider_error`, `sync_failed`.
+  `provider_error`, `client_refused` (the product does not accept the app's client ID or secret), `sync_failed`.
 - API keys cannot connect (`403`): signing in to another service needs a person in a browser.
 - A server's refusal is reported with the request it refused and the server's own short reason
   (a JSON-RPC error's message, an OAuth error and its description, or a short plain-text body):
@@ -94,9 +95,9 @@ current icon. A new icon publishes `integration.updated`.
   its metadata comes from RFC 8414 or OpenID locations, and counts only when its `issuer` is the
   one it was fetched for (a trailing slash aside; RFC 8414 3.3). PKCE `S256` is required; a server
   without it is refused.
-- Client identity, in order: an operator's pre-registered client (`MCP_<KEY>_CLIENT_ID`,
+- Client identity, in order: the workspace's own app ("The workspace's own app"), an operator's pre-registered client (`MCP_<KEY>_CLIENT_ID`,
   `MCP_<KEY>_CLIENT_SECRET`), the client ID metadata document (https instances), dynamic
-  client registration (RFC 7591). Slack and Box accept only a pre-registered client.
+  client registration (RFC 7591). Box accepts only a pre-registered client, Slack that or the workspace's own app.
   GitHub signs in with one when it is set (a GitHub App; its secret is sent as form
   fields) and asks for a token until then: the catalog's `auth` says which.
 - The flow uses an `oauth_state` JWT (`data.flow = "integration"`, with the integration id and the
@@ -110,6 +111,27 @@ current icon. A new icon publishes `integration.updated`.
   working connection as it was.
 - Requests carry `resource` (RFC 8707), except at a product's own sign-in for apps ("Acting as the app"). Access tokens refresh under a row lock; a refused
   refresh marks the connection `error` ("Reconnect the integration").
+
+## The workspace's own app
+
+Some products let an MCP client in only as an app made in the customer's own account there. Slack
+does today: [its MCP server](https://docs.slack.dev/ai/slack-mcp-server/) answers apps listed in
+the Slack Marketplace and apps of the Slack workspace that signs in.
+
+- On an instance without `MCP_SLACK_CLIENT_ID` the catalog's Slack has `own_app`. Its `create_url`
+  opens Slack's app creation with a manifest: the name, the callback as redirect URL, the user
+  scopes below and the MCP server turned on. Connecting takes the `client_id` and `client_secret`
+  of that app; without them it is `422 own_app_required`. Products without an app of this kind
+  refuse them (`422`).
+- With `MCP_SLACK_CLIENT_ID` the instance's app signs everybody in and `own_app` is absent: for an
+  instance used by one Slack workspace, or an app listed in the Marketplace.
+- The app is stored sealed in `oauth_enc` with the connection and never answered back. Signing in
+  again keeps using it, also once the instance has an app; sending another `client_id` and
+  `client_secret` to `POST …/authorize` switches when that sign-in succeeds.
+- Slack is asked for fixed user scopes, whichever app signs in: `search:read.public`,
+  `search:read.users`, `channels:read`, `channels:history`, `users:read` and `chat:write`. The
+  connection is shared by the workspace, so private channels and direct messages of whoever signed
+  in are never asked for. Messages are posted as whoever signed in.
 
 ## Acting as the app
 

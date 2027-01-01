@@ -37,6 +37,7 @@ const catalog: (IntegrationProvider & { hosts: string[] })[] = [
   { key: "monday", name: "monday.com", category: "issues", description: "Create items on boards and update their status.", url: "https://mcp.monday.com/sse", auth: "oauth", hosts: ["monday.com"],
     starters: [{ label: "Create a monday.com item", prompt: "Create a monday.com item for this ticket on the right board." + linkBack }] },
   { key: "slack", name: "Slack", category: "chat", description: "Post to channels and search conversations.", url: "https://mcp.slack.com/mcp", auth: "oauth", hosts: ["slack.com"],
+    own_app: { create_url: "https://api.slack.com/apps?new_app=1" },
     starters: [{ label: "Ask the team in Slack", prompt: "Post a short summary of this ticket to the right Slack channel and ask the team for help." }] },
   { key: "intercom", name: "Intercom", category: "chat", description: "Look up conversations and contacts in Intercom.", url: "https://mcp.intercom.com/mcp", auth: "oauth", hosts: [],
     starters: [{ label: "Check Intercom history", prompt: "Look up this customer in Intercom and summarize their past conversations." }] },
@@ -173,6 +174,8 @@ function admin(ws: WsData) {
   if (r !== "owner" && r !== "admin") throw forbidden("Only admins can manage integrations.");
 }
 
+const hasClient = (ctx: Ctx) => !!String(ctx.body?.client_id ?? "").trim() && !!String(ctx.body?.client_secret ?? "").trim();
+
 function find(ctx: Ctx): Integration {
   const x = stateOf(ctx.ws).integrations.find((i) => i.id === ctx.params.id);
   if (!x) throw notFound("Integration");
@@ -223,6 +226,7 @@ export function registerIntegrations() {
     if (p) {
       if (p.auth === "token" && !String(ctx.body.token ?? "").trim()) throw invalid("Paste the access token.");
       if (p.auth === "token" && String(ctx.body.token).trim().length < 8) throw new HttpError(422, "integration_failed", "Couldn't connect: the server refused access (401). Check the token.");
+      if (p.own_app && !hasClient(ctx)) throw new HttpError(422, "own_app_required", `Connect ${p.name} with an app of your own: create it, then paste its client ID and client secret.`);
       const actor = (ctx.body.actor as IntegrationActor | undefined) ?? (p.app_actor ? "app" : "user");
       if (actor === "app" && !p.app_actor) throw new HttpError(422, "invalid_actor", "This integration can't act as the app on this instance.");
       x = connection(key, p.auth, nowIso(), undefined, actor);

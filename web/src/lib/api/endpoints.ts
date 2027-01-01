@@ -548,11 +548,11 @@ export const api = {
     catalog: () => http.get<{ data: T.IntegrationProvider[] }>("/v1/integrations/catalog"),
     list: () => http.get<{ data: T.Integration[] }>("/v1/integrations"),
     /** OAuth answers `authorize_url`, to open in this browser (the call sets its cookie). */
-    create: (b: { provider: string; name?: string; url?: string; auth?: "oauth" | "token" | "none"; token?: string; actor?: T.IntegrationActor }) =>
+    create: (b: { provider: string; name?: string; url?: string; auth?: "oauth" | "token" | "none"; token?: string; actor?: T.IntegrationActor } & Partial<T.IntegrationClient>) =>
       http.create<{ integration: T.Integration; authorize_url?: string }>("/v1/integrations", b),
-    /** Signs in again; `actor` switches who it acts as once that sign-in succeeds. */
-    authorize: (id: string, actor?: T.IntegrationActor) =>
-      http.post<{ integration: T.Integration; authorize_url: string }>(`/v1/integrations/${id}/authorize`, actor ? { actor } : {}),
+    /** Signs in again; `actor` switches who it acts as, and a client which app it uses, once that sign-in succeeds. */
+    authorize: (id: string, b: { actor?: T.IntegrationActor } & Partial<T.IntegrationClient> = {}) =>
+      http.post<{ integration: T.Integration; authorize_url: string }>(`/v1/integrations/${id}/authorize`, b),
     sync: (id: string) => http.post<T.Integration>(`/v1/integrations/${id}/sync`),
     update: (id: string, b: { name?: string; enabled?: boolean; disabled_tools?: string[]; ask_tools?: string[]; auto_tools?: string[]; token?: string }) =>
       http.patch<T.Integration>(`/v1/integrations/${id}`, b),

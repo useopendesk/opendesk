@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
+
+	"github.com/useopendesk/opendesk/internal/httpx"
 )
 
 // oauthClient is how one connection signs in; stored sealed (oauth_enc).
@@ -35,7 +37,7 @@ type oauthClient struct {
 	Resource      string `json:"resource"`
 	Scope         string `json:"scope,omitempty"`
 	RedirectURI   string `json:"redirect_uri"`
-	RegisteredVia string `json:"registered_via"` // preregistered | metadata_document | dynamic
+	RegisteredVia string `json:"registered_via"` // preregistered | metadata_document | dynamic | workspace
 	// IssParam: the server names itself in its sign-in responses (RFC 9207), so a response
 	// without its name is refused.
 	IssParam bool `json:"iss_param,omitempty"`
@@ -254,12 +256,67 @@ func (s *Service) clientMetadata() map[string]any {
 	}
 }
 
-// identify picks how opendesk introduces itself to the authorization server: an
-// operator's pre-registered client, the metadata document (only on https), or a
-// dynamic registration.
-func (s *Service) identify(ctx context.Context, providerKey string, asm *serverMetadata) (*oauthClient, error) {
+// ownClient is the app a workspace made in the product to sign in with.
+type ownClient struct{ ID, Secret string }
+
+// readOwnClient checks a pasted client ID and secret. Both empty is none (nil).
+func readOwnClient(prov Provider, id, secret string) (*ownClient, error) {
+	id, secret = strings.TrimSpace(id), strings.TrimSpace(secret)
+	if id == "" && secret == "" {
+		return nil, nil
+	}
+	if prov.ownAppURL == nil {
+		return nil, httpx.Validation("This integration does not sign in with an app of your own.")
+	}
+	if id == "" || secret == "" || strings.ContainsAny(id+secret, " \r\n\t") {
+		return nil, httpx.Validation("Paste the app's client ID and its client secret.")
+	}
+	return &ownClient{ID: id, Secret: secret}, nil
+}
+
+// signInClient discovers the server's sign-in and builds the client a connection uses there,
+// with the workspace's own app when it has one.
+func (s *Service) signInClient(ctx context.Context, x *row, own *ownClient) (*oauthClient, error) {
+	prov, _ := provider(x.Provider)
+	if own == nil && prov.needsOwnApp() {
+		return nil, httpx.E(422, "own_app_required", "Connect "+prov.Name+" with an app of your own: create it, then paste its client ID and client secret.")
+	}
+	asm, prm, scope, err := s.discover(ctx, x.URL)
+	if errors.Is(err, errNoAuthNeeded) {
+		return nil, err
+	} else if err != nil {
+		return nil, remoteFailed("Couldn't start the sign-in: ", err)
+	}
+	c, err := s.identify(ctx, x.Provider, asm, own)
+	if err != nil {
+		return nil, remoteFailed("", err)
+	}
+	if len(prov.Scopes) > 0 {
+		scope = strings.Join(prov.Scopes, " ")
+	}
+	c.Resource, c.Scope = canonicalResource(x.URL, prm), scope
+	return c, nil
+}
+
+// storedOwnClient is the workspace's own app a connection already signs in with, or nil.
+func (s *Service) storedOwnClient(x *row) *ownClient {
+	c, err := s.openClient(x)
+	if err != nil || c.RegisteredVia != "workspace" {
+		return nil
+	}
+	return &ownClient{ID: c.ClientID, Secret: c.ClientSecret}
+}
+
+// identify picks how opendesk introduces itself to the authorization server: the
+// workspace's own app, an operator's pre-registered client, the metadata document (only
+// on https), or a dynamic registration.
+func (s *Service) identify(ctx context.Context, providerKey string, asm *serverMetadata, own *ownClient) (*oauthClient, error) {
 	c := &oauthClient{Issuer: asm.Issuer, AuthorizeURL: asm.AuthorizationEndpoint, TokenURL: asm.TokenEndpoint, RedirectURI: s.redirectURI(),
 		IssParam: asm.IssParameterSupported}
+	if own != nil {
+		c.ClientID, c.ClientSecret, c.RegisteredVia, c.AuthMethod = own.ID, own.Secret, "workspace", tokenAuthMethod(asm, true)
+		return c, nil
+	}
 	// A product with its own sign-in for registered apps uses that app there, never here.
 	p, _ := provider(providerKey)
 	if id, secret := preRegistered(providerKey); id != "" && p.appSignIn == nil {
@@ -361,6 +418,12 @@ type tokenReply struct {
 // errReauthorize means the grant is gone; an admin must sign in again.
 var errReauthorize = errors.New("the sign-in expired or was revoked. Reconnect the integration")
 
+// errClientRefused means the product does not accept the app's client ID or secret.
+var errClientRefused = errors.New("the sign-in service refused the app's client ID or secret")
+
+// clientRefused are the error codes for that: OAuth's own, and Slack's.
+var clientRefused = []string{"invalid_client", "invalid_client_id", "bad_client_secret"}
+
 func (s *Service) tokenRequest(ctx context.Context, c *oauthClient, form url.Values) (*tokens, error) {
 	if c.Resource != "" {
 		form.Set("resource", c.Resource)
@@ -394,6 +457,8 @@ func (s *Service) tokenRequest(ctx context.Context, c *oauthClient, form url.Val
 		return nil, errors.New("the sign-in service is not responding. Try again in a moment")
 	case tr.Error == "invalid_grant" || tr.Error == "bad_refresh_token":
 		return nil, errReauthorize
+	case slices.Contains(clientRefused, tr.Error):
+		return nil, errClientRefused
 	case resp.StatusCode >= 400 || tr.Error != "":
 		return nil, fmt.Errorf("the sign-in service refused the request (%s)", safeCode(tr.Error))
 	case tr.AccessToken == "":

@@ -121,7 +121,7 @@ func TestLinearAppActorNeedsARegisteredApp(t *testing.T) {
 	asm := &serverMetadata{Issuer: "https://mcp.linear.app", AuthorizationEndpoint: "https://mcp.linear.app/authorize",
 		TokenEndpoint: "https://mcp.linear.app/token", ClientIDMetadataDocSupported: true, CodeChallengeMethods: []string{"S256"}}
 	s.d.Cfg.APIURL = "https://api.test"
-	if c, err := s.identify(context.Background(), "linear", asm); err != nil || c.ClientID == "lin-app" || c.RegisteredVia != "metadata_document" {
+	if c, err := s.identify(context.Background(), "linear", asm, nil); err != nil || c.ClientID == "lin-app" || c.RegisteredVia != "metadata_document" {
 		t.Fatalf("the MCP server's sign-in got the registered app: %+v %v", c, err)
 	}
 

@@ -327,9 +327,11 @@ The client ids are not secret: set `google_client_id`, `microsoft_client_id`
 `optional_secrets`, and `terraform apply`. The same goes for `TURNSTILE_SECRET`
 (Cloudflare Turnstile, with `turnstile_site_key`) and `POSTHOG_KEY`.
 
-**Integrations** (optional): Slack and Box only accept apps registered in
-advance, and GitHub signs in with a GitHub App (asking for a token without
-one). Create a Slack app (api.slack.com/apps), a Box Platform app and a GitHub
+**Integrations** (optional): Box only accepts apps registered in advance, and
+GitHub signs in with a GitHub App (asking for a token without one). Slack's MCP
+server accepts one app for several Slack workspaces only when it is listed in the
+Slack Marketplace: leave Slack unset until then, and each workspace connects with
+an app of its own. Create a Box Platform app and a GitHub
 App (Issues read and write; Pull requests, Contents and Metadata read; webhook
 off; expiring user tokens; any account) with the redirect URL
 `https://api.opendesk.sh/v1/integrations/oauth/callback`, set

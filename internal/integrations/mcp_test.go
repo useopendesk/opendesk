@@ -305,7 +305,7 @@ func TestOAuthDiscoveryRegistrationAndTokens(t *testing.T) {
 	if asm.TokenEndpoint != origin+"/auth/token" || scope != "read write" {
 		t.Fatalf("asm = %+v scope = %q", asm, scope)
 	}
-	c, err := s.identify(ctx, "custom", asm)
+	c, err := s.identify(ctx, "custom", asm, nil)
 	if err != nil || !registered || c.ClientID != "dyn-1" || c.AuthMethod != "none" {
 		t.Fatalf("identify: %+v %v", c, err)
 	}
@@ -455,7 +455,7 @@ func TestRegisteredAppSignIn(t *testing.T) {
 	if gh.Auth != "oauth" || gh.TokenHelp != "" || gh.TokenURL != "" {
 		t.Fatalf("github with an app = %+v", gh)
 	}
-	for _, p := range catalog() {
+	for _, p := range testService(t).catalog() {
 		if p.Key == "github" && p.Auth != "oauth" {
 			t.Fatalf("catalog github = %+v", p)
 		}
@@ -467,13 +467,13 @@ func TestRegisteredAppSignIn(t *testing.T) {
 	s := testService(t)
 	asm := &serverMetadata{Issuer: "https://github.com/login/oauth", AuthorizationEndpoint: "https://github.com/login/oauth/authorize",
 		TokenEndpoint: "https://github.com/login/oauth/access_token", CodeChallengeMethods: []string{"S256"}}
-	c, err := s.identify(context.Background(), "github", asm)
+	c, err := s.identify(context.Background(), "github", asm, nil)
 	if err != nil || c.ClientID != "Iv1.app" || c.RegisteredVia != "preregistered" || c.AuthMethod != "client_secret_post" {
 		t.Fatalf("identify github: %+v %v", c, err)
 	}
 	t.Setenv("MCP_SLACK_CLIENT_ID", "slack-app")
 	t.Setenv("MCP_SLACK_CLIENT_SECRET", "secret")
-	if c, err := s.identify(context.Background(), "slack", asm); err != nil || c.AuthMethod != "client_secret_basic" {
+	if c, err := s.identify(context.Background(), "slack", asm, nil); err != nil || c.AuthMethod != "client_secret_basic" {
 		t.Fatalf("identify slack: %+v %v", c, err)
 	}
 }

@@ -62,9 +62,17 @@ When a server refuses opendesk, its card shows **Needs attention** with what the
 
 ### Slack
 
-Slack lets two kinds of apps use its MCP server: apps listed in the Slack Marketplace, and internal apps of the Slack workspace that signs in. It refuses any other app. Slack workspace admins approve and manage these apps through Slack's usual app approval, and a Slack workspace with an IP allowlist refuses requests from addresses outside it. If Slack shows **Needs attention**, the message is Slack's own answer, and a Slack workspace admin can check the app there.
+Slack works with an app from your own Slack workspace. **Connect** on the Slack card walks you through it:
 
-On a self-host, create the app in your own Slack workspace, so it is an internal app of that workspace, and set it up as described in [Self-hosting](#self-hosting). opendesk asks for every user scope Slack's MCP server lists, so give the app those user token scopes.
+1. Click **Open Slack**. Slack's page for a new app opens with everything filled in. Pick your workspace, then create the app.
+2. In the new app, open **Basic Information** and copy the **Client ID** and **Client Secret** into opendesk. They are stored encrypted.
+3. Click **Continue to Slack** and allow the access.
+
+Ollie can then search and read public channels, find people and post messages. It never gets private channels or direct messages, and what it posts shows the name of the person who signed in. To switch to another app later, open the **⋯** menu and choose **Use another app**.
+
+Slack workspace admins approve and manage these apps through Slack's usual app approval, and a Slack workspace with an IP allowlist refuses requests from addresses outside it. If Slack shows **Needs attention**, the message is Slack's own answer, and a Slack workspace admin can check the app there.
+
+On a self-host, you can set one Slack app for the whole instance as described in [Self-hosting](#self-hosting), and nobody is asked for their own. Slack only accepts it when it was made in the Slack workspace that signs in, or is listed in the Slack Marketplace. Turn on its MCP server, and give it the user token scopes `search:read.public`, `search:read.users`, `channels:read`, `channels:history`, `users:read` and `chat:write`.
 
 <Screenshot src="/guides/integrations/url" alt="The Connect an MCP server dialog: the Server URL ringed as 1, the Sign in, Access token and No sign-in choices ringed as 2, and Continue to the server ringed as 3" />
 
@@ -334,7 +342,7 @@ MCP_<KEY>_CLIENT_ID=...
 MCP_<KEY>_CLIENT_SECRET=...   # if the product issued one
 ```
 
-`<KEY>` is the integration's key in capitals, for example `MCP_SLACK_CLIENT_ID` (Slack and Box only accept apps registered in advance; GitHub signs in with a GitHub App when one is set and asks for a token otherwise; Linear can act as the app with a Linear OAuth app, see [Act as the app](/guides/linear-issues-from-tickets/#act-as-the-app); the compose file passes their variables). For another product, add its two variables to the `opendesk` service's `environment` in `docker-compose.yml`. The API for integrations, ticket links and ticket panels is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/integrations.md).
+`<KEY>` is the integration's key in capitals, for example `MCP_SLACK_CLIENT_ID` (Box only accepts apps registered in advance; without a Slack app here, each workspace brings its own, see [Slack](#slack); GitHub signs in with a GitHub App when one is set and asks for a token otherwise; Linear can act as the app with a Linear OAuth app, see [Act as the app](/guides/linear-issues-from-tickets/#act-as-the-app); the compose file passes their variables). For another product, add its two variables to the `opendesk` service's `environment` in `docker-compose.yml`. The API for integrations, ticket links and ticket panels is in [the contract](https://github.com/useopendesk/opendesk/blob/main/contracts/integrations.md).
 
 </Fold>
 

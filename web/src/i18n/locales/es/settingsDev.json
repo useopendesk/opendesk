@@ -604,6 +604,7 @@
       "forbidden": "Solo los administradores pueden conectar integraciones.",
       "not_found": "Esa integración se quitó mientras iniciabas sesión.",
       "provider_error": "El servicio rechazó el inicio de sesión. Inténtalo de nuevo.",
+      "client_refused": "El servicio rechazó el ID de cliente o el secreto de la app. Revisa ambos e inténtalo de nuevo.",
       "sync_failed": "Sesión iniciada, pero no se pudieron cargar las herramientas del servidor. Vuelve a buscar herramientas."
     },
     "state": {
@@ -660,6 +661,16 @@
       "oauthHint": "Vas a iniciar sesión en {{name}} y volver aquí. El inicio de sesión lo comparte el espacio de trabajo.",
       "leaving": "Abriendo {{name}}…",
       "approval": "Ollie solo consulta por su cuenta. Todo lo que crea o cambia algo espera la aprobación de quien lo pidió."
+    },
+    "ownApp": {
+      "create": "Crea la app en {{name}}",
+      "createHint": "{{name}} solo funciona con una app de tu propio espacio de trabajo. Se abre con todo rellenado: elige tu espacio de trabajo y crea la app.",
+      "open": "Abrir {{name}}",
+      "paste": "Pega su ID de cliente y su secreto",
+      "pasteHint": "Copia ambos de la página Basic Information de la nueva app.",
+      "reach": "Ollie puede buscar en canales públicos, nunca en canales privados ni mensajes directos, y lo que publica aparece con tu nombre.",
+      "change": "Usar otra app",
+      "changeTitle": "Cambiar la app de {{name}}"
     },
     "actor": {
       "label": "Como quién actúa Ollie",

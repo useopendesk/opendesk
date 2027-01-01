@@ -596,6 +596,7 @@
       "forbidden": "Only admins can connect integrations.",
       "not_found": "That integration was removed while you were signing in.",
       "provider_error": "The service refused the sign-in. Try again.",
+      "client_refused": "The service refused the app's client ID or secret. Check both and try again.",
       "sync_failed": "Signed in, but the server's tools couldn't be loaded. Try checking for tools again."
     },
     "state": {
@@ -650,6 +651,16 @@
       "oauthHint": "You'll sign in to {{name}} and come back here. The sign-in is shared by the workspace.",
       "leaving": "Opening {{name}}…",
       "approval": "Ollie only looks things up on its own. Anything that creates or changes something waits for the person who asked to approve it."
+    },
+    "ownApp": {
+      "create": "Create the app in {{name}}",
+      "createHint": "{{name}} only works with an app from your own workspace. It opens with everything filled in: pick your workspace, then create the app.",
+      "open": "Open {{name}}",
+      "paste": "Paste its client ID and secret",
+      "pasteHint": "Copy both from the new app's Basic Information page.",
+      "reach": "Ollie can search public channels, never private ones or direct messages, and what it posts shows your name.",
+      "change": "Use another app",
+      "changeTitle": "Change the {{name}} app"
     },
     "actor": {
       "label": "Who Ollie acts as",

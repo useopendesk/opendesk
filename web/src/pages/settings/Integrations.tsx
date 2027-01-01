@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { continueInBrowser } from "@/components/desktop/InBrowser";
 import { isDesktop } from "@/lib/desktop";
-import { Bot, ChevronDown, MoreHorizontal, Plus, RefreshCw, Trash2, LogIn, UserRound } from "lucide-react";
+import { Bot, ChevronDown, KeyRound, MoreHorizontal, Plus, RefreshCw, Trash2, LogIn, UserRound } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { MotionList, MotionRow } from "@/components/settings2/motion";
 import { CatalogTile, ConnectDialog, ProviderMark, ToolList } from "@/components/settings2/integrations";
 import { OwnDataPanelCard, ShopifyPanelCard, TicketPanelsSection, type PanelKind } from "@/components/settings2/ticketPanels";
 import { api } from "@/lib/api/endpoints";
+import { ApiError } from "@/lib/api/client";
 import type { Integration, IntegrationActor, IntegrationCategory, IntegrationProvider } from "@/lib/api/types";
 import { relShort } from "@/lib/format";
 import { qk, q, removeFromList, upsertInList } from "@/lib/queries";
@@ -25,7 +26,7 @@ import { atLeast, useRole } from "@/lib/session";
 import { cn } from "@/lib/cn";
 import { tone } from "@/lib/tones";
 
-const oauthErrors = ["oauth_state", "access_denied", "forbidden", "not_found", "provider_error", "sync_failed"] as const;
+const oauthErrors = ["oauth_state", "access_denied", "forbidden", "not_found", "provider_error", "client_refused", "sync_failed"] as const;
 type OAuthError = (typeof oauthErrors)[number];
 type Filter = "all" | IntegrationCategory;
 const filters: Filter[] = ["all", "issues", "docs", "chat", "crm", "payments", "files", "automation"];
@@ -37,8 +38,11 @@ function stateOf(x: Integration) {
   return { state: "failing" as const, key: "error" as const };
 }
 
-/** `appActor`: the product can act as the app on this instance, so the row offers to switch. */
-function ConnectedRow({ x, admin, appActor }: { x: Integration; admin: boolean; appActor: boolean }) {
+/**
+ * `appActor`: the product can act as the app on this instance, so the row offers to switch.
+ * `onOwnApp`: it signs in with the workspace's own app, and this asks for another.
+ */
+function ConnectedRow({ x, admin, appActor, onOwnApp }: { x: Integration; admin: boolean; appActor: boolean; onOwnApp?: () => void }) {
   const { t } = useTranslation("settingsDev");
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -80,10 +84,10 @@ function ConnectedRow({ x, admin, appActor }: { x: Integration; admin: boolean; 
     onError: (e) => toast.error(e, t("integrations.syncError")),
   });
   const signIn = useMutation({
-    mutationFn: async (actor?: IntegrationActor) => (isDesktop ? null : api.integrations.authorize(x.id, actor)),
+    mutationFn: async (actor?: IntegrationActor) => (isDesktop ? null : api.integrations.authorize(x.id, { actor })),
     // The desktop app signs in to the service from the browser (contracts/native.md).
     onSuccess: (r) => (r ? window.location.assign(r.authorize_url) : continueInBrowser("/settings/integrations")),
-    onError: (e) => toast.error(e),
+    onError: (e) => (onOwnApp && e instanceof ApiError && e.code === "own_app_required" ? onOwnApp() : toast.error(e)),
   });
   const remove = useMutation({
     mutationFn: () => api.integrations.remove(x.id),
@@ -167,6 +171,11 @@ function ConnectedRow({ x, admin, appActor }: { x: Integration; admin: boolean; 
                     {t("integrations.signInAgain")}
                   </MenuItem>
                 )}
+                {onOwnApp && !isDesktop && (
+                  <MenuItem icon={<KeyRound />} onSelect={onOwnApp}>
+                    {t("integrations.ownApp.change")}
+                  </MenuItem>
+                )}
                 {x.auth_type === "oauth" && (appActor || x.actor === "app") && (
                   <MenuItem
                     icon={x.actor === "app" ? <UserRound /> : <Bot />}
@@ -242,6 +251,8 @@ export default function Integrations() {
   const { data: catalog } = useQuery(q.integrationCatalog());
   const [filter, setFilter] = useState<Filter>("all");
   const [connecting, setConnecting] = useState<IntegrationProvider | "custom" | null>(null);
+  // The connection to sign in with another app of the workspace's own.
+  const [changingApp, setChangingApp] = useState<{ id: string; problem?: string } | null>(null);
   // Ticket panels are their own rows, not MCP servers; the catalog opens their dialog.
   const [addingPanel, setAddingPanel] = useState<PanelKind | null>(null);
   const handled = useRef(false);
@@ -250,15 +261,19 @@ export default function Integrations() {
     if (handled.current || (!search.connected && !search.error)) return;
     handled.current = true;
     if (search.connected) toast.success(t("integrations.connectedToast"));
+    else if (search.error === "client_refused" && search.id) setChangingApp({ id: search.id, problem: t("integrations.oauthErrors.client_refused") });
     else if (search.error)
       toast.error((oauthErrors as readonly string[]).includes(search.error) ? t(`integrations.oauthErrors.${search.error as OAuthError}`) : t("integrations.connectFailed"));
     void navigate({ to: "/settings/integrations", search: {}, replace: true });
-  }, [search.connected, search.error, navigate, t]);
+  }, [search.connected, search.error, search.id, navigate, t]);
 
   const rows = useMemo(() => {
     const rank = { error: 0, pending: 1, connected: 2 } as const;
     return [...(list ?? [])].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
   }, [list]);
+  const providerOf = (x?: Integration) => catalog?.find((p) => p.key === x?.provider);
+  const changing = rows.find((x) => x.id === changingApp?.id);
+  const changingProvider = providerOf(changing);
   const have = new Set(rows.map((x) => x.provider));
   const cards = (catalog ?? []).filter((p) => filter === "all" || p.category === filter);
   const present = new Set((catalog ?? []).map((p) => p.category));
@@ -283,7 +298,13 @@ export default function Integrations() {
           ) : (
             <MotionList>
               {rows.map((x) => (
-                <ConnectedRow key={x.id} x={x} admin={admin} appActor={!!catalog?.find((p) => p.key === x.provider)?.app_actor} />
+                <ConnectedRow
+                  key={x.id}
+                  x={x}
+                  admin={admin}
+                  appActor={!!providerOf(x)?.app_actor}
+                  onOwnApp={providerOf(x)?.own_app ? () => setChangingApp({ id: x.id }) : undefined}
+                />
               ))}
             </MotionList>
           )}
@@ -326,6 +347,9 @@ export default function Integrations() {
         </div>
       </section>
 
+      {admin && changing && changingProvider?.own_app && (
+        <ConnectDialog provider={changingProvider} again={changing} problem={changingApp?.problem} onClose={() => setChangingApp(null)} onConnected={() => setChangingApp(null)} />
+      )}
       {connecting && (
         <ConnectDialog
           provider={connecting === "custom" ? null : connecting}

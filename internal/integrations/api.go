@@ -182,7 +182,7 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 					Data []Provider `json:"data"`
 				}
 			}{}
-			out.Body.Data = catalog()
+			out.Body.Data = s.catalog()
 			return out, nil
 		})
 
@@ -224,6 +224,9 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 				Auth     string `json:"auth,omitempty" enum:"oauth,token,none" doc:"Custom servers only"`
 				Token    string `json:"token,omitempty" maxLength:"4096"`
 				Actor    string `json:"actor,omitempty" enum:"user,app" doc:"Providers with app_actor: act as the app (the default there) or as whoever signs in"`
+
+				ClientID     string `json:"client_id,omitempty" maxLength:"512" doc:"Providers with own_app: the client ID of the workspace's own app"`
+				ClientSecret string `json:"client_secret,omitempty" maxLength:"1024" doc:"Providers with own_app: that app's client secret"`
 			}
 		}) (*connectOutput, error) {
 			p, err := requireAdminUser(ctx, auth.ScopeSettingsWrite)
@@ -251,6 +254,11 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 				return nil, httpx.Validation("Unknown provider: " + clip(key, 40))
 			}
 			if x.Actor, err = chooseActor(key, b.Actor); err != nil {
+				return nil, err
+			}
+			prov, _ := provider(key)
+			own, err := readOwnClient(prov, b.ClientID, b.ClientSecret)
+			if err != nil {
 				return nil, err
 			}
 			if strings.TrimSpace(b.Name) != "" {
@@ -281,18 +289,13 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 				// The product's own sign-in; the client is stored once the sign-in succeeds.
 				client = s.appClient(x.Provider)
 			} else if x.AuthType == "oauth" {
-				asm, prm, scope, err := s.discover(ctx, x.URL)
+				client, err = s.signInClient(ctx, x, own)
 				if errors.Is(err, errNoAuthNeeded) {
 					x.AuthType = "none"
 				} else if err != nil {
-					return nil, remoteFailed("Couldn't start the sign-in: ", err)
-				} else if client, err = s.identify(ctx, x.Provider, asm); err != nil {
-					return nil, remoteFailed("", err)
-				} else {
-					client.Resource, client.Scope = canonicalResource(x.URL, prm), scope
-					if x.OAuthEnc, err = s.d.Box.SealJSON(client); err != nil {
-						return nil, httpx.Wrap(err)
-					}
+					return nil, err
+				} else if x.OAuthEnc, err = s.d.Box.SealJSON(client); err != nil {
+					return nil, httpx.Wrap(err)
 				}
 			}
 			if x.AuthType != "oauth" {
@@ -354,6 +357,9 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 			ID   string `path:"id"`
 			Body struct {
 				Actor string `json:"actor,omitempty" enum:"user,app" doc:"Providers with app_actor: who to act as from now on; the connection's own by default"`
+
+				ClientID     string `json:"client_id,omitempty" maxLength:"512" doc:"Providers with own_app: another app to sign in with from now on; the connection's own by default"`
+				ClientSecret string `json:"client_secret,omitempty" maxLength:"1024" doc:"Providers with own_app: that app's client secret"`
 			} `required:"false"`
 		}) (*connectOutput, error) {
 			p, err := requireAdminUser(ctx, auth.ScopeSettingsWrite)
@@ -371,11 +377,19 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 			if x.AuthType != "oauth" {
 				return nil, httpx.Validation("This integration signs in with a token. Update the token instead.")
 			}
+			prov, _ := provider(x.Provider)
+			own, err := readOwnClient(prov, in.Body.ClientID, in.Body.ClientSecret)
+			if err != nil {
+				return nil, err
+			}
+			if own == nil {
+				own = s.storedOwnClient(x)
+			}
 			want := in.Body.Actor
 			if want == "" {
 				// The connection's own, while the instance still has the app it needs.
 				want = x.Actor
-				if prov, _ := provider(x.Provider); want == "app" && !prov.AppActor {
+				if want == "app" && !prov.AppActor {
 					want = "user"
 				}
 			}
@@ -389,14 +403,12 @@ func (s *Service) registerRoutes(api huma.API, r chi.Router) {
 			if actor == "app" {
 				client = s.appClient(x.Provider)
 			} else {
-				asm, prm, scope, err := s.discover(ctx, x.URL)
-				if err != nil {
+				client, err = s.signInClient(ctx, x, own)
+				if errors.Is(err, errNoAuthNeeded) {
 					return nil, remoteFailed("Couldn't start the sign-in: ", err)
+				} else if err != nil {
+					return nil, err
 				}
-				if client, err = s.identify(ctx, x.Provider, asm); err != nil {
-					return nil, remoteFailed("", err)
-				}
-				client.Resource, client.Scope = canonicalResource(x.URL, prm), scope
 				sealed, err := s.d.Box.SealJSON(client)
 				if err != nil {
 					return nil, httpx.Wrap(err)
@@ -756,6 +768,10 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	t, err := s.exchange(ctx, c, code, string(verifier))
 	if err != nil {
 		s.d.Log.Warn("integration sign-in failed", "provider", x.Provider, "workspace_id", wid, "err", err.Error())
+		if errors.Is(err, errClientRefused) {
+			fail("client_refused")
+			return
+		}
 		fail("provider_error")
 		return
 	}

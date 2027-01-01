@@ -612,6 +612,7 @@
       "forbidden": "Integrace mohou připojovat pouze administrátoři.",
       "not_found": "Integrace byla během přihlašování odstraněna.",
       "provider_error": "Služba odmítla přihlášení. Zkuste to znovu.",
+      "client_refused": "Služba odmítla ID klienta nebo tajný klíč aplikace. Zkontrolujte obojí a zkuste to znovu.",
       "sync_failed": "Přihlášení proběhlo, ale nástroje serveru se nepodařilo načíst. Zkuste je znovu vyhledat."
     },
     "state": {
@@ -670,6 +671,16 @@
       "oauthHint": "Přihlásíte se ke službě {{name}} a vrátíte se sem. Přihlášení sdílí celý workspace.",
       "leaving": "Otevírání {{name}}…",
       "approval": "Ollie samostatně pouze vyhledává. Každá akce, která něco vytváří nebo mění, čeká na schválení osoby, která ji zadala."
+    },
+    "ownApp": {
+      "create": "Vytvořte aplikaci ve službě {{name}}",
+      "createHint": "{{name}} funguje jen s aplikací z vašeho vlastního workspace. Otevře se předvyplněná: vyberte svůj workspace a vytvořte aplikaci.",
+      "open": "Otevřít {{name}}",
+      "paste": "Vložte její ID klienta a tajný klíč",
+      "pasteHint": "Obojí zkopírujte ze stránky Basic Information nové aplikace.",
+      "reach": "Ollie může prohledávat veřejné kanály, nikdy soukromé kanály ani přímé zprávy, a jeho příspěvky nesou vaše jméno.",
+      "change": "Použít jinou aplikaci",
+      "changeTitle": "Změnit aplikaci {{name}}"
     },
     "actor": {
       "label": "Za koho Ollie jedná",

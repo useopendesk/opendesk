@@ -1203,7 +1203,7 @@ const sAgentTests = settingsPage("/ai/tests", "agentTests", () => import("./page
 const sIntegrations = createRoute({
   getParentRoute: () => settingsLayout,
   path: "/integrations",
-  validateSearch: (s: Record<string, unknown>): { connected?: string; error?: string } => ({ connected: str(s.connected), error: str(s.error) }),
+  validateSearch: (s: Record<string, unknown>): { connected?: string; error?: string; id?: string } => ({ connected: str(s.connected), error: str(s.error), id: str(s.id) }),
   loader: ({ context }) => {
     void context.queryClient.prefetchQuery(q.integrationCatalog());
     return context.queryClient.ensureQueryData(q.integrations());

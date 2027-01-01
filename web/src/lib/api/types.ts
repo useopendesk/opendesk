@@ -1342,9 +1342,13 @@ export type IntegrationProvider = {
   token_url?: string;
   /** The product can act as the app, not the person who signs in (an app the operator registered). */
   app_actor?: boolean;
+  /** The workspace signs in with an app of its own, made at `create_url` with its settings filled in. */
+  own_app?: { create_url: string };
   starters: IntegrationStarter[];
 };
 export type IntegrationActor = "user" | "app";
+/** The workspace's own app at a product (`own_app`). */
+export type IntegrationClient = { client_id: string; client_secret: string };
 export type IntegrationTool = {
   name: string;
   title: string;

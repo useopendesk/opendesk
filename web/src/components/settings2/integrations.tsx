@@ -18,7 +18,7 @@ import { Segmented } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { Integration, IntegrationActor, IntegrationProvider } from "@/lib/api/types";
+import type { Integration, IntegrationActor, IntegrationClient, IntegrationProvider } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { qk, upsertInList } from "@/lib/queries";
 import { tone, type Tone } from "@/lib/tones";
@@ -99,12 +99,72 @@ function validServer(v: string): string | null {
 
 type Auth = "oauth" | "token" | "none";
 
+/** The workspace's own app at the product: make it there, then paste its client ID and secret. */
+function OwnAppSteps({ name, createUrl, value, onChange }: { name: string; createUrl: string; value: IntegrationClient; onChange: (v: IntegrationClient) => void }) {
+  const { t } = useTranslation("settingsDev");
+  const step = "flex gap-3";
+  const mark = "mono mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-hover text-[11px] font-medium text-fg-2";
+  return (
+    <ol className="flex flex-col gap-4">
+      <li className={step}>
+        <span className={mark} aria-hidden>
+          1
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+          <div>
+            <div className="text-[13px] font-medium text-fg">{t("integrations.ownApp.create", { name })}</div>
+            <p className="mt-0.5 text-[12px] leading-[18px] text-fg-3">{t("integrations.ownApp.createHint", { name })}</p>
+          </div>
+          <Button asChild size="sm">
+            <a href={createUrl} target="_blank" rel="noopener noreferrer">
+              {t("integrations.ownApp.open", { name })}
+              <ArrowUpRight className="size-3.5" aria-hidden />
+            </a>
+          </Button>
+        </div>
+      </li>
+      <li className={step}>
+        <span className={mark} aria-hidden>
+          2
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div>
+            <div className="text-[13px] font-medium text-fg">{t("integrations.ownApp.paste")}</div>
+            <p className="mt-0.5 text-[12px] leading-[18px] text-fg-3">{t("integrations.ownApp.pasteHint")}</p>
+          </div>
+          <Field label={t("panels.clientId")}>
+            {(p) => <TextInput {...p} autoComplete="off" spellCheck={false} className="mono" value={value.client_id} onChange={(e) => onChange({ ...value, client_id: e.target.value })} />}
+          </Field>
+          <Field label={t("panels.clientSecret")} hint={t("integrations.connect.tokenHint")}>
+            {(p) => (
+              <TextInput {...p} type="password" autoComplete="off" spellCheck={false} className="mono" value={value.client_secret} onChange={(e) => onChange({ ...value, client_secret: e.target.value })} />
+            )}
+          </Field>
+        </div>
+      </li>
+    </ol>
+  );
+}
+
 /**
  * Connects a catalog product (`provider`) or any MCP server (`provider` null). The
  * service's sign-in leaves for its page and comes back to settings; a token or an
- * open server connects here.
+ * open server connects here. With `again`, that connection signs in with another app,
+ * and `problem` says why the last one was refused.
  */
-export function ConnectDialog({ provider, onClose, onConnected }: { provider: IntegrationProvider | null; onClose: () => void; onConnected: (x: Integration) => void }) {
+export function ConnectDialog({
+  provider,
+  again,
+  problem,
+  onClose,
+  onConnected,
+}: {
+  provider: IntegrationProvider | null;
+  again?: Integration;
+  problem?: string;
+  onClose: () => void;
+  onConnected: (x: Integration) => void;
+}) {
   const { t } = useTranslation("settingsDev");
   const { t: tShell } = useTranslation("shell");
   const qc = useQueryClient();
@@ -114,18 +174,23 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
   // Products with an app identity act as the app by default (contracts/integrations.md "Acting as the app").
   const [actor, setActor] = useState<IntegrationActor>("app");
   const [token, setToken] = useState("");
+  const [client, setClient] = useState<IntegrationClient>({ client_id: "", client_secret: "" });
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(problem ?? null);
   const custom = !provider;
+  const ownApp = isDesktop ? undefined : provider?.own_app;
+  const clientBody = ownApp && { client_id: client.client_id.trim(), client_secret: client.client_secret.trim() };
   const label = provider?.name ?? t("integrations.custom.name");
 
   const connect = useMutation({
-    mutationFn: () =>
-      api.integrations.create(
-        custom
-          ? { provider: "custom", url: url.trim(), auth, name: name.trim() || undefined, token: auth === "token" ? token.trim() : undefined }
-          : { provider: provider.key, token: auth === "token" ? token.trim() : undefined, actor: provider.app_actor ? actor : undefined },
-      ),
+    mutationFn: (): Promise<{ integration: Integration; authorize_url?: string }> =>
+      again
+        ? api.integrations.authorize(again.id, clientBody)
+        : api.integrations.create(
+            custom
+              ? { provider: "custom", url: url.trim(), auth, name: name.trim() || undefined, token: auth === "token" ? token.trim() : undefined }
+              : { provider: provider.key, token: auth === "token" ? token.trim() : undefined, actor: provider.app_actor ? actor : undefined, ...clientBody },
+          ),
     onSuccess: (r) => {
       upsertInList(qc, qk.integrations, r.integration, { prepend: true });
       if (r.authorize_url) {
@@ -151,6 +216,7 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
       if (ue) return;
     }
     if (auth === "token" && !token.trim()) return setError(t("integrations.connect.tokenRequired"));
+    if (clientBody && (!clientBody.client_id || !clientBody.client_secret)) return setError(t("panels.appRequired"));
     connect.mutate();
   };
 
@@ -160,7 +226,7 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
       open
       size="md"
       onOpenChange={(o) => !o && onClose()}
-      title={custom ? t("integrations.custom.title") : t("integrations.connect.title", { name: label })}
+      title={custom ? t("integrations.custom.title") : t(again ? "integrations.ownApp.changeTitle" : "integrations.connect.title", { name: label })}
       description={custom ? t("integrations.custom.description") : provider.description}
       footer={
         <>
@@ -266,13 +332,17 @@ export function ConnectDialog({ provider, onClose, onConnected }: { provider: In
             </div>
           </div>
         )}
+        {ownApp && <OwnAppSteps name={label} createUrl={ownApp.create_url} value={client} onChange={setClient} />}
         {auth === "oauth" && isDesktop && <InBrowserNote name={custom ? t("integrations.custom.server") : label} />}
         {auth === "oauth" && !isDesktop && (
           <p className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-[12.5px] leading-[18px] text-fg-2">
             {leaving ? t("integrations.connect.leaving", { name: label }) : t("integrations.connect.oauthHint", { name: custom ? t("integrations.custom.server") : label })}
           </p>
         )}
-        <p className="text-[12px] leading-[18px] text-fg-3">{t("integrations.connect.approval")}</p>
+        <p className="text-[12px] leading-[18px] text-fg-3">
+          {ownApp && `${t("integrations.ownApp.reach")} `}
+          {t("integrations.connect.approval")}
+        </p>
       </form>
     </Dialog>
   );

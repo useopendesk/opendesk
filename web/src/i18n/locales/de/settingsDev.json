@@ -591,6 +591,7 @@
       "forbidden": "Nur Admins können Integrationen verbinden.",
       "not_found": "Diese Integration wurde entfernt, während du dich angemeldet hast.",
       "provider_error": "Der Dienst hat die Anmeldung abgelehnt. Versuch es noch einmal.",
+      "client_refused": "Der Dienst hat die Client-ID oder das Client-Secret der App abgelehnt. Prüf beide und versuch es noch einmal.",
       "sync_failed": "Angemeldet, aber die Tools des Servers konnten nicht geladen werden. Such noch einmal nach Tools."
     },
     "state": {
@@ -645,6 +646,16 @@
       "oauthHint": "Du meldest dich bei {{name}} an und kommst dann hierher zurück. Die Anmeldung gilt für den ganzen Workspace.",
       "leaving": "{{name}} wird geöffnet…",
       "approval": "Ollie schlägt selbstständig nur nach. Alles, was etwas erstellt oder ändert, wartet auf die Zustimmung der Person, die gefragt hat."
+    },
+    "ownApp": {
+      "create": "App in {{name}} erstellen",
+      "createHint": "{{name}} funktioniert nur mit einer App aus deinem eigenen Workspace. Es öffnet sich fertig ausgefüllt: Wähl deinen Workspace und erstell die App.",
+      "open": "{{name}} öffnen",
+      "paste": "Client-ID und Client-Secret einfügen",
+      "pasteHint": "Kopier beide von der Seite „Basic Information“ der neuen App.",
+      "reach": "Ollie kann öffentliche Kanäle durchsuchen, nie private Kanäle oder Direktnachrichten, und was es postet, erscheint unter deinem Namen.",
+      "change": "Andere App verwenden",
+      "changeTitle": "{{name}}-App ändern"
     },
     "actor": {
       "label": "Als wer Ollie handelt",

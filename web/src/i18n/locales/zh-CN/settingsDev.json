@@ -588,6 +588,7 @@
       "forbidden": "只有管理员可以连接集成。",
       "not_found": "该集成在你登录期间已被移除。",
       "provider_error": "该服务拒绝了登录。请重试。",
+      "client_refused": "该服务拒绝了应用的客户端 ID 或密钥。请检查后重试。",
       "sync_failed": "已登录，但无法加载服务器上的工具。请再次尝试检查新工具。"
     },
     "state": {
@@ -640,6 +641,16 @@
       "oauthHint": "你会登录 {{name}}，然后回到这里。该登录在整个工作区共享。",
       "leaving": "正在打开 {{name}}…",
       "approval": "Ollie 只会自行查询信息。任何创建或修改内容的操作，都要等提出请求的人批准后才执行。"
+    },
+    "ownApp": {
+      "create": "在 {{name}} 中创建应用",
+      "createHint": "{{name}} 只支持你自己工作区中的应用。打开的页面已填好所有内容：选择你的工作区，然后创建应用。",
+      "open": "打开 {{name}}",
+      "paste": "粘贴客户端 ID 和密钥",
+      "pasteHint": "两者都可从新应用的 Basic Information 页面复制。",
+      "reach": "Ollie 可以搜索公开频道，但绝不会搜索私人频道或私信，它发布的内容会显示你的名字。",
+      "change": "使用其他应用",
+      "changeTitle": "更换 {{name}} 应用"
     },
     "actor": {
       "label": "Ollie 以谁的身份操作",

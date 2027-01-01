@@ -599,6 +599,7 @@
       "forbidden": "Seuls les administrateurs peuvent connecter des intégrations.",
       "not_found": "Cette intégration a été retirée pendant votre connexion.",
       "provider_error": "Le service a refusé la connexion. Réessayez.",
+      "client_refused": "Le service a refusé l’ID client ou le secret de l’application. Vérifiez les deux et réessayez.",
       "sync_failed": "Connexion réussie, mais les outils du serveur n’ont pas pu être chargés. Relancez la recherche d’outils."
     },
     "state": {
@@ -655,6 +656,16 @@
       "oauthHint": "Vous vous connecterez à {{name}}, puis reviendrez ici. La connexion est partagée par l’espace de travail.",
       "leaving": "Ouverture de {{name}}…",
       "approval": "Ollie recherche uniquement des informations de sa propre initiative. Toute création ou modification attend l’approbation de la personne qui l’a demandée."
+    },
+    "ownApp": {
+      "create": "Créez l’application dans {{name}}",
+      "createHint": "{{name}} ne fonctionne qu’avec une application de votre propre espace de travail. La page s’ouvre déjà remplie : choisissez votre espace de travail, puis créez l’application.",
+      "open": "Ouvrir {{name}}",
+      "paste": "Collez son ID client et son secret",
+      "pasteHint": "Copiez les deux depuis la page Basic Information de la nouvelle application.",
+      "reach": "Ollie peut chercher dans les canaux publics, jamais dans les canaux privés ni les messages directs, et ce qu’il publie apparaît sous votre nom.",
+      "change": "Utiliser une autre application",
+      "changeTitle": "Changer l’application {{name}}"
     },
     "actor": {
       "label": "Au nom de qui Ollie agit",
