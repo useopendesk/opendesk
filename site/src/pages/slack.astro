@@ -1,0 +1,109 @@
+---
+/*
+ * The landing page for opendesk in the Slack Marketplace. Slack asks for what the app does,
+ * how to install and use it, a note about AI mistakes, and links to privacy and support
+ * (docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements).
+ * The permissions match slackScopes in internal/integrations/slack.go.
+ */
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon.astro';
+import SectionHead from '../components/SectionHead.astro';
+import PageHero from '../components/PageHero.astro';
+import Faq from '../components/Faq.astro';
+import { EMAIL, LINKS } from '../lib/site';
+import type { IconName } from '../lib/icons';
+
+const GUIDE = `${LINKS.docs}/guides/integrations/#slack`;
+
+const uses: [IconName, string, string][] = [
+  ['search', 'Find the answer in Slack', 'Ask Ollie about a ticket, and it searches your public channels for what your team already said about it.'],
+  ['chat', 'Ask your team for help', 'Ollie writes a short summary of the ticket for the right channel. It is posted once you approve it.'],
+  ['users', 'Find the right person', 'Ollie looks up who works on something, so you know who to ask.'],
+];
+
+const steps: [string, string][] = [
+  ['Open Integrations', 'Sign in to opendesk, or start free. An admin opens Settings, then Integrations, and clicks Connect on the Slack card.'],
+  ['Follow the steps and sign in to Slack', 'opendesk shows you each step. Slack then lists what opendesk asks for, and you allow it.'],
+  ['Ask Ollie', 'Back in opendesk, Slack shows as connected. Open a ticket and ask Ollie, or click Ask the team in Slack.'],
+];
+
+const permissions: [string, string][] = [
+  ['Search and read public channels', 'To find what your team said about a customer’s problem.'],
+  ['See the list of channels', 'To pick the right channel for a question.'],
+  ['See people’s names and profiles', 'To find a teammate, and to show who wrote a message.'],
+  ['Send messages', 'To post what you approved. It shows the name of the person who connected Slack.'],
+];
+
+const faq = [
+  { q: 'Can opendesk read private channels or direct messages?', a: 'No. opendesk never asks Slack for private channels, group messages or direct messages.' },
+  { q: 'Does Ollie post by itself?', a: 'Not unless you allow it. Every message waits until someone approves it. An admin can let a tool run without asking, and can turn any tool off.' },
+  { q: 'Who can use the connection?', a: 'Everyone in your opendesk workspace who answers tickets, through Ollie. An admin connects Slack once for the whole team.' },
+  { q: 'Is Slack data used to train AI?', a: 'No, not by us and not by our AI providers. What Ollie finds in Slack is sent to the AI provider only to answer you.' },
+  { q: 'How do I remove it?', a: 'In opendesk, open Settings, then Integrations, and choose Disconnect in the Slack menu. That deletes the sign-in. You can also remove the app in Slack.' },
+];
+---
+<Layout
+  title="opendesk for Slack"
+  description="Connect Slack to opendesk, the open-source helpdesk. Ollie, its AI assistant, finds answers in your public channels and asks your team for help, with your approval."
+  cta={{ painting: 'rust-valley' }}
+>
+  <PageHero label="opendesk for Slack" title="Your team’s answers, on the ticket."
+    body="opendesk is a helpdesk for customer email and chat. Connect Slack, and Ollie, its AI assistant, finds answers in your public channels and asks your team for help.">
+    <div class="flex flex-col items-center justify-center gap-3 sm:flex-row">
+      <a href={`${LINKS.app}/settings/integrations`} class="btn btn-lg btn-primary"><img src="/integrations/slack.svg" alt="" width="16" height="16" />Connect Slack</a>
+      <a href={GUIDE} class="btn btn-lg btn-ghost">Read the guide<Icon name="arrowRight" size={15} /></a>
+    </div>
+    <p class="mt-4 text-[14px] text-body">New to opendesk? <a href={LINKS.signup} class="text-fg underline underline-offset-4">Start free</a>, then connect Slack.</p>
+  </PageHero>
+
+  <section class="page-width pt-20 md:pt-28">
+    <SectionHead label="What it does" title="Ask once, without leaving the ticket." body="You ask in opendesk. Ollie looks in Slack and answers beside the ticket." />
+    <div class="mt-10 grid gap-4 md:grid-cols-3">
+      {uses.map(([icon, title, body]) => (
+        <div class="rounded-2xl bg-raised p-6 ring-1 ring-line">
+          <Icon name={icon} size={18} class="text-muted" />
+          <h3 class="mt-4 font-semibold tracking-tight">{title}</h3>
+          <p class="mt-2 text-[15px] leading-relaxed text-muted">{body}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="page-width pt-20 md:pt-28" id="install">
+    <SectionHead label="Set it up" title="Connect it in a few minutes." body="You need to be an admin of your opendesk workspace, and allowed to add apps in Slack." href={GUIDE} />
+    <ol class="mt-10 grid gap-4 md:grid-cols-3">
+      {steps.map(([title, body], i) => (
+        <li class="rounded-2xl bg-surface p-6">
+          <span class="font-mono text-[11.5px] text-muted">{String(i + 1).padStart(2, '0')}</span>
+          <h3 class="mt-4 font-semibold tracking-tight">{title}</h3>
+          <p class="mt-2 text-[15px] leading-relaxed text-muted">{body}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section class="page-width pt-20 md:pt-28" id="permissions">
+    <SectionHead label="Permissions" title="Only what Ollie needs." body="Public channels only. opendesk never asks for private channels or direct messages." />
+    <dl class="mt-10 divide-y divide-line rounded-2xl bg-raised px-6 ring-1 ring-line">
+      {permissions.map(([what, why]) => (
+        <div class="grid gap-1 py-4 text-[15px] sm:grid-cols-[1fr_1.4fr] sm:gap-6">
+          <dt class="font-medium">{what}</dt>
+          <dd class="text-muted">{why}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="mt-6 flex max-w-[70ch] items-start gap-3 text-[15px] leading-relaxed text-body" id="ai">
+      <Icon name="sparkles" size={17} class="mt-1 shrink-0 text-muted" />
+      <span>Ollie uses AI, and AI can make mistakes. Check what it found before you rely on it, and read a message before you approve it.</span>
+    </p>
+  </section>
+
+  <section class="page-width pb-20 pt-20 md:pb-28 md:pt-28" id="questions">
+    <SectionHead label="Questions" title="Good to know." />
+    <Faq items={faq} class="mt-10" />
+    <p class="mt-8 text-[15px] text-muted">
+      Need help? Write to <a href={`mailto:${EMAIL}`} class="text-fg underline underline-offset-4">{EMAIL}</a> or see <a href="/contact/" class="text-fg underline underline-offset-4">contact</a>.
+      How we handle Slack data is in our <a href="/privacy/#slack" class="text-fg underline underline-offset-4">privacy policy</a>.
+    </p>
+  </section>
+</Layout>

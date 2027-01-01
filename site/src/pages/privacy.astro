@@ -18,6 +18,7 @@ const toc = [
   { id: 'ai', label: 'AI features' },
   { id: 'google', label: 'Google user data' },
   { id: 'microsoft', label: 'Microsoft user data' },
+  { id: 'slack', label: 'Slack user data' },
   { id: 'legal-bases', label: 'Legal bases' },
   { id: 'sharing', label: 'Sharing' },
   { id: 'transfers', label: 'International transfers' },
@@ -31,7 +32,7 @@ const toc = [
   { id: 'contact', label: 'Contact' },
 ];
 ---
-<Legal title="Privacy policy" description="How opendesk collects, uses, shares, keeps and deletes personal data, including data from Google and Microsoft accounts you connect, and the rights you have." updated="October 19, 2026" toc={toc} email={EMAIL}>
+<Legal title="Privacy policy" description="How opendesk collects, uses, shares, keeps and deletes personal data, including data from Google and Microsoft accounts you connect, and the rights you have." updated="January 2, 2027" toc={toc} email={EMAIL}>
   <p>This policy explains what personal data opendesk collects, why, who we share it with, how long we keep it and how to have it deleted. We have tried to write it plainly. If anything is unclear, write to <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.</p>
 
   <h2 id="who-we-are">Who we are</h2>
@@ -108,6 +109,17 @@ const toc = [
 
   <h2 id="microsoft">Microsoft user data</h2>
   <p>The same rules apply when you sign in with Microsoft or connect a Microsoft 365 or Outlook mailbox: we receive your name, email address and account identifier to sign you in. For a send-only mailbox, we use only the permission to send email from the account you connect, and its email address, to send the replies your team writes; we do not read the mailbox's contents through Microsoft. On the Pro and Premium plans, a support mailbox connected to read its inbox directly uses <code>Mail.ReadWrite</code> and <code>Mail.Send</code> to read new inbox email into tickets, send replies, and mark, categorize and archive those emails as the workspace's settings say. A Collab mail account uses <code>Mail.ReadWrite</code>, <code>Mail.Send</code> and <code>MailboxSettings.ReadWrite</code> to read and sync the account's email and folders both ways, send and save drafts, and read and change its automatic replies and categories when the member edits them. A private Collab account is visible only to the member who connected it, and Collab email is never sent to AI providers. Email is never deleted for good, except a draft written in opendesk that the member discards. Tokens are encrypted, data is not used for advertising or to train AI models, and you can disconnect at any time in opendesk or from your Microsoft account.</p>
+
+  <h2 id="slack">Slack user data</h2>
+  <p>An admin of a workspace can connect Slack, so that Ollie, our AI assistant, can use it for the people who answer tickets there.</p>
+  <ul>
+    <li><strong>What we can access.</strong> Messages in public channels, the list of channels, and people's names and profiles, and we can send messages. We never ask for private channels, group messages or direct messages.</li>
+    <li><strong>How we use it.</strong> Ollie searches or reads Slack to answer a question about a ticket, to draft a reply, or to run a procedure or automation your workspace set up. It sends a message only after someone approves it, unless an admin lets it send without asking.</li>
+    <li><strong>AI.</strong> What Ollie finds in Slack is sent to our AI provider to produce that answer, as described under <a href="#ai">AI features</a>. It is never used to train AI models, by us or by our AI providers.</li>
+    <li><strong>What we keep.</strong> We do not copy your Slack workspace. What Ollie looked up stays with the Ollie conversation or procedure it was for, and what it wrote from it stays in the ticket. They are kept until the conversation, the ticket or the workspace is deleted. The Slack sign-in, and the client ID and secret of your own Slack app if you connect with one, are encrypted with AES-GCM before they are stored.</li>
+    <li><strong>Who sees it.</strong> Members of your opendesk workspace, and the service providers that run the Service for us.</li>
+    <li><strong>Revoking access.</strong> Disconnect Slack in opendesk under Settings, Integrations, which deletes the stored sign-in, or remove the app in Slack. To have data deleted, or to get a copy of it, write to {EMAIL}.</li>
+  </ul>
 
   <h2 id="legal-bases">Legal bases</h2>
   <p>Where the GDPR or UK GDPR applies, we rely on:</p>
