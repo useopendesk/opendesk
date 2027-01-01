@@ -359,6 +359,7 @@ function Home({ c }: { c: Controller }) {
               </a>
             </div>
           )}
+          {c.canSignOut() && <SignOut c={c} s={s} />}
         </div>
       </div>
       <a class="foot" href="https://opendesk.sh" target="_blank" rel="noopener noreferrer">
@@ -729,6 +730,76 @@ function Capture({ c }: { c: Controller }) {
         {busy ? t("saving") : t("continue")}
       </button>
     </form>
+  );
+}
+
+// ── Sign out ─────────────────────────────────────────────────────────────────
+
+/**
+ * The visitor's own sign out, under the home screen: one line with the address they chat as,
+ * then a confirmation in place (never a native dialog), since their conversations leave this
+ * browser. Escape or Cancel steps back.
+ */
+function SignOut({ c, s }: { c: Controller; s: State }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const askRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasAsking = useRef(false);
+  useEffect(() => {
+    if (asking) {
+      confirmRef.current?.focus({ preventScroll: true });
+      askRef.current?.scrollIntoView({ block: "nearest" });
+    } else if (wasAsking.current) openRef.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
+  const v = s.session?.verification;
+  const email = s.session?.contact?.email ?? (v?.status === "unverified" ? v.email : null) ?? null;
+  if (!asking)
+    return (
+      <div class="signout">
+        {email && (
+          <span class="signout-who" dir="auto">
+            {t("signedInAs", { email })}
+          </span>
+        )}
+        <button ref={openRef} type="button" class="signout-open" onClick={() => setAsking(true)}>
+          {t("signOut")}
+        </button>
+      </div>
+    );
+  const go = async () => {
+    setBusy(true);
+    await c.signOut();
+  };
+  return (
+    <div
+      ref={askRef}
+      class="card signout-ask"
+      role="group"
+      aria-labelledby="od-signout-q"
+      data-testid="signout-confirm"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !busy) {
+          e.stopPropagation();
+          setAsking(false);
+        }
+      }}
+    >
+      <p id="od-signout-q" dir="auto">
+        {t("signOutConfirm")}
+        {email ? ` ${t("signOutReplies", { email })}` : ""}
+      </p>
+      <div class="signout-row">
+        <button type="button" class="btn ghost" disabled={busy} onClick={() => setAsking(false)}>
+          {t("cancel")}
+        </button>
+        <button ref={confirmRef} type="button" class="btn solid" disabled={busy} aria-busy={busy ? "true" : undefined} onClick={() => void go()}>
+          {t("signOut")}
+        </button>
+      </div>
+    </div>
   );
 }
 

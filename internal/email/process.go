@@ -125,7 +125,7 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	}
 	self := m.addresses()
 	null := nullSender(envFrom, pm)
-	reason := noiseReason(pm, self, m.Email, null)
+	reason := noiseReason(pm, self, null)
 	// A trusted contact form marks its mail as generated or bulk; it is still a visitor
 	// writing in. An autoresponder through the form stays noise.
 	if (reason == "auto_submitted" || reason == "precedence") && formSenderTrusted(m.TrustedFormSenders, pm.FromAddr) && !autoresponse(pm, null) {
@@ -152,7 +152,20 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if loop {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "loop")
 	}
+	// The DMARC verdict a trusted receiving server reported. It is read before the sender,
+	// since only a group's copy that passed authentication can name its writer. A chain
+	// verified here (forwardedVerified, below) does not name one.
+	trusted := s.trustedAuthserv(m, via)
+	verdict := dmarcVerdict(raw, trusted)
 	sender, senderName := pm.sender()
+	// A copy one of the mailbox's own groups passed on under its name, whose mail passed
+	// sender authentication, is the writer's mail: only the group can name the writer.
+	grouped := false
+	if verdict == authPass {
+		if a, n := groupSender(pm, self, own); a != "" {
+			sender, senderName, grouped = a, n, true
+		}
+	}
 	if !validAddress(sender) {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "no_sender")
 	}
@@ -173,8 +186,6 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	// ticket. A failure the receiving server took no action on, as the From domain's own
 	// policy asks (p=none), is unverified and not held, unless the mail claims one of the
 	// workspace's own addresses or domains.
-	trusted := s.trustedAuthserv(m, via)
-	verdict := dmarcVerdict(raw, trusted)
 	if verdict == authFail && s.forwardedVerified(ctx, raw, trusted) {
 		verdict = authPass
 	}
@@ -231,6 +242,11 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if err != nil {
 		return err
 	}
+	if !dup && taken {
+		if dup, err = s.groupTwin(ctx, wid, pm, sender, grouped, self, own); err != nil {
+			return err
+		}
+	}
 	if dup {
 		return s.markInbound(ctx, wid, inboundID, "ignored", "duplicate")
 	}
@@ -253,7 +269,7 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	// addresses never reply to each other) or mail that failed authentication, held or
 	// not. A trusted form's mail is machine-sent by design and written for a person, so
 	// only an autoresponder or a loop marker stops an answer to its visitor.
-	automatic := automaticMail(pm, m.Email, null)
+	automatic := automaticMail(pm, self, null)
 	if formSender != "" {
 		automatic = autoresponse(pm, null)
 	}
@@ -445,6 +461,38 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 		return err
 	}
 	return nil
+}
+
+// groupTwin reports that pm was already taken in from sender by the other route: once
+// passed on by the mailbox's group and once sent straight to the mailbox. The group
+// rewrites From and may add a footer, so the two are told to be one message by their
+// Message-ID, writer and Date. Two copies that came the same way are compared by their
+// content alone (seenBefore): a sender may use one Message-ID for different messages.
+func (s *service) groupTwin(ctx context.Context, wid uuid.UUID, pm *parsedMail, sender string, grouped bool, self, own []string) (bool, error) {
+	var key string
+	err := s.d.DB.Pool.QueryRow(ctx, `SELECT ie.raw_storage_key FROM messages ms
+		JOIN inbound_emails ie ON ie.id = ms.inbound_email_id AND ie.workspace_id = ms.workspace_id
+		WHERE ms.workspace_id = $1 AND ms.email_message_id = $2 AND ms.direction = 'inbound' AND lower(ms.from_email) = lower($3)
+			AND ie.raw_storage_key <> ''`, wid, pm.MessageID, sender).Scan(&key)
+	if db.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	raw, err := s.readObject(ctx, key, maxRawBytes)
+	if errors.Is(err, storage.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	first, err := parseMail(raw)
+	if err != nil {
+		return false, nil
+	}
+	writer, _ := groupSender(first, self, own)
+	return (writer != "") != grouped && pm.header("Date") != "" && pm.header("Date") == first.header("Date"), nil
 }
 
 // seenBefore reports whether an inbound message was already taken in: the same message

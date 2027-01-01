@@ -717,6 +717,61 @@ export class Controller {
     this.emit("message", { conversation_id: tid, body: m.body_text, from: who });
   }
 
+  /**
+   * Whether the visitor can sign out from the widget: they have a contact (they wrote, or left
+   * their details) and the host page did not sign them in with `user_id`. A page that did signs
+   * them out itself, with `opendesk("shutdown")`.
+   */
+  canSignOut(): boolean {
+    const { session, preview } = this.s;
+    return !preview && !!session?.contact && !this.identity.user_id;
+  }
+
+  /**
+   * The visitor signs out from the home screen (a shared computer, say): their session ends on
+   * the server, so the token stops working wherever a copy of it survives, this browser forgets
+   * it, and the widget starts over as a new visitor. Their conversations stay with the team, and
+   * replies still reach them by email when they left an address.
+   */
+  async signOut() {
+    if (!this.canSignOut()) return;
+    this.stop();
+    try {
+      await this.api.endSession();
+    } catch {
+      /* the token is forgotten here either way */
+    }
+    this.remember(null);
+    this.api.visitorToken = null;
+    this.identity = { ...this.identity, email: undefined, name: undefined };
+    this.verifyWhenContact = false;
+    this.set({
+      view: "home",
+      session: null,
+      active: null,
+      topic: null,
+      queued: null,
+      conversations: [],
+      messages: {},
+      typing: {},
+      unread: 0,
+      teaser: null,
+      handoff: {},
+      awaiting: {},
+      live: { replies: {}, closed: [] },
+      swapped: {},
+      ratings: {},
+      actions: {},
+      verify: { busy: false, note: null, verifiedNow: false, closed: false, merged: null },
+    });
+    this.announce(t("signedOut"));
+    try {
+      await this.startSession();
+    } catch (e) {
+      this.set({ error: e instanceof Error ? e.message : t("unavailable") });
+    }
+  }
+
   shutdown() {
     this.stop();
     // The host page signed its user out: end the session on the server too, so the
