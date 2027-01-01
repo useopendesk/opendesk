@@ -143,3 +143,13 @@ it("shows a teammate writing, then the saved draft author in both list layouts",
     expect(host.textContent).toContain("Draft by Bea");
   }
 });
+
+it("opens an AI draft that needs a check instead of offering to send it, and says why", async () => {
+  thread.ai_draft!.needs_check = "the attached file could not be read";
+  const { onDraft } = await render();
+  expect(strip().textContent).toContain("Check before sending: the attached file could not be read");
+  expect(button("Send")).toBeUndefined();
+  expect(button("Discard")).toBeDefined();
+  await act(async () => button("Review").click());
+  expect(onDraft).toHaveBeenCalledWith(thread, "edit");
+});

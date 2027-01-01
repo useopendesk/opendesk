@@ -1661,3 +1661,38 @@ func TestSyncFollowsTheSourcesRequester(t *testing.T) {
 		}
 	}
 }
+
+// A person's company is found by any of its domains, and a person without one joins the company
+// that has their address's domain. A public email provider is no company's domain.
+func TestImportFindsCompaniesByAnyDomain(t *testing.T) {
+	e := newEnv(t)
+	e.Exec(`WITH c AS (INSERT INTO companies (workspace_id, name, domain) VALUES ($1, 'Acme', 'acme.test') RETURNING id)
+		INSERT INTO company_domains (workspace_id, company_id, domain) SELECT $1, id, 'acme.example' FROM c`, e.ws.ID)
+	e.Exec(`INSERT INTO contacts (workspace_id, email, name) VALUES ($1, 'old@acme.example', 'Old')`, e.ws.ID)
+	people := []*source.Person{
+		{ID: "p1", Email: "a@elsewhere.test", Name: "A", Company: "Acme Incorporated", Domain: "acme.example"}, // the extra domain
+		{ID: "p2", Email: "b@acme.example", Name: "B"},                                                         // the address
+		{ID: "p3", Email: "c@acme.example", Name: "C", Company: "Partner"},                                     // the source's company wins
+		{ID: "p4", Email: "d@gmail.com", Name: "D", Company: "Mail shop", Domain: "gmail.com"},
+		{ID: "p5", Email: "old@acme.example", Name: "Old"}, // there already
+	}
+	e.f.articles, e.f.tickets = nil, nil
+	for i, p := range people {
+		id := strconv.Itoa(300 + i)
+		e.f.tickets = append(e.f.tickets, source.Ticket{ID: id, Ref: "#" + id, Subject: "Hi", Status: "open", Requester: p, CreatedAt: base, UpdatedAt: base, Loaded: true,
+			Messages: []source.Message{{ID: id + "-1", Author: *p, Text: "Hi", CreatedAt: base}}})
+	}
+	x := e.start(t, e.zendeskBody())
+	if done := e.drive(t, x.ID); done.Status != StatusCompleted || done.Counts.Failed != 0 || done.Counts.Tickets != len(people) {
+		t.Fatalf("status %s counts %+v problems %+v", done.Status, done.Counts, done.Problems)
+	}
+	for email, want := range map[string]string{"a@elsewhere.test": "Acme acme.test", "b@acme.example": "Acme acme.test", "c@acme.example": "Partner ",
+		"d@gmail.com": "Mail shop ", "old@acme.example": ""} {
+		var got string
+		e.Scalar(`SELECT COALESCE(co.name || ' ' || co.domain, '') FROM contacts c LEFT JOIN companies co ON co.id = c.company_id
+			WHERE c.workspace_id = $1 AND c.email = $2`, &got, e.ws.ID, email)
+		if got != want {
+			t.Errorf("%s is in %q, want %q", email, got, want)
+		}
+	}
+}

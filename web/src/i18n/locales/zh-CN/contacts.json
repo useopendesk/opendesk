@@ -62,7 +62,7 @@
     "phone": "电话",
     "company": "公司",
     "domain": "域名",
-    "domainHint": "使用此邮箱域名的联系人可以匹配到该公司。",
+    "domainHint": "使用此域名邮箱地址的新联系人会归入该公司。聊天访客除外，因为任何人都可以在聊天中输入任意地址。",
     "notes": "备注",
     "notesHint": "来自该联系人的每个工单中，你的团队都能看到这些备注。",
     "externalId": "外部 ID",
@@ -85,6 +85,16 @@
     "removeLabel": "移除 {{email}}",
     "primaryTitle": "设为主地址？",
     "primaryBody": "{{email}} 将成为该联系人的邮箱，{{old}} 保留为其他地址。之后登录客户门户将使用 {{email}}。"
+  },
+  "domains": {
+    "label": "域名",
+    "hint": "使用这些域名邮箱地址的新联系人会归入该公司。聊天访客除外，因为任何人都可以在聊天中输入任意地址。",
+    "add": "添加域名",
+    "primary": "主域名",
+    "makePrimary": "设为主域名",
+    "remove": "移除",
+    "removeLabel": "移除 {{domain}}",
+    "others": "其他域名"
   },
   "merge": {
     "title": "把 {{name}} 合并到其他联系人",

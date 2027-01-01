@@ -374,6 +374,7 @@ func (g *gen) seedCompanies(ctx context.Context) error {
 		rows, err := tx.Query(ctx, `INSERT INTO companies (id, workspace_id, name, domain, notes, created_at, updated_at, avatar_retry_at, avatar_checked_at)
 			SELECT u.id, $1, u.name, u.domain, u.notes, u.created_at, u.created_at, NULL, now()
 			FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::timestamptz[]) AS u(id, name, domain, notes, created_at)
+			WHERE NOT EXISTS (SELECT 1 FROM company_domains x WHERE x.workspace_id = $1 AND x.domain = u.domain)
 			ON CONFLICT DO NOTHING RETURNING id`, g.wid, idList, nameList, domainList, noteList, created)
 		if err != nil {
 			return fmt.Errorf("add companies: %w", err)

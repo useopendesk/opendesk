@@ -79,7 +79,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { AIDraftFeedbackDialog, UnusedAIDraft } from "./AIDraftFeedback";
 import { AccountDot, LabelPill } from "./bits";
 import { CommentBar, Comments, Count, type CommentBarHandle } from "./Comments";
-import { DraftRow } from "./DraftRow";
+import { CheckFirst, DraftRow } from "./DraftRow";
 import { FollowUpNotice } from "./FollowUps";
 import { mailTypingKey, useRealtime } from "@/lib/realtime/store";
 import { draftFromMessage, MailComposer, startDraft, unsentAnswers, useMessageQuote, type MailComposerHandle } from "./MailComposer";
@@ -963,6 +963,8 @@ export const ThreadView = forwardRef<ThreadViewHandle, ThreadViewProps>(function
           {/* Keep the draft and its selection mounted while writing a comment. */}
           {canAct && composing && (
             <div className="flex min-h-0 flex-col" hidden={commentMode}>
+              {/* As it was when the draft was opened: saving it clears the reason, and it still has to be read. */}
+              {editing?.ai_draft?.needs_check && <CheckFirst reason={editing.ai_draft.needs_check} className="mb-2 shrink-0 rounded-md bg-tone-amber-soft px-2.5 py-1.5" />}
               {editing ? (
                 <MailComposer
                   ref={composerRef}

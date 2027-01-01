@@ -134,6 +134,20 @@ function QuickButton({ label, shortcut, onClick, children }: { label: string; sh
   );
 }
 
+/**
+ * A row's labels, team and brand, in the room the subject beside them leaves: one that doesn't
+ * fit wraps out of sight instead of lying over what comes after it.
+ */
+function FittingChips({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={cn("flex h-5 min-w-0 flex-1 basis-0 flex-wrap content-start items-center gap-x-1.5 overflow-hidden has-[>:only-child]:hidden", className)}>
+      {/* Holds the first line, so that even the first chip can wrap. */}
+      <span aria-hidden className="-me-1.5 h-5 w-0" />
+      {children}
+    </span>
+  );
+}
+
 const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
   { ticket: t, active, focused, selected, selecting, compact, hideAssignee, oneStatus, fresh, href, onOpen, onToggle, onHover, onQuick },
   ref,
@@ -244,7 +258,6 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
       {t.received_at}
     </span>
   ) : null;
-  const chips = <TicketTeamChips t={t} ctx={teams} />;
 
   const channel = t.channel === "chat" ? (
     <LiveChatBadge urgent={urgent} handedOff={wait?.handedOff} bot={bot} />
@@ -345,7 +358,11 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
               <span className={cn("min-w-0 truncate text-[12.5px]", unread ? "font-medium text-fg" : "text-fg")} dir="auto" data-ph-mask>
                 {subject}
               </span>
-              {wait && <Labels labels={t.tags} className="ms-auto ps-1" />}
+              {wait && t.tags.length > 0 && (
+                <FittingChips className="justify-end">
+                  <Labels labels={t.tags} className="contents" />
+                </FittingChips>
+              )}
             </div>
             <div className="mt-1 flex items-center gap-1.5">
               {namesStatus && <TicketStatusPill ticket={t} className="h-[17px] max-w-[160px]" />}
@@ -380,13 +397,17 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
             </span>
             {channel}
           </span>
-          <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="@container flex min-w-0 flex-1 items-center gap-2">
             {severity}
-            <span className={cn("max-w-[60%] shrink-0 truncate text-[13px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
-              {subject}
+            <span className="flex min-w-0 items-center gap-2">
+              <span className={cn("min-w-0 max-w-[60cqw] truncate text-[13px]", unread ? "font-medium text-fg" : "text-fg-2")} dir="auto" data-ph-mask>
+                {subject}
+              </span>
+              <FittingChips>
+                {wait && <Labels labels={t.tags} className="contents" />}
+                <TicketTeamChips t={t} ctx={teams} className="contents" />
+              </FittingChips>
             </span>
-            {wait && <Labels labels={t.tags} className="shrink-0" />}
-            {chips}
             <Viewers ticketId={t.id} bare={handledLive} />
             <AIWorkingMark ticket={t} />
             <NewCount count={newCount} urgent={urgent} />
@@ -400,7 +421,7 @@ const Row = forwardRef<HTMLAnchorElement, RowProps>(function TicketRow(
               )}
               {t.last_message_preview}
             </span>
-            {received && <span className="flex max-w-[180px] shrink-0">{received}</span>}
+            {received && <span className="flex min-w-0 max-w-[180px] shrink-[9999]">{received}</span>}
           </span>
           {namesStatus && (
             <span className="flex w-[116px] shrink-0">

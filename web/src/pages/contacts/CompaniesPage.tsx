@@ -19,7 +19,8 @@ import { useSelection } from "@/components/contacts/useSelection";
 import { companyFilter, isFiltered } from "@/lib/directorySort";
 import { DirectoryNav } from "@/components/contacts/DirectoryNav";
 import { CompanyDrawer } from "@/components/contacts/CompanyDrawer";
-import { CompanyGlyph, Labels, labelsOf } from "@/components/contacts/bits";
+import { CompanyDomains } from "@/components/contacts/CompanyDomains";
+import { CompanyGlyph, Labels, labelsOf, none } from "@/components/contacts/bits";
 import { useDebounced, useSentinel } from "@/components/contacts/hooks";
 import { AnimatedNumber, PresenceList, PresenceRow } from "@/components/motion";
 import { api } from "@/lib/api/endpoints";
@@ -179,7 +180,9 @@ export default function CompaniesPage() {
                         <CompanyGlyph name={c.name} src={c.avatar_url} />
                         <span className="truncate font-medium">{c.name}</span>
                       </span>
-                      <span className={`mono truncate text-xs text-fg-2 ${md}`}>{c.domain || <span className="text-fg-4">–</span>}</span>
+                      <span className={`min-w-0 ${md}`}>
+                        <CompanyDomains c={c} className="text-xs text-fg-2" empty={none} />
+                      </span>
                       <span className={`min-w-0 ${md}`}>
                         <span className="flex items-center gap-2">
                           {members.length > 0 && (

@@ -473,6 +473,14 @@ extension MailAttachment {
     }
 }
 
+/// The AI draft a message is, as far as the app shows it ("AI draft outcomes").
+struct MailAIDraft: Codable, Hashable, Sendable {
+    /// Why the AI client wants a person to check the draft before it goes out.
+    var needsCheck: String?
+
+    enum CodingKeys: String, CodingKey { case needsCheck = "needs_check" }
+}
+
 /// One message of a conversation.
 struct MailMessage: Codable, Hashable, Sendable, Identifiable {
     var id: String
@@ -500,6 +508,7 @@ struct MailMessage: Codable, Hashable, Sendable, Identifiable {
     var ownAddress: String?
     /// A draft an AI key saved and no person has saved since: the key's name ("AI drafts").
     var draftedByAI: String?
+    var aiDraft: MailAIDraft?
 
     enum CodingKeys: String, CodingKey {
         case id, from, to, cc, bcc, subject, snippet, unread, starred, draft, attachments
@@ -516,6 +525,13 @@ struct MailMessage: Codable, Hashable, Sendable, Identifiable {
         case inReplyToID = "in_reply_to_id"
         case ownAddress = "own_address"
         case draftedByAI = "drafted_by_ai"
+        case aiDraft = "ai_draft"
+    }
+
+    /// Why a person must check this draft before it goes out; nil once a person has saved it.
+    var needsCheck: String? {
+        guard draft, draftedByAI != nil, let reason = aiDraft?.needsCheck, !reason.isEmpty else { return nil }
+        return reason
     }
 
     /// Files that are not images drawn in the body.
@@ -549,6 +565,7 @@ extension MailMessage {
         inReplyToID = c.lenient(String.self, forKey: .inReplyToID)
         ownAddress = c.lenient(String.self, forKey: .ownAddress)
         draftedByAI = c.lenient(String.self, forKey: .draftedByAI).flatMap { $0.isEmpty ? nil : $0 }
+        aiDraft = c.lenient(MailAIDraft.self, forKey: .aiDraft)
     }
 }
 

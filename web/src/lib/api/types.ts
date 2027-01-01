@@ -402,7 +402,10 @@ export type ContactRef ={ id: string; email: string | null; name: string; avatar
 export type Company = {
   id: string;
   name: string;
+  /** The primary domain: the logo comes from it. */
   domain: string;
+  /** All of its domains, the primary first. */
+  domains: string[];
   /** The workspace's own id for the account; the widget's verified identify links people by it. */
   external_id: string | null;
   /** The company logo. */
@@ -3874,6 +3877,8 @@ export type MailThreadAIDraft = {
   to: MailAddress[];
   /** Its AI draft record (feedback names it once the draft is discarded); null when none was kept. */
   record_id: string | null;
+  /** Why a person must check it before it goes out: the row opens it instead of sending it (contracts/collab.md "Check before sending"). */
+  needs_check?: string | null;
 };
 
 export type MailAttachment = {
@@ -3938,6 +3943,8 @@ export type AIDraftRef = {
   client: string;
   outcome: AIDraftOutcomeKind | null;
   has_feedback: boolean;
+  /** Why the client asked for a check; null when it did not, and once a person saved or sent the draft. */
+  needs_check?: string | null;
 };
 
 export type AIDraftFeedbackReason = "wrong_facts" | "wrong_tone" | "missing_info" | "should_not_answer" | "other";

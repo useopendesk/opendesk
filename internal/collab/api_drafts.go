@@ -36,7 +36,11 @@ var (
 	errAIDraftForwardFiles = httpx.E(403, "ai_draft_no_files", "Only a forward can include the original files.")
 	errAIDraftNotOwn       = httpx.E(403, "ai_draft_not_own",
 		"This draft was not written by this API key, or a person has saved it since. Save a new draft instead.")
+	errNeedsCheckKeys = httpx.Validation("needs_check is for AI keys.")
 )
+
+// errNeedsCheck: the draft waits for a person to open it ("Check before sending").
+var errNeedsCheck = httpx.E(409, "draft_needs_check", "This draft needs a check first. Open it, then send it.")
 
 // draftContent is what a save of an existing draft carries.
 type draftContent struct {
@@ -51,6 +55,7 @@ type draftContent struct {
 	KeepAttachments []string `json:"keep_attachments,omitempty" maxItems:"100" doc:"The draft's own files to keep (MailAttachment ids); left out keeps them all"`
 	FromEmail       string   `json:"from_email,omitempty" maxLength:"254" doc:"One of the account's usable addresses; left out keeps the draft's"`
 	ClientRef       string   `json:"client_ref,omitempty" maxLength:"200" doc:"AI keys: a label of your own for the instructions behind this draft, returned with its outcome; left out keeps it"`
+	NeedsCheck      *string  `json:"needs_check,omitempty" maxLength:"200" doc:"AI keys: why a person must check this draft before it goes out; left out keeps what the draft has, \"\" asks for no check"`
 	IncludeQuote    *bool    `json:"include_quote,omitempty" doc:"AI keys saving again: keep the draft's quote of the message replied to below body_html unless it holds a quote already (default true)"`
 }
 
@@ -70,6 +75,7 @@ type draftCreateInput struct {
 		ClaimToken         *uuid.UUID  `json:"claim_token,omitempty" doc:"AI queue: the claim this reply reports back on; refused once that claim has expired or passed on"`
 		ClientRef          string      `json:"client_ref,omitempty" maxLength:"200" doc:"AI keys: a label of your own for the instructions behind this draft, returned with its outcome"`
 		AINote             string      `json:"ai_note,omitempty" maxLength:"20000" doc:"AI keys: an internal note for the team, saved as an AI note on the conversation with the draft (never sent)"`
+		NeedsCheck         *string     `json:"needs_check,omitempty" maxLength:"200" doc:"AI keys: why a person must check this draft before it goes out. It is then sent only from the open composer, or by a yes to send_collab_draft, which shows the reason"`
 		IncludeQuote       *bool       `json:"include_quote,omitempty" doc:"AI keys: quote the message replied to below body_html unless it holds a quote already (default true)"`
 	}
 }
@@ -127,6 +133,8 @@ func (s *service) registerDraftRoutes(api huma.API) {
 				}
 			} else if b.AINote != "" {
 				return nil, httpx.Validation("ai_note is for AI keys; a person comments on the conversation.")
+			} else if b.NeedsCheck != nil {
+				return nil, errNeedsCheckKeys
 			}
 			note := ""
 			if b.AINote != "" {
@@ -172,7 +180,7 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			}
 			id, _, err := s.saveDraft(ctx, p, t, nil, threadRemote, threadID, composeIn{Mode: b.Mode, To: b.To, Cc: b.Cc, Bcc: b.Bcc,
 				Subject: b.Subject, BodyHTML: body, AttachmentIDs: b.AttachmentIDs, ForwardAttachments: b.ForwardAttachments, FromEmail: b.FromEmail,
-				ClientRef: b.ClientRef, AINote: note})
+				ClientRef: b.ClientRef, AINote: note, NeedsCheck: cleanNeedsCheck(b.NeedsCheck)})
 			if err != nil {
 				return nil, err
 			}
@@ -215,6 +223,8 @@ func (s *service) registerDraftRoutes(api huma.API) {
 					}
 					c.BodyHTML += quote
 				}
+			} else if c.NeedsCheck != nil {
+				return nil, errNeedsCheckKeys
 			}
 			id, _, err := s.saveDraft(ctx, p, target{a: a}, m, t.RemoteID, &t.ID, draftCompose(m, &c, false))
 			if err != nil {
@@ -293,6 +303,17 @@ func (s *service) registerDraftRoutes(api huma.API) {
 			}
 			if attempted {
 				return nil, errSendAttempted
+			}
+			if in.Body == nil {
+				// A draft its AI client wants checked never goes out as saved: the person opens it,
+				// and the composer's own save takes it over ("Check before sending").
+				reason, err := draftNeedsCheck(ctx, s.d.DB.Pool, m)
+				if err != nil {
+					return nil, httpx.Wrap(err)
+				}
+				if reason != "" {
+					return nil, errNeedsCheck
+				}
 			}
 			snoozeUntil, err := sendSnoozeTime(a, in.SnoozeUntil)
 			if err != nil {
@@ -406,7 +427,7 @@ func draftCompose(m *messageRow, c *draftContent, send bool) composeIn {
 		}
 	}
 	return composeIn{To: c.To, Cc: c.Cc, Bcc: c.Bcc, Subject: c.Subject, BodyHTML: c.BodyHTML, AttachmentIDs: c.AttachmentIDs,
-		FromEmail: c.FromEmail, MessageID: m.MessageID, Draft: m, Keep: keep, NeedRecipients: send, ClientRef: c.ClientRef}
+		FromEmail: c.FromEmail, MessageID: m.MessageID, Draft: m, Keep: keep, NeedRecipients: send, ClientRef: c.ClientRef, NeedsCheck: cleanNeedsCheck(c.NeedsCheck)}
 }
 
 // loadDraft loads a draft the caller sees, with its account and conversation; anything
@@ -529,7 +550,7 @@ func (s *service) saveDraft(ctx context.Context, p *auth.Principal, t target, dr
 		return uuid.Nil, nil, httpx.Wrap(err)
 	}
 	if ai != nil {
-		ai.Ref, ai.Note = in.ClientRef, in.AINote
+		ai.Ref, ai.Note, ai.NeedsCheck = in.ClientRef, in.AINote, in.NeedsCheck
 	}
 	ref, err := dp.SaveDraft(pctx, d)
 	if err != nil {

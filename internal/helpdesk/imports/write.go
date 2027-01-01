@@ -1206,11 +1206,17 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 			return &r.localID, nil
 		}
 	}
+	var company *uuid.UUID
+	var err error
+	if strings.TrimSpace(p.Company) != "" {
+		if company, err = w.company(ctx, tx, p.Company, p.Domain); err != nil {
+			return nil, err
+		}
+	}
 	var id uuid.UUID
 	var created bool
-	var err error
 	if email != "" {
-		if id, created, err = domain.ImportContactByEmail(ctx, tx, w.x.WorkspaceID, email, name, p.Phone); err != nil {
+		if id, created, err = domain.ImportContactByEmail(ctx, tx, w.x.WorkspaceID, email, name, p.Phone, company); err != nil {
 			return nil, err
 		}
 	} else {
@@ -1223,16 +1229,10 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 			return nil, err
 		}
 	}
-	if strings.TrimSpace(p.Company) != "" {
-		cid, err := w.company(ctx, tx, p.Company, p.Domain)
-		if err != nil {
+	if company != nil {
+		if _, err := tx.Exec(ctx, `UPDATE contacts SET company_id = $3 WHERE workspace_id = $1 AND id = $2 AND company_id IS NULL`,
+			w.x.WorkspaceID, id, *company); err != nil {
 			return nil, err
-		}
-		if cid != nil {
-			if _, err := tx.Exec(ctx, `UPDATE contacts SET company_id = $3 WHERE workspace_id = $1 AND id = $2 AND company_id IS NULL`,
-				w.x.WorkspaceID, id, *cid); err != nil {
-				return nil, err
-			}
 		}
 	}
 	if err := w.remember(ctx, tx, "contact", key, id, created, nil); err != nil {
@@ -1247,14 +1247,15 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 
 var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
 
-// company finds a company by domain or name, or creates it.
+// company finds a company by any of its domains or its name, or creates it. A public email
+// provider is no company's domain and is left out.
 func (w *writer) company(ctx context.Context, tx pgx.Tx, rawName, rawDomain string) (*uuid.UUID, error) {
 	name := displayname.CleanOr(rawName, displayname.Workspace, "")
 	if name == "" {
 		return nil, nil
 	}
 	dom := strings.ToLower(strings.TrimSpace(rawDomain))
-	if !domainPattern.MatchString(dom) || len(dom) > 253 {
+	if !domainPattern.MatchString(dom) || len(dom) > 253 || domain.PublicMailDomain(dom) {
 		dom = ""
 	}
 	key := "name:" + strings.ToLower(name)
@@ -1271,8 +1272,15 @@ func (w *writer) company(ctx context.Context, tx pgx.Tx, rawName, rawDomain stri
 	}
 	var id uuid.UUID
 	created := false
-	err := tx.QueryRow(ctx, `SELECT id FROM companies WHERE workspace_id = $1 AND (($2 <> '' AND domain = $2) OR lower(name) = lower($3))
-		ORDER BY ($2 <> '' AND domain = $2) DESC LIMIT 1`, w.x.WorkspaceID, dom, name).Scan(&id)
+	has, err := domain.CompanyByDomain(ctx, tx, w.x.WorkspaceID, dom)
+	if err != nil {
+		return nil, err
+	}
+	if has != nil {
+		id = *has
+	} else {
+		err = tx.QueryRow(ctx, `SELECT id FROM companies WHERE workspace_id = $1 AND lower(name) = lower($2) LIMIT 1`, w.x.WorkspaceID, name).Scan(&id)
+	}
 	if db.IsNotFound(err) {
 		id, created = ids.New(), true
 		_, err = tx.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, domain) VALUES ($1, $2, $3, $4)`, id, w.x.WorkspaceID, name, dom)

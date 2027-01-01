@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -27,7 +28,8 @@ import (
 type Company struct {
 	ID           uuid.UUID       `json:"id"`
 	Name         string          `json:"name"`
-	Domain       string          `json:"domain"`
+	Domain       string          `json:"domain" doc:"The primary domain: the logo comes from it. Empty when the company has none"`
+	Domains      []string        `json:"domains" doc:"All of the company's domains, the primary first. A domain belongs to one company"`
 	ExternalID   *string         `json:"external_id" doc:"Your product's own id for the account; the chat widget's identify links a signed-in user to the company with it"`
 	AvatarURL    domain.Avatar   `json:"avatar_url" doc:"Logo"`
 	AvatarSource *string         `json:"avatar_source" enum:"upload,domain"`
@@ -42,13 +44,13 @@ type Company struct {
 
 var companySelect = `SELECT co.id, co.name, co.domain, co.external_id, co.avatar_url, co.avatar_source, co.notes, co.custom,
 	(SELECT count(*) FROM contacts c WHERE c.workspace_id = co.workspace_id AND c.company_id = co.id), co.created_at, co.updated_at,
-	co.fields, ` + domain.TagRefsSQL("company_tags", "lt.company_id = co.id") + `
+	co.fields, ` + domain.TagRefsSQL("company_tags", "lt.company_id = co.id") + `, ` + domain.CompanyDomainsSQL + `
 FROM companies co`
 
 func scanCompany(r pgx.Row) (Company, error) {
 	var c Company
-	var tags []byte
-	err := r.Scan(&c.ID, &c.Name, &c.Domain, &c.ExternalID, &c.AvatarURL, &c.AvatarSource, &c.Notes, &c.Custom, &c.ContactCount, &c.CreatedAt, &c.UpdatedAt, &c.Fields, &tags)
+	var tags, extras []byte
+	err := r.Scan(&c.ID, &c.Name, &c.Domain, &c.ExternalID, &c.AvatarURL, &c.AvatarSource, &c.Notes, &c.Custom, &c.ContactCount, &c.CreatedAt, &c.UpdatedAt, &c.Fields, &tags, &extras)
 	if c.Custom == nil {
 		c.Custom = map[string]any{}
 	}
@@ -58,6 +60,13 @@ func scanCompany(r pgx.Row) (Company, error) {
 	c.Tags = []domain.TagRef{}
 	if err == nil {
 		err = json.Unmarshal(tags, &c.Tags)
+	}
+	c.Domains = []string{}
+	if err == nil {
+		err = json.Unmarshal(extras, &c.Domains)
+	}
+	if c.Domain != "" {
+		c.Domains = append([]string{c.Domain}, c.Domains...)
 	}
 	return c, err
 }
@@ -72,7 +81,8 @@ func loadCompany(ctx context.Context, q db.Querier, wid, id uuid.UUID) (Company,
 
 type companyWriteBody struct {
 	Name       *string          `json:"name,omitempty" maxLength:"200"`
-	Domain     *string          `json:"domain,omitempty" maxLength:"253"`
+	Domain     Nullable[string] `json:"domain,omitempty" doc:"The primary domain. One of the company's other domains swaps places with it; null or empty clears it, and the first of the others takes its place"`
+	Domains    *[]string        `json:"domains,omitempty" doc:"Replaces all of the company's domains, the primary first: at most 21. With domain too, domain must be the first. A public email provider such as gmail.com is refused"`
 	ExternalID Nullable[string] `json:"external_id,omitempty" doc:"Your product's own id for the account, matched by the chat widget's identify; null clears it"`
 	Notes      *string          `json:"notes,omitempty" maxLength:"10000"`
 	Custom     map[string]any   `json:"custom,omitempty"`
@@ -83,10 +93,12 @@ type companyWriteBody struct {
 }
 
 type companyRow struct {
-	Name, Domain, Notes string
-	ExternalID          *string
-	Custom              map[string]any
-	Fields              map[string]any
+	Name, Notes string
+	ExternalID  *string
+	Custom      map[string]any
+	Fields      map[string]any
+	// Domains is the whole list, the primary first.
+	Domains []string
 }
 
 func (b *companyWriteBody) apply(row *companyRow) error {
@@ -100,13 +112,11 @@ func (b *companyWriteBody) apply(row *companyRow) error {
 	if row.Name == "" {
 		return httpx.Validation("name is required")
 	}
-	if b.Domain != nil {
-		s, err := cleanDomain(*b.Domain)
-		if err != nil {
-			return err
-		}
-		row.Domain = s
+	domains, err := b.nextDomains(row.Domains)
+	if err != nil {
+		return err
 	}
+	row.Domains = domains
 	if b.ExternalID.Set {
 		s := strings.TrimSpace(b.ExternalID.Value)
 		if b.ExternalID.Null || s == "" {
@@ -162,10 +172,11 @@ func CompanyName(s string) string {
 	return n
 }
 
-// CompanyDomain is a domain as the companies API keeps it; "" for one the API would refuse.
+// CompanyDomain is a domain as the companies API keeps it; "" for one the API would refuse, a
+// public email provider's included.
 func CompanyDomain(s string) string {
 	d, err := cleanDomain(s)
-	if err != nil {
+	if err != nil || domain.PublicMailDomain(d) {
 		return ""
 	}
 	return d
@@ -183,9 +194,6 @@ func PublishCompany(ctx context.Context, tx pgx.Tx, wid, id uuid.UUID, typ strin
 }
 
 func companyUniqueErr(err error) error {
-	if db.IsUniqueViolation(err, "companies_ws_domain_uq") {
-		return httpx.Conflict("A company with this domain already exists.")
-	}
 	if db.IsUniqueViolation(err, "companies_ws_external_uq") {
 		return httpx.Conflict("A company with this external_id already exists.")
 	}
@@ -271,9 +279,14 @@ func registerCompanies(d *deps.Deps, api huma.API) {
 					return err
 				}
 				id := ids.New()
-				if _, err := tx.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, domain, external_id, notes, custom, fields) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-					id, p.WorkspaceID, row.Name, row.Domain, row.ExternalID, row.Notes, row.Custom, row.Fields); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, external_id, notes, custom, fields) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+					id, p.WorkspaceID, row.Name, row.ExternalID, row.Notes, row.Custom, row.Fields); err != nil {
 					return companyUniqueErr(err)
+				}
+				if len(row.Domains) > 0 {
+					if err := domain.SetCompanyDomains(ctx, tx, p.WorkspaceID, id, row.Domains); err != nil {
+						return err
+					}
 				}
 				if err := applyLabels(ctx, tx, p, domain.CompanyLabels, id, in.Body.Tags, in.Body.AddTags, in.Body.RemoveTags); err != nil {
 					return err
@@ -325,28 +338,36 @@ func registerCompanies(d *deps.Deps, api huma.API) {
 			}
 			var c Company
 			err = d.DB.Tx(ctx, func(tx pgx.Tx) error {
-				var row companyRow
-				err := tx.QueryRow(ctx, `SELECT name, domain, external_id, notes, custom, fields FROM companies WHERE workspace_id = $1 AND id = $2 FOR UPDATE`,
-					p.WorkspaceID, id).Scan(&row.Name, &row.Domain, &row.ExternalID, &row.Notes, &row.Custom, &row.Fields)
-				oldDomain := row.Domain
-				if db.IsNotFound(err) {
-					return httpx.NotFound("Company")
+				// Locked before it is read: its extra domains are another table's.
+				var one int
+				if err := tx.QueryRow(ctx, `SELECT 1 FROM companies WHERE workspace_id = $1 AND id = $2 FOR UPDATE`, p.WorkspaceID, id).Scan(&one); err != nil {
+					if db.IsNotFound(err) {
+						return httpx.NotFound("Company")
+					}
+					return err
 				}
+				cur, err := loadCompany(ctx, tx, p.WorkspaceID, id)
 				if err != nil {
 					return err
 				}
+				row := companyRow{Name: cur.Name, ExternalID: cur.ExternalID, Notes: cur.Notes, Custom: cur.Custom, Fields: cur.Fields, Domains: cur.Domains}
 				if err := in.Body.apply(&row); err != nil {
 					return err
 				}
 				if err := applyFields(ctx, tx, p.WorkspaceID, domain.FieldEntityCompany, &row.Fields, in.Body.Fields); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `UPDATE companies SET name = $3, domain = $4, external_id = $5, notes = $6, custom = $7, fields = $8, updated_at = now()
-					WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, id, row.Name, row.Domain, row.ExternalID, row.Notes, row.Custom, row.Fields); err != nil {
+				if _, err := tx.Exec(ctx, `UPDATE companies SET name = $3, external_id = $4, notes = $5, custom = $6, fields = $7, updated_at = now()
+					WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, id, row.Name, row.ExternalID, row.Notes, row.Custom, row.Fields); err != nil {
 					return companyUniqueErr(err)
 				}
-				if !strings.EqualFold(oldDomain, row.Domain) {
-					// Look the logo up again for the new domain.
+				if !slices.Equal(cur.Domains, row.Domains) {
+					if err := domain.SetCompanyDomains(ctx, tx, p.WorkspaceID, id, row.Domains); err != nil {
+						return err
+					}
+				}
+				if first(cur.Domains) != first(row.Domains) {
+					// Look the logo up again for the new primary domain.
 					if _, err := tx.Exec(ctx, `UPDATE companies SET avatar_retry_at = now(), avatar_failures = 0
 						WHERE workspace_id = $1 AND id = $2 AND avatar_source IS DISTINCT FROM 'upload'`, p.WorkspaceID, id); err != nil {
 						return err

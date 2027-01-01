@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/httpx"
 )
 
@@ -17,15 +18,6 @@ import (
 const maxFormSenders = 50
 
 var formDomainRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
-
-// publicMailDomains are providers anyone can sign up to: a domain entry for one of them
-// would let any of their users write as any visitor. List the exact address instead.
-var publicMailDomains = map[string]bool{
-	"gmail.com": true, "googlemail.com": true, "outlook.com": true, "hotmail.com": true, "live.com": true,
-	"msn.com": true, "yahoo.com": true, "ymail.com": true, "icloud.com": true, "me.com": true, "mac.com": true,
-	"aol.com": true, "proton.me": true, "protonmail.com": true, "pm.me": true, "gmx.com": true, "gmx.net": true,
-	"mail.com": true, "yandex.com": true, "yandex.ru": true, "zoho.com": true, "fastmail.com": true,
-}
 
 // cleanFormSenders normalizes trusted_form_senders: at most 50 distinct entries, each an
 // email address or "@domain", lowercased. A domain entry cannot be a public email
@@ -42,7 +34,8 @@ func cleanFormSenders(list []string, own []string) ([]string, error) {
 			if !formDomainRe.MatchString(d) || len(d) > 253 {
 				return nil, httpx.Validation("Enter form senders as an email address or @domain.")
 			}
-			if publicMailDomains[d] {
+			if domain.PublicMailDomain(d) {
+				// It would let any of the provider's users write as any visitor.
 				return nil, httpx.Validation("@" + d + " is a public email provider: enter the form's exact address instead.")
 			}
 		} else if !validAddress(e) {
@@ -114,7 +107,3 @@ func namesAddress(pm *parsedMail, addr string) bool {
 	re := regexp.MustCompile(`(?i)(^|[^\w.+%-])` + regexp.QuoteMeta(addr) + `($|[^\w-])`)
 	return re.MatchString(pm.Text) || re.MatchString(pm.HTML)
 }
-
-// PublicMailDomain reports a provider anyone can sign up to (gmail.com, outlook.com and the like):
-// its users have nothing in common but the provider.
-func PublicMailDomain(d string) bool { return publicMailDomains[strings.ToLower(d)] }

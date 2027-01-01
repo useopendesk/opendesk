@@ -92,7 +92,10 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
 struct Company: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var name: String
+    /// The primary domain.
     var domain: String
+    /// Its other domains, after the primary.
+    var otherDomains: [String]
     var avatarURL: String?
     var avatarSource: String?
     var notes: String
@@ -103,7 +106,7 @@ struct Company: Codable, Hashable, Sendable, Identifiable {
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, name, domain, notes, tags, fields
+        case id, name, domain, domains, notes, tags, fields
         case avatarURL = "avatar_url"
         case avatarSource = "avatar_source"
         case contactCount = "contact_count"
@@ -116,6 +119,8 @@ struct Company: Codable, Hashable, Sendable, Identifiable {
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         domain = try c.decodeIfPresent(String.self, forKey: .domain) ?? ""
+        // The whole list, the primary first. A server from before it sends the primary alone.
+        otherDomains = Array((try c.decodeIfPresent([String].self, forKey: .domains) ?? []).dropFirst())
         avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL)
         avatarSource = try c.decodeIfPresent(String.self, forKey: .avatarSource)
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
@@ -126,11 +131,28 @@ struct Company: Codable, Hashable, Sendable, Identifiable {
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
-    init(id: String, name: String, domain: String, avatarURL: String? = nil, avatarSource: String? = nil, notes: String = "",
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(domain, forKey: .domain)
+        try c.encode(domains, forKey: .domains)
+        try c.encodeIfPresent(avatarURL, forKey: .avatarURL)
+        try c.encodeIfPresent(avatarSource, forKey: .avatarSource)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(tags, forKey: .tags)
+        try c.encode(fields, forKey: .fields)
+        try c.encode(contactCount, forKey: .contactCount)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
+    }
+
+    init(id: String, name: String, domain: String, otherDomains: [String] = [], avatarURL: String? = nil, avatarSource: String? = nil, notes: String = "",
          tags: [TagRef] = [], fields: [String: JSONValue] = [:], contactCount: Int = 0, createdAt: Date, updatedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.domain = domain
+        self.otherDomains = otherDomains
         self.avatarURL = avatarURL
         self.avatarSource = avatarSource
         self.notes = notes
@@ -140,6 +162,9 @@ struct Company: Codable, Hashable, Sendable, Identifiable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
+
+    /// All of its domains, the primary first.
+    var domains: [String] { domain.isEmpty ? [] : [domain] + otherDomains }
 
     var ref: CompanyRef { CompanyRef(id: id, name: name, domain: domain, avatarURL: avatarURL) }
 }

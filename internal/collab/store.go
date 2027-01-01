@@ -385,6 +385,8 @@ type aiDrafter struct {
 	P        *auth.Principal // for the audit entry
 	Ref      string          // client_ref: the client's own label, kept with the outcome
 	Note     string          // the sanitized AI note stored with the draft ("AI notes")
+	// NeedsCheck is why a person must check the draft before it goes out; nil keeps what it has.
+	NeedsCheck *string
 }
 
 // insert parses, sanitizes and stores a new message and returns its id. A message that

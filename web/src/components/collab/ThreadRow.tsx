@@ -3,10 +3,10 @@
 // assignees, shared and comment marks. Hover offers archive, trash, read and star (and Snooze, and
 // Done or Needs action, with Handling on); a right click opens its menu and the row drags to the sidebar.
 // A click before the sender's name selects the row; anywhere else opens it.
-// A waiting AI draft shows under it with Send, Edit and Discard where the list offers them.
+// A waiting AI draft shows under it with Send (or Review), Edit and Discard where the list offers them.
 
 import { motion, useReducedMotion } from "motion/react";
-import { AlarmClock, Archive, CircleCheck, CircleDot, Mail, MailOpen, MessageSquare, Paperclip, PencilLine, Send, Sparkles, Star, Trash2, Users } from "lucide-react";
+import { AlarmClock, Archive, CircleCheck, CircleDot, FileCheck, Mail, MailOpen, MessageSquare, Paperclip, PencilLine, Send, Sparkles, Star, Trash2, TriangleAlert, Users } from "lucide-react";
 import { forwardRef, memo, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { MailCategory, MailFolder, MailThread, MailThreadAction } from "@/lib/api/types";
@@ -104,11 +104,17 @@ type TriggerProps = Pick<HTMLAttributes<HTMLDivElement>, "onContextMenu" | "onPo
 
 export type AIDraftAction = "send" | "edit" | "discard";
 
-/** A waiting AI draft under its conversation: who wrote it, to whom, its first lines, and Send, Edit, Discard (GH#430). */
-function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onDraft: (t: MailThread, a: AIDraftAction) => void }) {
+/** A waiting AI draft under its conversation: who wrote it, to whom, its first lines, and Send, Edit, Discard (GH#430). One its client wants checked says why, and is opened instead of sent (GH#822). */
+function AIDraftStrip({ t, compact, busy, onDraft }: { t: MailThread; compact: boolean; busy?: boolean; onDraft: (t: MailThread, a: AIDraftAction) => void }) {
   const { t: tr } = useTranslation("collab");
   const d = t.ai_draft!;
   const to = d.to.map((a) => a.name || a.email).join(", ");
+  const reason = d.needs_check && (
+    <bdi className="font-medium text-tone-amber" title={d.needs_check}>
+      <TriangleAlert aria-hidden className="me-1 inline size-3 align-[-1.5px]" />
+      {tr("thread.checkFirst", { reason: d.needs_check })}
+    </bdi>
+  );
   const button = (a: AIDraftAction, label: string, hint: string, icon: ReactNode, primary?: boolean) => (
     <Tooltip content={hint}>
       <button
@@ -132,7 +138,11 @@ function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onD
     // A click anywhere else on the strip opens the conversation, as on the row above (GH#591).
     // Its buttons act on the draft only, a disabled one (while busy) included.
     <div
-      className="flex cursor-pointer items-center gap-2 border-b border-line-soft bg-sunken/40 py-1.5 ps-10 pe-3 transition-colors duration-100 hover:bg-sunken/70"
+      className={cn(
+        "flex cursor-pointer items-center gap-x-2 gap-y-1 border-b border-line-soft bg-sunken/40 py-1.5 ps-10 pe-3 transition-colors duration-100 hover:bg-sunken/70",
+        // Beside an open conversation and on a phone the reason and the buttons take lines of their own.
+        compact && "flex-wrap",
+      )}
       onClick={(e) => {
         if ((e.target as Element).closest("button")) e.stopPropagation();
       }}
@@ -142,12 +152,26 @@ function AIDraftStrip({ t, busy, onDraft }: { t: MailThread; busy?: boolean; onD
         {tr("thread.aiDraftBy", { name: d.drafted_by })}
       </span>
       <span className="min-w-0 flex-1 truncate text-xs text-fg-3" dir="auto" data-ph-mask>
+        {!compact && reason && <>{reason} · </>}
         {to && <bdi className="text-fg-2">{tr("thread.draftTo", { who: to })} · </bdi>}
         {d.snippet}
       </span>
-      {button("send", tr("composer.send"), tr("list.aiDraftSendHint"), <Send />, true)}
-      {button("edit", tr("list.aiDraftEdit"), tr("list.aiDraftEditHint"), <PencilLine />)}
-      {button("discard", tr("composer.discard"), tr("composer.discardDraftTitle"), <Trash2 />)}
+      {compact && reason && (
+        <span className="line-clamp-2 min-w-0 basis-full break-words text-xs" dir="auto" data-ph-mask>
+          {reason}
+        </span>
+      )}
+      <span className={cn("flex shrink-0 items-center gap-2", compact && "basis-full")}>
+        {d.needs_check ? (
+          button("edit", tr("list.aiDraftReview"), tr("list.aiDraftReviewHint"), <FileCheck />, true)
+        ) : (
+          <>
+            {button("send", tr("composer.send"), tr("list.aiDraftSendHint"), <Send />, true)}
+            {button("edit", tr("list.aiDraftEdit"), tr("list.aiDraftEditHint"), <PencilLine />)}
+          </>
+        )}
+        {button("discard", tr("composer.discard"), tr("composer.discardDraftTitle"), <Trash2 />)}
+      </span>
     </div>
   );
 }
@@ -479,7 +503,7 @@ const Row = forwardRef<HTMLDivElement, ThreadRowProps & TriggerProps>(function T
           </div>
         </div>
       )}
-      {t.ai_draft && onDraft && !aiDraftHeld && <AIDraftStrip t={t} busy={draftBusy} onDraft={onDraft} />}
+      {t.ai_draft && onDraft && !aiDraftHeld && <AIDraftStrip t={t} compact={compact} busy={draftBusy} onDraft={onDraft} />}
     </motion.div>
   );
 });

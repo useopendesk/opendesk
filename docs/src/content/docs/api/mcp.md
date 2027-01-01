@@ -165,9 +165,9 @@ A tool is offered only when the key, or the OAuth connection together with your 
 | `get_contact` | `contacts:read` | Reads a contact by id, email or `external_id`, with their latest tickets when the key also has `tickets:read`. | No |
 | `create_contact` | `contacts:write` | Creates a contact with email, name, phone, company, `external_id`, labels, notes and custom fields. | Yes |
 | `update_contact` | `contacts:write` | Changes only what you pass. Labels are added and removed by name, fields are merged. | Yes |
-| `search_companies` | `contacts:read` | Finds companies by name, domain or field value, or by label or `external_id`. | No |
-| `get_company` | `contacts:read` | Reads a company by id, `external_id`, domain or name, with its people. | No |
-| `create_company` | `contacts:write` | Creates a company with name, domain, `external_id`, labels, notes and custom fields. | Yes |
+| `search_companies` | `contacts:read` | Finds companies by name, any of their domains or field value, or by label or `external_id`. | No |
+| `get_company` | `contacts:read` | Reads a company by id, `external_id`, any of its domains or name, with its people. | No |
+| `create_company` | `contacts:write` | Creates a company with name, domains, `external_id`, labels, notes and custom fields. | Yes |
 | `update_company` | `contacts:write` | Changes only what you pass, as `update_contact`. | Yes |
 | `search_knowledge` | `kb:read` | Searches knowledge base articles and knowledge sources; the top matches come with their full text. | No |
 | `create_kb_draft` | `kb:write` | Creates an unpublished draft article for the team to review. | Yes |
@@ -189,9 +189,9 @@ Tickets are referenced by number (`#123`) or id. Assigning by email or moving to
 
 ### Syncing contacts and companies
 
-Give each contact and company the id your own system uses as its `external_id`. The tools find a record by it wherever they take one (`contact`, `company`), and `search_contacts` and `search_companies` filter on it exactly. A `company` can also be its id, domain or exact name; `"none"` removes a contact from their company.
+Give each contact and company the id your own system uses as its `external_id`. The tools find a record by it wherever they take one (`contact`, `company`), and `search_contacts` and `search_companies` filter on it exactly. A `company` can also be its id, any of its domains or its exact name; `"none"` removes a contact from their company.
 
-Creating a contact whose email or `external_id` another contact already has, or a company whose domain or `external_id` is taken, fails with `already_exists` and returns that record as `existing`, so the client can update it. Pass `if_exists: "update"` to update it in the same call. Updates never drop labels or field values you did not name. Deleting, merging and blocking contacts stay in the app (or the API bridge, with the same permissions).
+Creating a contact whose email or `external_id` another contact already has, or a company with a domain or `external_id` that is taken, fails with `already_exists` and returns that record as `existing`, so the client can update it. Pass `if_exists: "update"` to update it in the same call. Updates never drop labels or field values you did not name. Deleting, merging and blocking contacts stay in the app (or the API bridge, with the same permissions).
 
 ### Forward a message
 

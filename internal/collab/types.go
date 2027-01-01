@@ -293,6 +293,9 @@ type ThreadAIDraft struct {
 	To []Address `json:"to"`
 	// RecordID is its AI draft record, which feedback on it names; null when none was kept.
 	RecordID *uuid.UUID `json:"record_id"`
+	// NeedsCheck is why the client asked a person to check it before it goes out: a list row
+	// opens it instead of sending it ("Check before sending"); null when it did not.
+	NeedsCheck *string `json:"needs_check"`
 }
 
 type MailMessage struct {

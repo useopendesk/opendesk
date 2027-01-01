@@ -828,7 +828,7 @@ export const api = {
     ...pictureRoutes<T.Contact>("/v1/contacts"),
   },
   companies: {
-    ...crud<T.Company, Partial<Pick<T.Company, "name" | "domain" | "external_id" | "notes" | "custom">> & LabelWrites>("/v1/companies"),
+    ...crud<T.Company, Partial<Pick<T.Company, "name" | "domain" | "domains" | "external_id" | "notes" | "custom">> & LabelWrites>("/v1/companies"),
     search: (q: CompanyListQuery) => http.get<T.Page<T.Company>>("/v1/companies", { query: listQuery(q) }),
     bulk: (b: DirectoryBulkTarget<CompanyBulkQuery> & ({ delete: true } | { patch: DirectoryBulkPatch })) =>
       http.post<BulkResult>("/v1/companies/bulk", b),

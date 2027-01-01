@@ -122,6 +122,8 @@ An AI client you choose, using a local or hosted model, can draft replies throug
 
 To attach a file through MCP, use `upload_collab_attachment` and pass the returned ID in `attachment_ids` when you call `draft_collab_reply` with the same key. You can add files to a new reply draft or when revising a draft the key already saved. Editing the reply text keeps its existing files.
 
+When a person has to look at something first, the client can say so in `needs_check`, a reason of up to 200 characters on `draft_collab_reply`, `draft_collab_forward` or the REST API. It shows as **Check before sending** beside the draft, never in the email, and the draft can't be sent from the list with one click. Saving the draft yourself clears it.
+
 The key's name appears in **AI draft by …**. Review the facts, tone, recipients and attachments before sending. Saving your edits takes over the draft so the AI key cannot overwrite your work. [Ready for review](/guides/collab/handling/#review-ai-drafts) brings waiting drafts together.
 
 <Callout type="note" title="Choose AI access deliberately">

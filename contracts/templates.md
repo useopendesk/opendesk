@@ -67,7 +67,7 @@ customer, team or brand, so it takes the `agent`, `mailbox`, `workspace` and `da
 | group | variables |
 | --- | --- |
 | contact | `contact.name`, `contact.first_name`, `contact.last_name`, `contact.email`, `contact.phone`, `contact.labels` (list), `contact.fields.<key>` |
-| company | `company.name`, `company.domain`, `company.labels` (list), `company.fields.<key>` |
+| company | `company.name`, `company.domain` (the primary one), `company.labels` (list), `company.fields.<key>` |
 | ticket | `ticket.number`, `ticket.subject`, `ticket.status`, `ticket.priority`, `ticket.channel`, `ticket.created_date`, `ticket.labels` (list), `ticket.fields.<key>` |
 | agent | `agent.name`, `agent.type`, `agent.first_name`, `agent.last_name`, `agent.title`, `agent.phone`, `agent.pronouns`, `agent.avatar_url`, `agent.signature` (HTML) |
 | team | `team.name`, `team.description` |

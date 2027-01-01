@@ -78,6 +78,15 @@ struct MailComposeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.surface.ignoresSafeArea())
+            // Above the form, which scrolls to the cursor as soon as it opens.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let reason = store.checkReason {
+                    Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle")
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Theme.surface)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .navigationTitle(store.mode == .new && store.draftID != nil ? "Draft" : store.mode.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -283,6 +292,9 @@ struct MailReplyComposer: View {
             }
             .foregroundStyle(Theme.fg3)
             .buttonStyle(.plain)
+            if let reason = store.checkReason {
+                Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle")
+            }
             TextField(text: $store.body, axis: .vertical) {
                 Text("Write your reply").foregroundStyle(Theme.fg4)
             }

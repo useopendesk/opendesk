@@ -722,7 +722,7 @@ func (s *service) customerOf(pm *parsedMail, own []string) mail.Address {
 // domain: the organisation wrote to them and the workspace got a copy.
 func (s *service) copiedOwnMail(pm *parsedMail, own []string, sender, customer string) bool {
 	org := domain.OrgDomain(sender)
-	if org == "" || publicMailDomains[org] || domain.OrgDomain(customer) == org {
+	if org == "" || domain.PublicMailDomain(org) || domain.OrgDomain(customer) == org {
 		return false
 	}
 	ours := false
@@ -749,7 +749,7 @@ func claimsOwnDomain(own []string, sender string) bool {
 	if org == "" {
 		return true
 	}
-	if publicMailDomains[org] {
+	if domain.PublicMailDomain(org) {
 		return slicesContainsFold(own, sender)
 	}
 	for _, a := range own {

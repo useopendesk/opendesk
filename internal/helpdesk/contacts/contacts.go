@@ -27,7 +27,7 @@ type contactWriteBody struct {
 	Name       *string          `json:"name,omitempty" maxLength:"200"`
 	Phone      *string          `json:"phone,omitempty" maxLength:"50"`
 	AvatarURL  *string          `json:"avatar_url,omitempty" maxLength:"2000" doc:"An https picture URL to copy (fetched and processed server-side, counts as an upload), or empty to remove the uploaded picture"`
-	CompanyID  Nullable[string] `json:"company_id,omitempty" doc:"Company id; null clears it"`
+	CompanyID  Nullable[string] `json:"company_id,omitempty" doc:"Company id; null clears it. Left out when creating a contact with an email address, they join the company that has the address's domain"`
 	ExternalID Nullable[string] `json:"external_id,omitempty" doc:"Your system's id; null clears it"`
 	Notes      *string          `json:"notes,omitempty" maxLength:"10000"`
 	Custom     map[string]any   `json:"custom,omitempty"`

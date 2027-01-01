@@ -29,6 +29,13 @@ func insertContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Princip
 	if err := applyFields(ctx, tx, p.WorkspaceID, domain.FieldEntityContact, &row.Fields, b.Fields); err != nil {
 		return domain.Contact{}, err
 	}
+	// Nobody said which company: the one that has the address's domain. An explicit null stays null.
+	if !b.CompanyID.Set && row.Email != nil {
+		var err error
+		if row.CompanyID, err = domain.CompanyForEmail(ctx, tx, p.WorkspaceID, *row.Email); err != nil {
+			return domain.Contact{}, err
+		}
+	}
 	id := ids.New()
 	if _, err := tx.Exec(ctx, `INSERT INTO contacts (id, workspace_id, email, name, phone, company_id,
 		external_id, notes, custom, blocked, fields) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,

@@ -164,6 +164,8 @@ extension DemoMail {
         var draft = false
         /// The AI key that saved the draft.
         var aiDraft: String?
+        /// Why it wants a person to check the draft.
+        var needsCheck: String?
     }
 
     private static func a(_ name: String, _ email: String) -> MailAddress { MailAddress(name: name, email: email) }
@@ -253,7 +255,8 @@ extension DemoMail {
                 Msg(from: erik, to: [partners], ago: 2950, html: p("Hello Margin team,", "Following our call, we would like to resell Margin to our customers in Sweden, Norway and Denmark. Could you send over your reseller terms?", "Best regards,<br>Erik Lindqvist<br>Nordcloud Partners")),
                 Msg(from: Self.a("Jonas Weber at Margin", "partners@margin.app"), to: [erik], ago: 2800, html: p("Hi Erik,", "Great to hear. Our standard terms are a 20% margin on yearly plans, with co-branded onboarding for teams above 50 seats. A draft agreement follows this week."), sentBy: .jonas),
                 Msg(from: erik, to: [partners], cc: [ingrid], ago: 50, html: p("Hi again,", "Our legal team marked up the draft (attached). Two open points: the territory clause should include Finland, and we'd like a 30-day notice period instead of 90.", "Can we close this before the summer break?", "Erik"), files: ["Reseller-agreement-v2.docx"], unread: true),
-                Msg(from: partners, to: [erik], cc: [ingrid], ago: 20, html: p("Hi Erik,", "Thanks for the quick turnaround. Adding Finland to the territory works for us. On notice, could we meet at 60 days?", "Happy to close this before the summer break.") + psig, draft: true, aiDraft: "Partner desk agent"),
+                Msg(from: partners, to: [erik], cc: [ingrid], ago: 20, html: p("Hi Erik,", "Thanks for the quick turnaround. Adding Finland to the territory works for us. On notice, could we meet at 60 days?", "Happy to close this before the summer break.") + psig, draft: true, aiDraft: "Partner desk agent",
+                    needsCheck: "60 days is longer than our usual notice"),
             ], assignees: [.maya], comments: [
                 (.jonas, 45, #"<p><span data-type="mention" class="mention" data-id="\#(DemoPerson.maya.id)" data-label="Maya Chen">@Maya Chen</span> you know Erik best, can you take this one? Finland is fine by me.</p>"#),
             ], needsAction: true),
@@ -315,7 +318,8 @@ extension DemoMail {
                 snippet: DemoSeed.preview(msg.html), bodyHTML: msg.html, bodyText: HTMLText.plain(from: msg.html), sentAt: ago(msg.ago),
                 unread: msg.unread, starred: spec.starred && index == spec.messages.count - 1, draft: msg.draft, folderIDs: folderIDs, attachments: files,
                 sentBy: msg.sentBy?.ref, draftID: msg.draft ? id : nil, inReplyToID: index > 0 ? Self.id(.message, spec.n * 10 + index - 1) : nil,
-                ownAddress: spec.toAddress ?? account?.email, draftedByAI: msg.aiDraft
+                ownAddress: spec.toAddress ?? account?.email, draftedByAI: msg.aiDraft,
+                aiDraft: msg.aiDraft.map { _ in MailAIDraft(needsCheck: msg.needsCheck) }
             ))
         }
         messages[threadID] = list

@@ -45,6 +45,8 @@ type composeIn struct {
 	ClientRef string
 	// AINote is the sanitized AI note an AI key's new draft comes with ("AI notes").
 	AINote string
+	// NeedsCheck is why an AI key asks for a check of its draft (cleanNeedsCheck).
+	NeedsCheck *string
 }
 
 // composed is a message ready for the provider.

@@ -30,6 +30,7 @@ import { isTone } from "@/lib/tones";
 import { isOneEmoji } from "@/components/tickets/ViewIcon";
 import { viewIconDef } from "@/components/tickets/viewIcons";
 import { chatReachable, db, userRef, type WsData } from "../db";
+import { companyForEmail, PUBLIC_MAIL, writeDomains } from "../companyDomains";
 import { publish } from "../gateway";
 import { HttpError, del, forbidden, get, invalid, notFound, paginate, patch, post, required, respond, s, strArr, type Ctx } from "../router";
 import { applyLabels, canCreateLabels, fieldFiltersFromQuery, fieldsText, matchFields, mergeFields, type FieldFilterIn } from "../labels";
@@ -191,7 +192,8 @@ export function registerResources() {
     if (!name) throw invalid("Name or email is required");
     if (email && holder(ctx.ws, email)) throw new HttpError(409, "conflict", "A contact with this email already exists");
     const c: Contact = { id: uuid(), email, emails: [], name: name.slice(0, 80), phone: s(ctx, "phone") ?? "", avatar_url: null, avatar_source: null, company: null, external_id: s(ctx, "external_id") ?? null, notes: s(ctx, "notes") ?? "", custom: isRecord(ctx.body.custom) ? ctx.body.custom : {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
-    setCompany(ctx.ws, c, ctx.body.company_id);
+    if ("company_id" in ctx.body) setCompany(ctx.ws, c, ctx.body.company_id);
+    else c.company = companyForEmail(ctx.ws, email);
     writeLabels(ctx, "contacts", c);
     writeFields(ctx, "contact", c);
     ctx.ws.contacts.unshift(c);
@@ -375,7 +377,7 @@ export function registerResources() {
     const q = (ctx.query.get("q") ?? "").toLowerCase().trim();
     let list = ctx.ws.companies;
     list = recordFilter(ctx, "company", list);
-    if (q) list = list.filter((c) => [c.name, c.domain, fieldsText(c.fields)].join(" ").toLowerCase().includes(q));
+    if (q) list = list.filter((c) => [c.name, ...c.domains, fieldsText(c.fields)].join(" ").toLowerCase().includes(q));
     const byName = (a: Company, b: Company) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     const size = (c: Company) => ctx.ws.contacts.filter((p) => p.company?.id === c.id).length;
     const order: Record<string, (a: Company, b: Company) => number> = {
@@ -394,7 +396,8 @@ export function registerResources() {
   get("/v1/companies/:id", (ctx) => companyOut(ctx.ws, findCompany(ctx)));
   post("/v1/companies", (ctx) => {
     const name = required(ctx, "name").slice(0, 80);
-    const c: Company = { id: uuid(), name, domain: (s(ctx, "domain") ?? "").toLowerCase(), external_id: s(ctx, "external_id")?.trim() || null, avatar_url: null, avatar_source: null, notes: s(ctx, "notes") ?? "", custom: isRecord(ctx.body.custom) ? ctx.body.custom : {}, tags: [], fields: {}, contact_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    const c: Company = { id: uuid(), name, domain: "", domains: [], external_id: s(ctx, "external_id")?.trim() || null, avatar_url: null, avatar_source: null, notes: s(ctx, "notes") ?? "", custom: isRecord(ctx.body.custom) ? ctx.body.custom : {}, tags: [], fields: {}, contact_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    writeDomains(ctx.ws, c, ctx.body);
     writeLabels(ctx, "companies", c);
     writeFields(ctx, "company", c);
     ctx.ws.companies.push(c);
@@ -404,9 +407,10 @@ export function registerResources() {
   patch("/v1/companies/:id", (ctx) => {
     const c = findCompany(ctx);
     if ("name" in ctx.body && !s(ctx, "name")?.trim()) throw invalid("Name can't be empty");
+    writeDomains(ctx.ws, c, ctx.body);
     writeLabels(ctx, "companies", c);
     writeFields(ctx, "company", c);
-    assign(c, ctx.body, ["name", "domain", "notes", "custom"]);
+    assign(c, ctx.body, ["name", "notes", "custom"]);
     if ("external_id" in ctx.body) c.external_id = s(ctx, "external_id")?.trim() || null;
     c.updated_at = nowIso();
     for (const ct of ctx.ws.contacts) if (ct.company?.id === c.id) ct.company = { id: c.id, name: c.name, domain: c.domain, avatar_url: c.avatar_url };
@@ -442,7 +446,7 @@ export function registerResources() {
       ctx,
       ctx.ws.companies,
       (c) =>
-        (!needle || [c.name, c.domain, fieldsText(c.fields)].join(" ").toLowerCase().includes(needle)) &&
+        (!needle || [c.name, ...c.domains, fieldsText(c.fields)].join(" ").toLowerCase().includes(needle)) &&
         matchFields(ctx.ws, "company", c.fields, ff) &&
         (!query.tag || c.tags.some((x) => x.name.toLowerCase() === String(query.tag).toLowerCase())),
       "Company",
@@ -1139,7 +1143,6 @@ function patchMailboxAI(ctx: Ctx, m: Mailbox) {
 }
 
 const FORM_DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
-const PUBLIC_MAIL = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "pm.me", "gmx.com", "gmx.net", "mail.com", "yandex.com", "yandex.ru", "zoho.com", "fastmail.com"]);
 
 /** trusted_form_senders: exact addresses or "@domain", at most 50 (contracts/api.md "Inbound email"). */
 function patchFormSenders(ctx: Ctx, m: Mailbox) {
@@ -1467,7 +1470,7 @@ export function importPerson(
     const name = row.company.trim();
     company = ws.companies.find((c) => c.name.toLowerCase() === name.toLowerCase());
     if (!company) {
-      company = { id: uuid(), name, domain: "", avatar_url: null, avatar_source: null, external_id: null, notes: "", custom: {}, tags: [], fields: {}, contact_count: 0, created_at: nowIso(), updated_at: nowIso() };
+      company = { id: uuid(), name, domain: "", domains: [], avatar_url: null, avatar_source: null, external_id: null, notes: "", custom: {}, tags: [], fields: {}, contact_count: 0, created_at: nowIso(), updated_at: nowIso() };
       ws.companies.unshift(company);
       publish(ws, "company.created", { company });
     }
@@ -1475,7 +1478,7 @@ export function importPerson(
   const ref = company ? { id: company.id, name: company.name, domain: company.domain, avatar_url: company.avatar_url } : null;
   const labels = (row.labels ?? []).map((l) => l.trim()).filter(Boolean);
   if (!found) {
-    const c: Contact = { id: uuid(), email, emails: [], name: (row.name?.trim() || email!.split("@")[0]!).slice(0, 80), phone: row.phone ?? "", avatar_url: null, avatar_source: null, company: ref, external_id: ext, notes: row.notes ?? "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    const c: Contact = { id: uuid(), email, emails: [], name: (row.name?.trim() || email!.split("@")[0]!).slice(0, 80), phone: row.phone ?? "", avatar_url: null, avatar_source: null, company: ref ?? companyForEmail(ws, email), external_id: ext, notes: row.notes ?? "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
     if (labels.length) c.tags = applyLabels(ws, "contacts", c.tags, { add: labels }, { create: true }).next;
     ws.contacts.unshift(c);
     publish(ws, "contact.created", { contact: c });

@@ -183,7 +183,7 @@ struct CompaniesListView: View {
             EmptyState(
                 symbol: "building.2",
                 title: "No companies yet",
-                message: "Group the people you help by the company they work for. Contacts with a matching email domain can be linked to it.",
+                message: "Group the people you help by the company they work for. New contacts join the company that has their email domain.",
                 actionTitle: env.session.canWrite ? "New company" : nil,
                 action: env.session.canWrite ? { creating = true } : nil
             )
@@ -241,10 +241,17 @@ struct CompanyRow: View {
                         .accessibilityLabel(Format.plural(company.contactCount, "person", "people"))
                     }
                 }
-                Text(company.domain.isEmpty ? "No domain" : company.domain)
-                    .font(ODFont.mono(12.5))
-                    .foregroundStyle(company.domain.isEmpty ? Theme.fg4 : Theme.fg3)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(company.domain.isEmpty ? "No domain" : company.domain)
+                        .foregroundStyle(company.domain.isEmpty ? Theme.fg4 : Theme.fg3)
+                        .lineLimit(1)
+                    if !company.otherDomains.isEmpty {
+                        Text("+\(company.otherDomains.count)")
+                            .foregroundStyle(Theme.fg4)
+                            .accessibilityLabel(Format.plural(company.otherDomains.count, "other domain", "other domains"))
+                    }
+                }
+                .font(ODFont.mono(12.5))
                 if !company.tags.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(company.tags.prefix(3)) { tag in LabelChip(name: tag.name, color: tag.color) }

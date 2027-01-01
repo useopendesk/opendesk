@@ -134,8 +134,8 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 	older, incoming := originals[0], originals[1]
 	t.Run("forward a selected message and send it once the person agrees", func(t *testing.T) {
 		var forward collabDraftResult
-		call(t, session, "draft_collab_forward", map[string]any{"conversation": thread, "message_id": older.ID.String(), "to": []string{"new@example.invalid"}, "body": "Please check."}, &forward)
-		if forward.DraftID == "" || forward.DraftVersion == "" || forward.Conversation == "" || forward.Conversation == thread || forward.Subject != "Fwd: Order <42>" {
+		call(t, session, "draft_collab_forward", map[string]any{"conversation": thread, "message_id": older.ID.String(), "to": []string{"new@example.invalid"}, "body": "Please check.", "needs_check": "Is the order number right?"}, &forward)
+		if forward.DraftID == "" || forward.DraftVersion == "" || forward.Conversation == "" || forward.Conversation == thread || forward.Subject != "Fwd: Order <42>" || forward.NeedsCheck != "Is the order number right?" {
 			t.Fatalf("forward: %+v", forward)
 		}
 		var detail collab.MailThreadDetail
@@ -176,7 +176,7 @@ func TestMCPDraftQuotesOriginal(t *testing.T) {
 				t.Fatalf("%s: %+v", action, res)
 			}
 		}
-		if len(asked) != 2 || !strings.HasPrefix(asked[0], "Send this email to new@example.invalid?\nSubject: Fwd: Order <42> · From: ") || !strings.Contains(asked[0], "Please check.") {
+		if len(asked) != 2 || !strings.HasPrefix(asked[0], "Send this email to new@example.invalid?\nSubject: Fwd: Order <42> · From: ") || !strings.Contains(asked[0], "\nCheck first: Is the order number right?\n") || !strings.Contains(asked[0], "Please check.") {
 			t.Fatalf("asked: %q", asked)
 		}
 		reply, res = "accept", collabSendResult{}

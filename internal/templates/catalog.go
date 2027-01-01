@@ -56,7 +56,7 @@ var Variables = []Variable{
 	{"contact.phone", "contact", "Phone", "The customer's phone number.", "+1 555 0100", false, false},
 	{"contact.labels", "contact", "Labels", "The customer's labels, a list.", "VIP", false, true},
 	{"company.name", "company", "Name", "The customer's company.", "Acme Inc", false, false},
-	{"company.domain", "company", "Domain", "The company's web domain.", "acme.com", false, false},
+	{"company.domain", "company", "Domain", "The company's primary web domain.", "acme.com", false, false},
 	{"company.labels", "company", "Labels", "The company's labels, a list.", "Enterprise", false, true},
 	{"ticket.number", "ticket", "Number", "The ticket number, without the #.", "1042", false, false},
 	{"ticket.subject", "ticket", "Subject", "The ticket's subject.", "Can't sign in", false, false},

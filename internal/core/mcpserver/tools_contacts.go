@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ import (
 
 const (
 	contactArg  = "The contact: their id, their email address (primary or extra), or the external_id your own system gave them."
-	companyArg  = "The company: its id, its external_id, its domain or its exact name."
+	companyArg  = "The company: its id, its external_id, one of its domains or its exact name."
 	ifExistsArg = "What to do when a contact or company with the same email, domain or external_id already exists: " +
 		"error (default) returns it in the error as existing, update changes it with the values given here (labels are added, fields merged)."
 )
@@ -28,17 +29,21 @@ const (
 func contactTools() []*tool {
 	read, write := []string{auth.ScopeContactsRead}, []string{auth.ScopeContactsWrite}
 	contactProps := map[string]any{
-		"email":       strN("Primary email address. An empty string clears it.", 0, 254),
-		"name":        strN("Full name.", 1, 200),
-		"phone":       strN("Phone number. An empty string clears it.", 0, 50),
-		"company":     str(`The company: its id, external_id, domain or exact name (find or create it with search_companies and create_company first). "none" removes the contact from their company.`),
+		"email": strN("Primary email address. An empty string clears it.", 0, 254),
+		"name":  strN("Full name.", 1, 200),
+		"phone": strN("Phone number. An empty string clears it.", 0, 50),
+		"company": str(`The company: its id, external_id, one of its domains or its exact name (find or create it with search_companies and create_company first). "none" removes the contact from their company. ` +
+			`A new contact created without it joins the company that has their email address's domain.`),
 		"external_id": strN("Your own system's id for this person, unique in the workspace; use it to find them again when you sync. An empty string clears it.", 0, 200),
 		"notes":       strN("Notes about the contact, replacing the current notes. An empty string clears them.", 0, 10000),
 		"fields":      fieldsArg("Custom field values, by key; the others keep theirs. null clears a field.", domain.FieldEntityContact),
 	}
 	companyProps := map[string]any{
-		"name":        strN("The company's name.", 1, 200),
-		"domain":      strN("Its web domain, such as example.com. An empty string clears it.", 0, 253),
+		"name": strN("The company's name.", 1, 200),
+		"domain": strN("Its primary web domain, such as example.com. One of its other domains swaps places with it. An empty string clears it, and the first of the "+
+			"others takes its place.", 0, 253),
+		"domains": arr("All of its web domains, the primary first, replacing the ones it has: pass the whole list. An empty list clears them. "+
+			"A domain belongs to one company, and a public email provider such as gmail.com is refused.", strN("", 1, 253), domain.MaxCompanyDomains+1),
 		"external_id": strN("Your own system's id for this company, unique in the workspace; use it to find it again when you sync. An empty string clears it.", 0, 200),
 		"notes":       strN("Notes about the company, replacing the current notes. An empty string clears them.", 0, 10000),
 		"fields":      fieldsArg("Custom field values, by key; the others keep theirs. null clears a field.", domain.FieldEntityCompany),
@@ -84,7 +89,7 @@ func contactTools() []*tool {
 		},
 		{
 			Name: "search_companies", Title: "Search companies", Scopes: read, ReadOnly: true, Idempotent: true,
-			Description: "Find companies by name, domain or custom field value, or by label or external_id. Without a query, lists them by name.",
+			Description: "Find companies by name, any of their domains or custom field value, or by label or external_id. Without a query, lists them by name.",
 			Schema: obj(map[string]any{
 				"query":       strN("A name, a domain or part of one, or a field value.", 1, 200),
 				"label":       strN("Only companies with this label.", 1, 50),
@@ -96,13 +101,13 @@ func contactTools() []*tool {
 		},
 		{
 			Name: "get_company", Title: "Get a company", Scopes: read, ReadOnly: true, Idempotent: true,
-			Description: "Read one company by id, external_id, domain or name: details, labels, custom fields, notes and its first 25 people.",
+			Description: "Read one company by id, external_id, any of its domains or name: details, all its domains, labels, custom fields, notes and its first 25 people.",
 			Schema:      obj(map[string]any{"company": str(companyArg)}, "company"),
 			Run:         getCompany,
 		},
 		{
 			Name: "create_company", Title: "Create a company", Scopes: write,
-			Description: "Create a company with a name, and optionally a domain, external_id, labels, notes and custom fields (keys from list_custom_fields " +
+			Description: "Create a company with a name, and optionally its domains, external_id, labels, notes and custom fields (keys from list_custom_fields " +
 				"with entity company). A domain or external_id another company has is refused with that company as existing, unless if_exists is update. " +
 				"Link people to it with create_contact or update_contact.",
 			Schema: obj(merge(companyProps, map[string]any{"labels": labels, "if_exists": enum(ifExistsArg, "error", "update")}), "name"),
@@ -110,8 +115,8 @@ func contactTools() []*tool {
 		},
 		{
 			Name: "update_company", Title: "Update a company", Scopes: write, Destructive: true, Idempotent: true,
-			Description: "Change a company's name, domain, external_id, labels, notes or custom fields. Only the arguments you pass change: " +
-				"labels are added and removed by name and fields are merged. Returns the updated company.",
+			Description: "Change a company's name, domains, external_id, labels, notes or custom fields. Only the arguments you pass change: " +
+				"domains replaces the whole list, labels are added and removed by name and fields are merged. Returns the updated company.",
 			Schema: obj(merge(companyProps, map[string]any{"company": str(companyArg), "add_labels": labels, "remove_labels": unlabels}), "company"),
 			Run:    updateCompany,
 		},
@@ -155,6 +160,7 @@ type apiCompany struct {
 	ID           string         `json:"id"`
 	Name         string         `json:"name"`
 	Domain       string         `json:"domain"`
+	Domains      []string       `json:"domains"`
 	ExternalID   *string        `json:"external_id"`
 	Notes        string         `json:"notes"`
 	Tags         []tagRef       `json:"tags"`
@@ -167,6 +173,7 @@ type outCompany struct {
 	ID           string         `json:"id"`
 	Name         string         `json:"name"`
 	Domain       string         `json:"domain,omitempty"`
+	Domains      []string       `json:"domains,omitempty"`
 	ExternalID   string         `json:"external_id,omitempty"`
 	Labels       []string       `json:"labels,omitempty"`
 	Fields       map[string]any `json:"fields,omitempty"`
@@ -223,7 +230,7 @@ func compactContact(c apiContact, full bool) outContact {
 
 func compactCompany(c apiCompany, full bool) outCompany {
 	n, at := c.ContactCount, c.CreatedAt
-	o := outCompany{ID: c.ID, Name: c.Name, Domain: c.Domain, Labels: labelNames(c.Tags), ContactCount: &n, CreatedAt: &at}
+	o := outCompany{ID: c.ID, Name: c.Name, Domain: c.Domain, Domains: c.Domains, Labels: labelNames(c.Tags), ContactCount: &n, CreatedAt: &at}
 	if c.ExternalID != nil {
 		o.ExternalID = *c.ExternalID
 	}
@@ -667,6 +674,7 @@ func companyByExternalID(ctx context.Context, c *caller, ext string) (apiCompany
 type companyArgs struct {
 	Name         string         `json:"name"`
 	Domain       *string        `json:"domain"`
+	Domains      *[]string      `json:"domains"`
 	ExternalID   *string        `json:"external_id"`
 	Notes        *string        `json:"notes"`
 	Fields       map[string]any `json:"fields"`
@@ -684,6 +692,9 @@ func (a companyArgs) body() (map[string]any, error) {
 	}
 	if a.Domain != nil {
 		b["domain"] = strings.TrimSpace(*a.Domain)
+	}
+	if a.Domains != nil {
+		b["domains"] = *a.Domains
 	}
 	if a.ExternalID != nil {
 		b["external_id"] = strings.TrimSpace(*a.ExternalID)
@@ -745,20 +756,29 @@ func createCompany(ctx context.Context, c *caller, raw json.RawMessage) (any, er
 }
 
 // existingCompany is the company a create collided with: the one with its external_id,
-// else the one with its domain.
+// else the one with one of its domains.
 func existingCompany(ctx context.Context, c *caller, a companyArgs) (apiCompany, bool, error) {
 	if a.ExternalID != nil && strings.TrimSpace(*a.ExternalID) != "" {
 		if co, ok, err := companyByExternalID(ctx, c, strings.TrimSpace(*a.ExternalID)); err != nil || ok {
 			return co, ok, err
 		}
 	}
-	if a.Domain == nil {
-		return apiCompany{}, false, nil
+	var domains []string
+	if a.Domain != nil {
+		domains = append(domains, *a.Domain)
 	}
-	return companyByDomain(ctx, c, *a.Domain)
+	if a.Domains != nil {
+		domains = append(domains, *a.Domains...)
+	}
+	for _, d := range domains {
+		if co, ok, err := companyByDomain(ctx, c, d); err != nil || ok {
+			return co, ok, err
+		}
+	}
+	return apiCompany{}, false, nil
 }
 
-// companyByDomain finds the company with a domain, written as the API stores it: lower
+// companyByDomain finds the company with a domain, primary or extra, written as the API stores it: lower
 // case, without a scheme, "www." or a trailing slash.
 func companyByDomain(ctx context.Context, c *caller, raw string) (apiCompany, bool, error) {
 	d := strings.ToLower(strings.TrimSpace(raw))
@@ -772,7 +792,7 @@ func companyByDomain(ctx context.Context, c *caller, raw string) (apiCompany, bo
 		return apiCompany{}, false, err
 	}
 	for _, co := range pg.Data {
-		if strings.EqualFold(co.Domain, d) {
+		if slices.ContainsFunc(co.Domains, func(x string) bool { return strings.EqualFold(x, d) }) {
 			return co, true, nil
 		}
 	}

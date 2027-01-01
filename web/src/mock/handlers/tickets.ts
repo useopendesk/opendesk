@@ -2,6 +2,7 @@
 
 import type { Attachment, Channel, Message, Priority, ReportsAgents, ReportsOverview, Severity, SuggestionField, Thread, Ticket, TicketPatch, TicketStatus } from "@/lib/api/types";
 import { chatReachable, contactRef, db, me, userRef, type WsData } from "../db";
+import { companyForEmail } from "../companyDomains";
 import { publish } from "../gateway";
 import { rawMessage, sourceFile } from "../mailSource";
 import { HttpError, del, forbidden, get, invalid, notFound, noteHtml, paginate, patch, post, required, respond, s, strArr, type Ctx } from "../router";
@@ -361,7 +362,7 @@ export function registerTickets() {
       if (!email) throw invalid("Contact email is required");
       contact = ws.contacts.find((c) => c.email === email);
       if (!contact) {
-        contact = { id: uuid(), email, emails: [], name: name || email.split("@")[0], phone: "", avatar_url: null, avatar_source: null, company: null, external_id: null, notes: "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+        contact = { id: uuid(), email, emails: [], name: name || email.split("@")[0], phone: "", avatar_url: null, avatar_source: null, company: companyForEmail(ws, email), external_id: null, notes: "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
         ws.contacts.unshift(contact);
         publish(ws, "contact.created", { contact });
       }

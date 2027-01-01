@@ -64,7 +64,7 @@
     "phone": "Telefon",
     "company": "Unternehmen",
     "domain": "Domain",
-    "domainHint": "Kontakte mit dieser E-Mail-Domain können dem Unternehmen zugeordnet werden.",
+    "domainHint": "Neue Kontakte mit einer E-Mail-Adresse dieser Domain werden dem Unternehmen zugeordnet. Chat-Besucher nicht, denn im Chat kann jeder eine beliebige Adresse angeben.",
     "notes": "Notizen",
     "notesHint": "Für dein Team bei jedem Ticket dieses Kontakts sichtbar.",
     "externalId": "Externe ID",
@@ -87,6 +87,16 @@
     "removeLabel": "{{email}} entfernen",
     "primaryTitle": "Als Hauptadresse festlegen?",
     "primaryBody": "{{email}} wird zur E-Mail-Adresse des Kontakts, {{old}} bleibt als weitere Adresse erhalten. Die Anmeldung im Kundenportal läuft dann über {{email}}."
+  },
+  "domains": {
+    "label": "Domains",
+    "hint": "Neue Kontakte mit einer E-Mail-Adresse einer dieser Domains werden dem Unternehmen zugeordnet. Chat-Besucher nicht, denn im Chat kann jeder eine beliebige Adresse angeben.",
+    "add": "Domain hinzufügen",
+    "primary": "Hauptdomain",
+    "makePrimary": "Zur Hauptdomain machen",
+    "remove": "Entfernen",
+    "removeLabel": "{{domain}} entfernen",
+    "others": "Weitere Domains"
   },
   "merge": {
     "title": "{{name}} mit einem anderen Kontakt zusammenführen",

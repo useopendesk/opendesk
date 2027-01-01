@@ -493,6 +493,49 @@ function seedState(ws: WsData): State {
     });
   }
 
+  // Two replies an AI client drafted on the shared account, waiting in Ready for review: one it
+  // wants a person to check first (contracts/collab.md "Check before sending").
+  const waiting = salesThreads.flatMap((t) => {
+    const last = messages.filter((m) => m.thread_id === t.id).pop();
+    return last && !last.outgoing && last.folder_ids.includes(roleId(sales.id, "inbox")) ? [last] : [];
+  });
+  const aiDrafts: [string, string | null][] = [
+    ["Thanks for writing. The figures in your file match what we have, so you can go ahead as planned.", "the attached file could not be read"],
+    ["Thanks for the details. I have added you to the list, and you will hear from us before Friday.", null],
+  ];
+  aiDrafts.forEach(([text, needsCheck], i) => {
+    const answered = waiting[i];
+    if (!answered) return;
+    const id = uuid();
+    const hello = `Hi ${answered.from.name.split(" ")[0]},`;
+    messages.push({
+      ...answered,
+      id,
+      message_id: `${uuid()}@margin.app`,
+      from: { name: sentAs(sales), email: sales.email },
+      to: [answered.from],
+      cc: [],
+      reply_to: [],
+      subject: answered.subject.startsWith("Re: ") ? answered.subject : `Re: ${answered.subject}`,
+      snippet: `${hello} ${text}`.slice(0, 140),
+      body_html: `<p>${escapeHtml(hello)}</p><p>${escapeHtml(text)}</p>`,
+      body_text: `${hello}\n\n${text}`,
+      sent_at: new Date(now - (12 + i * 20) * MIN).toISOString(),
+      unread: false,
+      starred: false,
+      draft: true,
+      draft_id: id,
+      draft_version: "1",
+      in_reply_to_id: answered.id,
+      folder_ids: [roleId(sales.id, "drafts")],
+      attachments: [],
+      sent_by: userRef(me),
+      drafted_by_ai: "Reply helper",
+      ai_draft: { id: uuid(), client: "Reply helper", outcome: null, has_feedback: false, needs_check: needsCheck },
+      outgoing: true,
+    });
+  });
+
   // A follow-up that quotes the one before it under its signature, as most mail clients send it.
   {
     const tid = uuid();
@@ -979,6 +1022,7 @@ function threadOut(ws: WsData, t: ThreadMeta): MailThread {
   const ms = msgsOf(s, t.id);
   const last = ms[ms.length - 1];
   const draft = ms.findLast((m) => m.draft && !m.drafted_by_ai);
+  const waitingAI = ms.findLast((m) => m.draft && m.drafted_by_ai);
   const a = s.accounts.find((x) => x.id === t.account_id);
   const people: MailAddress[] = [];
   for (const m of [...ms].reverse()) for (const p of [m.from, ...m.to, ...m.cc]) if (!people.some((x) => x.email === p.email)) people.push(p);
@@ -1007,9 +1051,15 @@ function threadOut(ws: WsData, t: ThreadMeta): MailThread {
     category: categoryOf(ws, t),
     draft: draft ? { draft_id: draft.id, drafted_by: draft.sent_by?.name ?? "", saved_at: draft.draft_saved_at ?? draft.sent_at } : null,
     last_sent_id: ms.findLast((m) => !m.draft && m.sent_by)?.id ?? null,
-    // The demo has no AI client drafting, so no conversation has an AI draft waiting.
-    ai_draft: null,
+    ai_draft: waitingAI
+      ? { draft_id: waitingAI.id, draft_version: waitingAI.draft_version, drafted_by: waitingAI.drafted_by_ai!, snippet: waitingAI.snippet, to: waitingAI.to, record_id: waitingAI.ai_draft?.id ?? null, needs_check: waitingAI.ai_draft?.needs_check ?? null }
+      : null,
   };
+}
+
+/** Ready for review: an AI draft waits in an inbox or Sent conversation. */
+function reviewable(s: State, t: MailThread): boolean {
+  return !!t.ai_draft && (inRole(s, t, "inbox") || inRole(s, t, "sent")) && !inRole(s, t, "trash") && !inRole(s, t, "spam");
 }
 
 /** A conversation's tab (contracts/collab.md "Categories"): sorted on first read, null while its account's inbox is not split. */
@@ -1246,8 +1296,7 @@ function listThreads(ws: WsData, ctx: Ctx) {
         case "snoozed":
           return !!t.snoozed_until && inHandlingQueue(s, t);
         case "ai_review":
-          // The demo has no AI client drafting, so nothing waits for review.
-          return false;
+          return reviewable(s, t);
         default:
           return false;
       }
@@ -1396,6 +1445,9 @@ function counts(ws: WsData) {
   const assignedOpen = all.filter((t) => t.assignees.some((a) => a.id === me) && isOpen(s, t));
   const assigned: Record<string, number> = {};
   for (const t of assignedOpen) assigned[t.account_id] = (assigned[t.account_id] ?? 0) + 1;
+  const review = mine.filter((t) => reviewable(s, t));
+  const aiReview: Record<string, number> = {};
+  for (const t of review) aiReview[t.account_id] = (aiReview[t.account_id] ?? 0) + 1;
   // Unread in spam by account, only accounts with some (contracts/collab.md "Spam beside Needs action").
   const spamUnread = mine.filter((t) => t.unread && inRole(s, t, "spam"));
   const spam: Record<string, number> = {};
@@ -1410,7 +1462,7 @@ function counts(ws: WsData) {
       drafts: mine.filter((t) => inRole(s, t, "drafts")).length,
       needs_action: mine.filter((t) => t.needs_action && inHandlingQueue(s, t)).length,
       snoozed: mine.filter((t) => !!t.snoozed_until && inHandlingQueue(s, t)).length,
-      ai_review: 0,
+      ai_review: review.length,
       spam: spamUnread.length,
     },
     accounts,
@@ -1418,7 +1470,7 @@ function counts(ws: WsData) {
     addresses,
     assigned,
     categories,
-    ai_review: {},
+    ai_review: aiReview,
     spam,
   };
 }
@@ -2451,6 +2503,9 @@ export function registerCollab() {
       sent_at: nowIso(),
       attachments: [...kept, ...uploads.map((u) => ({ id: "", filename: u.filename, content_type: u.content_type, size: u.size_bytes, inline: false, content_id: "", url: u.url }))].map((x, i) => ({ ...x, id: String(i) })),
       sent_by: userRef(db.meId),
+      // A person's save takes an AI draft over (contracts/collab.md "AI drafts").
+      drafted_by_ai: null,
+      ai_draft: m.ai_draft ? { ...m.ai_draft, needs_check: null } : m.ai_draft,
       outgoing: true,
     });
     // A conversation of drafts alone is named by them.
@@ -2536,6 +2591,7 @@ export function registerCollab() {
     const snoozeUntil = sendSnoozeTime(a, ctx.query.get("snooze_until"));
     const followUp = followUpHours(ctx.ws, ctx.query.get("follow_up_hours"));
     if (isRecord(ctx.body) && Object.keys(ctx.body).length) writeDraft(ctx.ws, m, ctx.body, a);
+    else if (m.ai_draft?.needs_check) throw new HttpError(409, "draft_needs_check", "This draft needs a check first. Open it, then send it.");
     const all = [...m.to, ...m.cc, ...m.bcc];
     if (!all.length) throw invalid("Add a recipient.");
     if (all.some((x) => x.email.endsWith("@bounce.test"))) throw new HttpError(502, "send_failed", "The provider refused the message: 550 5.1.1 mailbox unavailable");

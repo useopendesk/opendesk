@@ -31,6 +31,7 @@ type companyOut struct {
 		ID         string   `json:"id"`
 		Name       string   `json:"name"`
 		Domain     string   `json:"domain"`
+		Domains    []string `json:"domains"`
 		ExternalID string   `json:"external_id"`
 		Labels     []string `json:"labels"`
 	} `json:"company"`
@@ -188,5 +189,58 @@ func TestContactAndCompanySync(t *testing.T) {
 	ro := toolNames(t, e.session(e.APIKey(e.WS, auth.ScopeContactsRead)))
 	if slices.Contains(ro, "create_contact") || slices.Contains(ro, "update_company") || slices.Contains(ro, "api_write") {
 		t.Fatalf("read-only tools: %v", ro)
+	}
+}
+
+// A company's whole domain list is read, set and found through the tools, and a new contact
+// joins the company that has their address's domain.
+func TestCompanyDomainsTools(t *testing.T) {
+	e := newEnv(t)
+	s := e.session(e.APIKey(e.WS, auth.ScopeContactsRead, auth.ScopeContactsWrite))
+	var co companyOut
+	call(t, s, "create_company", map[string]any{"name": "Acme", "domains": []string{"acme.example", "acme.test"}}, &co)
+	id := co.Company.ID
+	if co.Company.Domain != "acme.example" || !slices.Equal(co.Company.Domains, []string{"acme.example", "acme.test"}) {
+		t.Fatalf("create_company: %+v", co)
+	}
+	var one companyOut
+	call(t, s, "get_company", map[string]any{"company": "https://www.ACME.test/"}, &one)
+	if one.Company.ID != id || !slices.Equal(one.Company.Domains, co.Company.Domains) {
+		t.Fatalf("get_company by an extra domain: %+v", one)
+	}
+	var found struct {
+		Companies []struct {
+			ID string `json:"id"`
+		} `json:"companies"`
+	}
+	call(t, s, "search_companies", map[string]any{"query": "acme.test"}, &found)
+	if len(found.Companies) != 1 || found.Companies[0].ID != id {
+		t.Fatalf("search_companies: %+v", found)
+	}
+
+	// A company that has one of the domains is the one a create collides with.
+	res := call(t, s, "create_company", map[string]any{"name": "Copy", "domains": []string{"copy.example", "acme.test"}}, nil)
+	b := errorBody(t, text(res))
+	if existing, _ := b["existing"].(map[string]any); !res.IsError || b["code"] != "already_exists" || existing["id"] != id {
+		t.Fatalf("taken extra domain: %s", text(res))
+	}
+	if res = call(t, s, "update_company", map[string]any{"company": id, "domains": []string{"gmail.com"}}, nil); !res.IsError {
+		t.Fatalf("a public provider was accepted: %s", text(res))
+	}
+
+	co = companyOut{}
+	call(t, s, "update_company", map[string]any{"company": id, "domain": "acme.test"}, &co)
+	if !slices.Equal(co.Company.Domains, []string{"acme.test", "acme.example"}) {
+		t.Fatalf("swapped primary: %+v", co)
+	}
+	var ct contactOut
+	call(t, s, "create_contact", map[string]any{"email": "ann@acme.example"}, &ct)
+	if ct.Contact.Company == nil || ct.Contact.Company.ID != id {
+		t.Fatalf("create_contact: %+v", ct)
+	}
+	co = companyOut{}
+	call(t, s, "update_company", map[string]any{"company": id, "domains": []string{}}, &co)
+	if co.Company.Domain != "" || len(co.Company.Domains) != 0 {
+		t.Fatalf("cleared: %+v", co)
 	}
 }

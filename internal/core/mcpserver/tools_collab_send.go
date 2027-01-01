@@ -77,8 +77,8 @@ func sendCollabDraft(ctx context.Context, c *caller, raw json.RawMessage) (any, 
 }
 
 // sendQuestion is the email as the person reads it before saying yes. Some clients fold a
-// question after three lines (Claude Code does), so the first three say who gets it, what it is, and which files
-// and links go along; the text follows. Every value stays on its own line, so neither a
+// question after three lines (Claude Code does), so the first three say who gets it, what it is, and what
+// its writer wants checked with the files and links that go along; the text follows. Every value stays on its own line, so neither a
 // subject nor a body can pass for an address.
 func sendQuestion(r collab.SendReview) string {
 	var to []string
@@ -103,6 +103,9 @@ func sendQuestion(r collab.SendReview) string {
 	fmt.Fprintf(&b, "Send this email to %s?\nSubject: %s · From: %s\n", who, subject, oneLine(r.From))
 
 	var along []string
+	if r.NeedsCheck != "" {
+		along = append(along, "Check first: "+oneLine(r.NeedsCheck))
+	}
 	if len(r.Files) > 0 {
 		along = append(along, "Files: "+joined(r.Files))
 	}

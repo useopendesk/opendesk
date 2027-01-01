@@ -64,7 +64,7 @@
     "phone": "Phone",
     "company": "Company",
     "domain": "Domain",
-    "domainHint": "Contacts with this email domain can be matched to the company.",
+    "domainHint": "New contacts with an email address at this domain join the company. Chat visitors don’t, because anyone can type any address in a chat.",
     "notes": "Notes",
     "notesHint": "Visible to your team on every ticket from this contact.",
     "externalId": "External id",
@@ -87,6 +87,16 @@
     "removeLabel": "Remove {{email}}",
     "primaryTitle": "Make this the primary address?",
     "primaryBody": "{{email}} becomes the contact’s email, and {{old}} stays as another address. Signing in to the customer portal then uses {{email}}."
+  },
+  "domains": {
+    "label": "Domains",
+    "hint": "New contacts with an email address at one of these domains join the company. Chat visitors don’t, because anyone can type any address in a chat.",
+    "add": "Add domain",
+    "primary": "Primary",
+    "makePrimary": "Make primary",
+    "remove": "Remove",
+    "removeLabel": "Remove {{domain}}",
+    "others": "Other domains"
   },
   "merge": {
     "title": "Merge {{name}} into another contact",
