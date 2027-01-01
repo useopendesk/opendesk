@@ -50,10 +50,12 @@ type SendReview struct {
 	Subject string   `json:"subject"`
 	Text    string   `json:"text"`
 	// Links are the addresses its links open that Text does not show.
-	Links        []string  `json:"links"`
-	Files        []string  `json:"files"`
-	ThreadID     uuid.UUID `json:"thread_id"`
-	Confirmation string    `json:"confirmation"`
+	Links    []string  `json:"links"`
+	Files    []string  `json:"files"`
+	ThreadID uuid.UUID `json:"thread_id"`
+	// NeedsCheck is why the draft's AI client asked for a check ("Check before sending"), "" for none.
+	NeedsCheck   string `json:"needs_check"`
+	Confirmation string `json:"confirmation"`
 }
 
 func (s *service) registerClientSends(api huma.API) {
@@ -78,6 +80,10 @@ func (s *service) registerClientSends(api huma.API) {
 			if err := s.sendable(ctx, m, a); err != nil {
 				return nil, httpx.Wrap(err)
 			}
+			check, err := draftNeedsCheck(ctx, s.d.DB.Pool, m)
+			if err != nil {
+				return nil, httpx.Wrap(err)
+			}
 			token, _, err := s.d.Tokens.Sign(auth.Claims{Purpose: auth.PurposeMailSend, Workspace: p.WorkspaceID.String(),
 				Data:             map[string]string{"version": in.Body.Version},
 				RegisteredClaims: jwt.RegisteredClaims{ID: m.ID.String()}}, p.APIKeyID.String(), auth.MailSendTTL)
@@ -85,7 +91,7 @@ func (s *service) registerClientSends(api huma.API) {
 				return nil, httpx.Wrap(err)
 			}
 			return &struct{ Body SendReview }{SendReview{From: m.From.Email, To: emails(m.To), Cc: emails(m.Cc), Bcc: emails(m.Bcc),
-				Subject: m.Subject, Text: m.BodyText, Links: hiddenLinks(m.BodyHTML, m.BodyText), Files: fileNames(m.Attachments), ThreadID: m.ThreadID, Confirmation: token}}, nil
+				Subject: m.Subject, Text: m.BodyText, Links: hiddenLinks(m.BodyHTML, m.BodyText), Files: fileNames(m.Attachments), ThreadID: m.ThreadID, NeedsCheck: check, Confirmation: token}}, nil
 		})
 
 	collabOp(api, huma.Operation{OperationID: "send-confirmed-collab-draft", Method: http.MethodPost, Path: "/v1/collab/drafts/{id}/send-confirmed",

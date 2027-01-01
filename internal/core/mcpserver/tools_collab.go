@@ -71,6 +71,7 @@ func collabTools() []*tool {
 				"body":         strN("Optional introduction in markdown.", 1, maxBodyChars),
 				"to":           arr("Recipients.", strN("", 3, 254), 20),
 				"cc":           arr("Copied addresses.", strN("", 3, 254), 20),
+				"needs_check":  strN("Only when a person must look at something before this goes out: what to check, in a few words.", 0, 200),
 			}, "conversation", "message_id"),
 			Run: draftCollabForward,
 		},
@@ -102,6 +103,8 @@ func collabTools() []*tool {
 				"cc":            arr("Copied addresses instead of the message's.", strN("", 3, 254), 20),
 				"attachment_ids": arr("New files from upload_collab_attachment. Leave out to keep the draft's files as they are.",
 					str("An attachment_id from upload_collab_attachment."), maxDraftAttachments),
+				"needs_check": strN("Only when a person must look at something before this goes out (a file you could not read, a price you are not sure of): what to check, in a few words. "+
+					"The draft then shows it and cannot be sent from the list with one click. Left out on a revision, the draft keeps what it has; an empty text removes it.", 0, 200),
 				"note": strN("An internal note for the reviewer, in markdown, saved with the draft as an AI note (never sent): why it needs a person, what to check.", 1, maxNoteChars),
 			}, "conversation", "body"),
 			Run: draftCollabReply,
@@ -185,6 +188,7 @@ func listCollabDraftOutcomes(ctx context.Context, c *caller, raw json.RawMessage
 			ConversationID string     `json:"conversation_id"`
 			DraftID        string     `json:"draft_id"`
 			ClientRef      string     `json:"client_ref"`
+			NeedsCheck     string     `json:"needs_check"`
 			AIBodyHTML     string     `json:"ai_body_html"`
 			Outcome        *string    `json:"outcome"`
 			OutcomeAt      *time.Time `json:"outcome_at"`
@@ -214,6 +218,7 @@ func listCollabDraftOutcomes(ctx context.Context, c *caller, raw json.RawMessage
 		At            *time.Time   `json:"at,omitempty"`
 		EditedByHuman bool         `json:"taken_over_by_a_person,omitempty"`
 		ClientRef     string       `json:"client_ref,omitempty"`
+		NeedsCheck    string       `json:"needs_check,omitempty"`
 		YourText      string       `json:"your_text"`
 		SentMessageID string       `json:"sent_message_id,omitempty"`
 		Feedback      *feedbackOut `json:"feedback,omitempty"`
@@ -225,7 +230,7 @@ func listCollabDraftOutcomes(ctx context.Context, c *caller, raw json.RawMessage
 	}{Outcomes: []outcomeOut{}, NextCursor: pg.NextCursor}
 	for _, d := range pg.Data {
 		o := outcomeOut{Conversation: d.ConversationID, DraftID: d.DraftID, At: d.OutcomeAt, EditedByHuman: d.TakenOverAt != nil,
-			ClientRef: d.ClientRef, YourText: clip(email.HTMLToText(d.AIBodyHTML), messageChars), Cursor: d.Cursor}
+			ClientRef: d.ClientRef, NeedsCheck: d.NeedsCheck, YourText: clip(email.HTMLToText(d.AIBodyHTML), messageChars), Cursor: d.Cursor}
 		if d.Outcome != nil {
 			o.Outcome = *d.Outcome
 		}
@@ -277,8 +282,11 @@ type apiMailMessage struct {
 	DraftID      *string       `json:"draft_id"`
 	InReplyToID  string        `json:"in_reply_to_id"`
 	DraftedByAI  *string       `json:"drafted_by_ai"`
-	Outgoing     bool          `json:"outgoing"`
-	Attachments  []struct {
+	AIDraft      *struct {
+		NeedsCheck string `json:"needs_check"`
+	} `json:"ai_draft"`
+	Outgoing    bool `json:"outgoing"`
+	Attachments []struct {
 		Filename string `json:"filename"`
 		Inline   bool   `json:"inline"`
 	} `json:"attachments"`
@@ -335,6 +343,7 @@ type outMail struct {
 	DraftID      string    `json:"draft_id,omitempty"`
 	DraftVersion string    `json:"draft_version,omitempty"`
 	DraftedByAI  string    `json:"drafted_by_ai,omitempty"`
+	NeedsCheck   string    `json:"needs_check,omitempty"`
 	Attachments  []string  `json:"attachments,omitempty"`
 	Text         string    `json:"text"`
 	Truncated    bool      `json:"truncated,omitempty"`
@@ -498,6 +507,9 @@ func renderConversation(d *apiMailDetail) conversationOut {
 		}
 		if m.DraftedByAI != nil {
 			om.DraftedByAI = *m.DraftedByAI
+			if m.AIDraft != nil {
+				om.NeedsCheck = m.AIDraft.NeedsCheck
+			}
 		}
 		for _, at := range m.Attachments {
 			if !at.Inline {
@@ -665,6 +677,7 @@ type collabDraftResult struct {
 	Cc           []string `json:"cc,omitempty"`
 	Subject      string   `json:"subject"`
 	DraftedByAI  string   `json:"drafted_by_ai,omitempty"`
+	NeedsCheck   string   `json:"needs_check,omitempty"`
 	Attachments  []string `json:"attachments,omitempty"`
 	Note         string   `json:"note"`
 }
@@ -684,6 +697,7 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		Cc            []string `json:"cc"`
 		AttachmentIDs []string `json:"attachment_ids"`
 		Note          string   `json:"note"`
+		NeedsCheck    *string  `json:"needs_check"`
 	}](raw)
 	if err != nil {
 		return nil, err
@@ -746,6 +760,9 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		if len(a.AttachmentIDs) > 0 {
 			body["attachment_ids"] = a.AttachmentIDs
 		}
+		if a.NeedsCheck != nil {
+			body["needs_check"] = *a.NeedsCheck
+		}
 		if err := c.do(ctx, http.MethodPut, "/v1/collab/drafts/"+id, nil, body, &saved); err != nil {
 			return nil, err
 		}
@@ -779,6 +796,9 @@ func draftCollabReply(ctx context.Context, c *caller, raw json.RawMessage) (any,
 		if len(a.AttachmentIDs) > 0 {
 			body["attachment_ids"] = a.AttachmentIDs
 		}
+		if a.NeedsCheck != nil {
+			body["needs_check"] = *a.NeedsCheck
+		}
 		if a.ClaimToken != "" {
 			token, err := idRef(a.ClaimToken, "claim_token")
 			if err != nil {
@@ -803,6 +823,9 @@ func collabDraftOutput(saved apiMailMessage) collabDraftResult {
 	}
 	if saved.DraftedByAI != nil {
 		out.DraftedByAI = *saved.DraftedByAI
+	}
+	if saved.AIDraft != nil {
+		out.NeedsCheck = saved.AIDraft.NeedsCheck
 	}
 	for _, file := range saved.Attachments {
 		if !file.Inline {
@@ -890,6 +913,7 @@ func draftCollabForward(ctx context.Context, c *caller, raw json.RawMessage) (an
 		Body         string   `json:"body"`
 		To           []string `json:"to"`
 		Cc           []string `json:"cc"`
+		NeedsCheck   *string  `json:"needs_check"`
 	}](raw)
 	if err != nil {
 		return nil, err
@@ -916,6 +940,9 @@ func draftCollabForward(ctx context.Context, c *caller, raw json.RawMessage) (an
 	}
 	body := map[string]any{"account_id": d.Account.ID, "mode": "forward", "message_id": orig.ID, "to": a.To,
 		"cc": a.Cc, "subject": "", "body_html": html, "forward_attachments": true}
+	if a.NeedsCheck != nil {
+		body["needs_check"] = *a.NeedsCheck
+	}
 	var saved apiMailMessage
 	if err := c.do(ctx, http.MethodPost, "/v1/collab/drafts", nil, body, &saved); err != nil {
 		return nil, err

@@ -288,7 +288,8 @@ func threadActivity(ctx context.Context, q db.Querier, wid uuid.UUID, tids []uui
 	rows, err := q.Query(ctx, `SELECT DISTINCT ON (m.thread_id, m.draft, m.draft AND m.ai_client IS NOT NULL)
 		m.thread_id, m.id, m.created_at, m.draft, m.draft AND m.ai_client IS NOT NULL,
 		COALESCE(m.ai_client, u.name, ''), CASE WHEN m.draft AND m.ai_client IS NOT NULL THEN m.snippet ELSE '' END,
-		CASE WHEN m.draft AND m.ai_client IS NOT NULL THEN m.to_addrs END, d.id
+		CASE WHEN m.draft AND m.ai_client IS NOT NULL THEN m.to_addrs END, d.id,
+		CASE WHEN m.draft AND m.ai_client IS NOT NULL AND d.taken_over_at IS NULL THEN NULLIF(d.needs_check, '') END
 		FROM collab_messages m
 		LEFT JOIN users u ON u.id = m.sent_by
 		LEFT JOIN collab_ai_drafts d ON d.draft_message_id = m.id
@@ -306,7 +307,8 @@ func threadActivity(ctx context.Context, q db.Querier, wid uuid.UUID, tids []uui
 		var name, snippet string
 		var to []Address
 		var record *uuid.UUID
-		if err := rows.Scan(&tid, &id, &saved, &draft, &ai, &name, &snippet, &to, &record); err != nil {
+		var check *string
+		if err := rows.Scan(&tid, &id, &saved, &draft, &ai, &name, &snippet, &to, &record, &check); err != nil {
 			return nil, err
 		}
 		a := out[tid]
@@ -317,7 +319,7 @@ func threadActivity(ctx context.Context, q db.Querier, wid uuid.UUID, tids []uui
 			if to == nil {
 				to = []Address{}
 			}
-			a.ai = &ThreadAIDraft{DraftID: id, DraftVersion: draftVersion(saved), DraftedBy: name, Snippet: snippet, To: to, RecordID: record}
+			a.ai = &ThreadAIDraft{DraftID: id, DraftVersion: draftVersion(saved), DraftedBy: name, Snippet: snippet, To: to, RecordID: record, NeedsCheck: check}
 		default:
 			a.draft = &ThreadDraft{DraftID: id, DraftedBy: name, SavedAt: saved}
 		}

@@ -45,6 +45,9 @@ struct MailComposeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
+                    if let reason = store.checkReason {
+                        Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle").padding(.horizontal, 16).padding(.vertical, 10)
+                    }
                     if store.senders.count > 1 || store.sender == nil { fromRow; Hairline(inset: 16) }
                     MailRecipientField(label: "To", emails: $store.to, suggestions: suggestions, focused: $focus, field: .to) {
                         if !showCopies {
@@ -283,6 +286,9 @@ struct MailReplyComposer: View {
             }
             .foregroundStyle(Theme.fg3)
             .buttonStyle(.plain)
+            if let reason = store.checkReason {
+                Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle")
+            }
             TextField(text: $store.body, axis: .vertical) {
                 Text("Write your reply").foregroundStyle(Theme.fg4)
             }

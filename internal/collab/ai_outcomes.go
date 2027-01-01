@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -35,6 +36,7 @@ const (
 	OutcomeAbandoned     = "abandoned"
 
 	maxClientRef      = 200
+	maxNeedsCheck     = 200
 	maxFeedbackNote   = 2000
 	outcomesDefault   = 50
 	outcomesMax       = 200
@@ -60,20 +62,26 @@ type AIDraftRef struct {
 	Outcome *string `json:"outcome"`
 	// HasFeedback reports that a person has given feedback on it.
 	HasFeedback bool `json:"has_feedback"`
+	// NeedsCheck is why the client asked a person to check the draft before it goes out;
+	// null when it did not, and once a person has saved or sent it ("Check before sending").
+	NeedsCheck *string `json:"needs_check"`
 }
 
 // AIDraftOutcome is one item of a key's outcome feed.
 type AIDraftOutcome struct {
-	ID             uuid.UUID  `json:"id"`
-	ConversationID uuid.UUID  `json:"conversation_id"`
-	DraftID        uuid.UUID  `json:"draft_id"`
-	Client         string     `json:"client"`
-	ClientRef      string     `json:"client_ref"`
-	AIBodyHTML     string     `json:"ai_body_html"`
-	AISavedAt      time.Time  `json:"ai_saved_at"`
-	TakenOverAt    *time.Time `json:"taken_over_at"`
-	Outcome        *string    `json:"outcome"`
-	OutcomeAt      *time.Time `json:"outcome_at"`
+	ID             uuid.UUID `json:"id"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+	DraftID        uuid.UUID `json:"draft_id"`
+	Client         string    `json:"client"`
+	ClientRef      string    `json:"client_ref"`
+	AIBodyHTML     string    `json:"ai_body_html"`
+	AISavedAt      time.Time `json:"ai_saved_at"`
+	// NeedsCheck is why the client asked for a check when it last saved the draft, kept
+	// after a person took it over; null when it did not.
+	NeedsCheck  *string    `json:"needs_check"`
+	TakenOverAt *time.Time `json:"taken_over_at"`
+	Outcome     *string    `json:"outcome"`
+	OutcomeAt   *time.Time `json:"outcome_at"`
 	// SentMessageID is the message sent instead of or from the draft; read it with the
 	// conversation (GET /v1/collab/threads/{id}).
 	SentMessageID *uuid.UUID `json:"sent_message_id"`
@@ -90,16 +98,50 @@ type AIDraftOutcome struct {
 // person took over, or that already has an outcome, is not the AI's to change.
 func recordAISave(ctx context.Context, tx pgx.Tx, id uuid.UUID, ai *aiDrafter) error {
 	_, err := tx.Exec(ctx, `INSERT INTO collab_ai_drafts (id, workspace_id, account_id, thread_id, api_key_id, member_id, client,
-			draft_message_id, client_ref, ai_body_html)
-		SELECT $2, m.workspace_id, m.account_id, m.thread_id, $3, $4, $5, m.id, $6, m.body_html
+			draft_message_id, client_ref, ai_body_html, needs_check)
+		SELECT $2, m.workspace_id, m.account_id, m.thread_id, $3, $4, $5, m.id, $6, m.body_html, COALESCE($7, '')
 		FROM collab_messages m WHERE m.id = $1 AND m.draft
 		ON CONFLICT (draft_message_id) DO UPDATE SET client = EXCLUDED.client, thread_id = EXCLUDED.thread_id,
 			client_ref = CASE WHEN EXCLUDED.client_ref = '' THEN collab_ai_drafts.client_ref ELSE EXCLUDED.client_ref END,
-			ai_body_html = EXCLUDED.ai_body_html, ai_saved_at = now()
+			ai_body_html = EXCLUDED.ai_body_html, ai_saved_at = now(), needs_check = COALESCE($7, collab_ai_drafts.needs_check)
 		WHERE collab_ai_drafts.taken_over_at IS NULL AND collab_ai_drafts.outcome IS NULL
 			AND collab_ai_drafts.api_key_id = EXCLUDED.api_key_id`,
-		id, ids.New(), ai.APIKeyID, ai.P.UserID, ai.Client, clipRunes(strings.TrimSpace(ai.Ref), maxClientRef))
+		id, ids.New(), ai.APIKeyID, ai.P.UserID, ai.Client, clipRunes(strings.TrimSpace(ai.Ref), maxClientRef), ai.NeedsCheck)
 	return err
+}
+
+// cleanNeedsCheck is the reason an AI key gives for a check as one plain line; nil keeps what
+// the draft has, "" asks for none.
+func cleanNeedsCheck(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	line := strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, *raw)), " ")
+	line = clipRunes(line, maxNeedsCheck)
+	return &line
+}
+
+// draftNeedsCheck is why the AI client that saved draft m asked for a check; "" when it did
+// not, or a person has saved the draft since.
+func draftNeedsCheck(ctx context.Context, q db.Querier, m *messageRow) (string, error) {
+	if m.AIClient == nil {
+		return "", nil
+	}
+	var reason string
+	err := q.QueryRow(ctx, `SELECT needs_check FROM collab_ai_drafts WHERE workspace_id = $1 AND draft_message_id = $2
+		AND taken_over_at IS NULL`, m.WorkspaceID, m.ID).Scan(&reason)
+	if db.IsNotFound(err) {
+		return "", nil
+	}
+	return reason, err
 }
 
 // markTakenOver records a person's first save of an AI draft (message id), in tx.
@@ -244,7 +286,8 @@ func aiDraftRefs(ctx context.Context, q db.Querier, list []*messageRow) (map[uui
 	if len(drafts)+len(sent) == 0 {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, `SELECT id, draft_message_id, sent_message_id, outcome, client, feedback_at IS NOT NULL
+	rows, err := q.Query(ctx, `SELECT id, draft_message_id, sent_message_id, outcome, client, feedback_at IS NOT NULL,
+			CASE WHEN taken_over_at IS NULL AND sent_message_id IS NULL THEN NULLIF(needs_check, '') END
 		FROM collab_ai_drafts
 		WHERE draft_message_id = ANY($1)
 			OR (sent_message_id = ANY($2) AND outcome IN ('sent_unchanged', 'sent_edited'))`, drafts, sent)
@@ -256,7 +299,7 @@ func aiDraftRefs(ctx context.Context, q db.Querier, list []*messageRow) (map[uui
 		var r AIDraftRef
 		var draft uuid.UUID
 		var sentID *uuid.UUID
-		if err := rows.Scan(&r.ID, &draft, &sentID, &r.Outcome, &r.Client, &r.HasFeedback); err != nil {
+		if err := rows.Scan(&r.ID, &draft, &sentID, &r.Outcome, &r.Client, &r.HasFeedback, &r.NeedsCheck); err != nil {
 			return nil, err
 		}
 		if sentID != nil && r.Outcome != nil && strings.HasPrefix(*r.Outcome, "sent_") {
@@ -327,7 +370,7 @@ func (s *service) registerOutcomeRoutes(api huma.API) {
 			limit = min(limit, outcomesMax)
 			rows, err := s.d.DB.Pool.Query(ctx, `SELECT d.id, d.thread_id, d.draft_message_id, d.client, d.client_ref, d.ai_body_html,
 					d.ai_saved_at, d.taken_over_at, d.outcome, d.outcome_at, d.sent_message_id, d.feedback_reason, d.feedback_note,
-					d.better_answer_html, d.feedback_at, d.seq
+					d.better_answer_html, d.feedback_at, d.seq, NULLIF(d.needs_check, '')
 				FROM collab_ai_drafts d JOIN collab_threads t ON t.id = d.thread_id
 				WHERE d.workspace_id = $1 AND d.api_key_id = $3 AND d.seq > $4
 					AND (d.outcome IS NOT NULL OR d.feedback_at IS NOT NULL) AND `+threadVisibleSQL("t", "$2")+`
@@ -343,7 +386,7 @@ func (s *service) registerOutcomeRoutes(api huma.API) {
 				var at *time.Time
 				var seq int64
 				if err := r.Scan(&o.ID, &o.ConversationID, &o.DraftID, &o.Client, &o.ClientRef, &o.AIBodyHTML, &o.AISavedAt,
-					&o.TakenOverAt, &o.Outcome, &o.OutcomeAt, &o.SentMessageID, &reason, &note, &better, &at, &seq); err != nil {
+					&o.TakenOverAt, &o.Outcome, &o.OutcomeAt, &o.SentMessageID, &reason, &note, &better, &at, &seq, &o.NeedsCheck); err != nil {
 					return o, err
 				}
 				if reason != nil && at != nil {

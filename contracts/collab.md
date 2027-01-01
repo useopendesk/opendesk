@@ -941,6 +941,14 @@ Any AI client, whatever model runs it (local or hosted), may draft replies and f
   moment: changes to a draft take turns, and the key is checked when its turn comes, before the
   provider is called, so its save never replaces a person's. Sending is a person's, from the composer or by saying yes in their AI client ("Sending from an AI client"). Each save by a key is audit-logged (`collab.ai_draft_saved`, actor the member,
   `actor: "ai"` with the key).
+- **Check before sending** (GH#822): a key may say why a person must check its draft, `needs_check`
+  (one line, ≤200), on `POST /v1/collab/drafts` and `PUT /v1/collab/drafts/{id}`; refused from a
+  person (`422`). Left out on a save again it stays, `""` removes it. Such a draft never goes out as
+  saved: `POST /v1/collab/drafts/{id}/send` without a body is `409 draft_needs_check`, and a list row
+  offers Review, which opens it, instead of Send. It is sent from the open composer, whose save takes it over, or by
+  a yes to `send_collab_draft`, whose question shows the reason. A person's save clears it. The
+  reason is on `MailThread.ai_draft` and the message's `ai_draft` while the draft waits, and stays on
+  the key's outcome feed, so a client can tell what became of the drafts it was unsure of.
 - **MCP tools** (contracts/agent.md): `list_collab_conversations`, `get_collab_conversation`,
   `upload_collab_attachment`, `draft_collab_reply`, `draft_collab_forward`, `claim_collab_conversation`, `release_collab_conversation`,
   `add_collab_note` and `list_collab_draft_outcomes`, offered to a key with `collab:draft`.
@@ -958,8 +966,9 @@ they already have open: they never sign in to opendesk to approve a mail.
 - **The question**: the MCP tool `send_collab_draft` takes `draft_id` and `draft_version`, never
   recipients or text. Its first call answers with a question (contracts/agent.md "Asking the
   person") that shows the saved draft. Clients may fold it after three lines, so those are the
-  recipients (counted when there are several, Cc and Bcc marked), the subject and sender, and the
-  file names with where links go when the text does not say. Then the text: 3,000 characters and how
+  recipients (counted when there are several, Cc and Bcc marked), the subject and sender, and what
+  the draft's writer wants checked (`needs_check`) with the file names and where links go when the
+  text does not say. Then the text: 3,000 characters and how
   many more there are. The agent writes the mail in the chat first.
   Yes sends that version. No, or closing the question, leaves the draft.
 - **A client that cannot ask** gets `outcome: "ask_in_mail"` with `open_url`, the draft in Mail,
@@ -1251,6 +1260,7 @@ interface MailThread {
     snippet: string            //   its first lines
     to: Address[]
     record_id: string | null   //   its AI draft record ("AI draft outcomes"): feedback names it once the draft is discarded
+    needs_check: string | null //   why a person must check it first ("Check before sending")
   } | null
 }
 
@@ -1292,6 +1302,7 @@ interface AIDraftRef {
   client: string               // the key's name when it last saved the draft
   outcome: AIDraftOutcomeKind | null
   has_feedback: boolean
+  needs_check: string | null   // why the key asked for a check; null once a person saved or sent the draft
 }
 
 interface AIDraftOutcome {     // an item of GET /v1/collab/ai-drafts/outcomes
@@ -1302,6 +1313,7 @@ interface AIDraftOutcome {     // an item of GET /v1/collab/ai-drafts/outcomes
   client_ref: string
   ai_body_html: string         // the AI's last saved text
   ai_saved_at: string
+  needs_check: string | null   // why the key asked for a check when it last saved the draft
   taken_over_at: string | null // when a person first saved it
   outcome: AIDraftOutcomeKind | null
   outcome_at: string | null

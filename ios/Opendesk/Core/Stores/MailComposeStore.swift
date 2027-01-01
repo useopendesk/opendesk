@@ -65,6 +65,8 @@ final class MailComposeStore {
     let threadID: String?
     /// The message answered or forwarded.
     let original: MailMessage?
+    /// Why the AI draft this continues needs a check, as it was when it was opened: saving clears it.
+    private(set) var checkReason: String?
 
     var senders: [MailSender] = []
     var sender: MailSender? {
@@ -138,6 +140,7 @@ final class MailComposeStore {
         let mode: MailComposeMode = original == nil ? .new : .reply
         self.init(api: api, mode: mode, threadID: threadID, original: original, senders: senders, ownEmails: ownEmails)
         draftID = draft.draftID ?? draft.id
+        checkReason = draft.needsCheck
         if let match = senders.first(where: { $0.email == (draft.ownAddress ?? draft.from.email).lowercased() && $0.accountID == draft.accountID }) {
             sender = match
         }

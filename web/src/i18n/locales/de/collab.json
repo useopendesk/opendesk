@@ -110,6 +110,8 @@
     "aiDraftEdit": "Bearbeiten",
     "aiDraftSendHint": "Diesen Entwurf so senden",
     "aiDraftEditHint": "Die Unterhaltung mit diesem Entwurf im Editor öffnen",
+    "aiDraftReview": "Prüfen",
+    "aiDraftReviewHint": "Diesen Entwurf zum Prüfen öffnen und dann senden",
     "me": "ich",
     "draft": "Entwurf",
     "select": "Unterhaltung von {{name}} auswählen",
@@ -285,6 +287,8 @@
   },
   "thread": {
     "draftBy": "Entwurf von {{name}}",
+    "aiDraftBy": "KI-Entwurf von {{name}}",
+    "checkFirst": "Vor dem Senden prüfen: {{reason}}",
     "writing": "{{name}} schreibt eine Antwort…",
     "label": "Unterhaltung",
     "loading": "Unterhaltung wird geladen",

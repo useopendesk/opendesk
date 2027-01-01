@@ -103,4 +103,15 @@ describe("Collab DraftRow", () => {
     expect(container.textContent).not.toContain("feedback");
     expect(container.textContent).not.toContain("From AI draft by");
   });
+
+  it("says why an AI draft needs a check before it goes out", async () => {
+    const ai = { id: "ai-1", client: "Ollie", outcome: null, has_feedback: false };
+    const render = (m: MailMessage) =>
+      act(async () => root.render(<QueryClientProvider client={new QueryClient()}><DraftRow m={m} composing={false} onOpen={() => undefined} /></QueryClientProvider>));
+
+    await render(draft("Ollie", { ...ai, needs_check: "the price may have changed" }));
+    expect(container.textContent).toContain("Check before sending: the price may have changed");
+    await render(draft("Ollie", ai));
+    expect(container.textContent).not.toContain("Check before sending");
+  });
 });

@@ -996,6 +996,9 @@ struct MailDraftCard: View {
                     }
                     Text(recipients).font(ODFont.sans(12.5)).foregroundStyle(Theme.fg2).lineLimit(1)
                     Text(draft.snippet.isEmpty ? "Empty draft" : draft.snippet).font(ODFont.sans(13)).foregroundStyle(Theme.fg3).lineLimit(1)
+                    if let reason = draft.needsCheck {
+                        Text("Check before sending: \(reason)").font(ODFont.sans(12.5, weight: .medium)).foregroundStyle(Tone.amber.text).multilineTextAlignment(.leading)
+                    }
                 }
                 Spacer(minLength: 6)
                 Text(draft.draftedByAI != nil && replying ? "Use it" : "Continue").font(ODFont.sans(13, weight: .semibold)).foregroundStyle(Theme.fg)

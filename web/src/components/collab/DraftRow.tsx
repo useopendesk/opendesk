@@ -1,9 +1,23 @@
-import { MessageSquareText, PencilLine } from "lucide-react";
+import { MessageSquareText, PencilLine, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MailMessage } from "@/lib/api/types";
+import { cn } from "@/lib/cn";
 import { fullDate, relLong } from "@/lib/format";
 import { AIDraftFeedbackDialog } from "./AIDraftFeedback";
+
+/** Why the AI client that wrote a draft wants a person to check it before it goes out (contracts/collab.md "Check before sending"). */
+export function CheckFirst({ reason, className }: { reason: string; className?: string }) {
+  const { t } = useTranslation("collab");
+  return (
+    <p className={cn("flex min-w-0 items-start gap-1.5 text-[12px] leading-[18px] text-tone-amber", className)}>
+      <TriangleAlert aria-hidden className="mt-[3px] size-3 shrink-0" />
+      <span className="min-w-0 break-words" dir="auto" data-ph-mask>
+        {t("thread.checkFirst", { reason })}
+      </span>
+    </p>
+  );
+}
 
 /** A conversation draft; an AI draft can be taken into an open composer, and given feedback before anyone sends it. */
 export function DraftRow({ m, composing, onOpen }: { m: MailMessage; composing: boolean; onOpen: () => void }) {
@@ -40,7 +54,8 @@ export function DraftRow({ m, composing, onOpen }: { m: MailMessage; composing: 
   return (
     <div className="flex flex-col gap-1">
       {row}
-      <div className="flex items-center justify-end gap-1.5 text-[12px]">
+      <div className="flex items-start justify-end gap-1.5 text-[12px]">
+        {d.needs_check && <CheckFirst reason={d.needs_check} className="me-auto px-1" />}
         {/* A person saved over it, so the tag reads "Draft": still say which AI wrote it. */}
         {!m.drafted_by_ai && <span className="truncate text-fg-4">{t("aiFeedback.from", { name: d.client })}</span>}
         <button
