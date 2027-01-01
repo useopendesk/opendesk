@@ -45,9 +45,6 @@ struct MailComposeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    if let reason = store.checkReason {
-                        Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle").padding(.horizontal, 16).padding(.vertical, 10)
-                    }
                     if store.senders.count > 1 || store.sender == nil { fromRow; Hairline(inset: 16) }
                     MailRecipientField(label: "To", emails: $store.to, suggestions: suggestions, focused: $focus, field: .to) {
                         if !showCopies {
@@ -81,6 +78,15 @@ struct MailComposeView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.surface.ignoresSafeArea())
+            // Above the form, which scrolls to the cursor as soon as it opens.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let reason = store.checkReason {
+                    Notice(text: "Check before sending: \(reason)", tone: .amber, symbol: "exclamationmark.triangle")
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Theme.surface)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
             .navigationTitle(store.mode == .new && store.draftID != nil ? "Draft" : store.mode.title)
             .navigationBarTitleDisplayMode(.inline)
