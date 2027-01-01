@@ -35,8 +35,9 @@ Same code, same API.
 
 ## Imports
 
-Imports (contracts/imports.md) copy a source's attachments within the plan's file limits; a wiki
-import (contracts/wiki.md "Import and export") counts its files toward the workspace's total too. Every
+Imports (contracts/imports.md) copy a source's attachments within the plan's file limits, and so does
+an import of a mailbox's older email (contracts/api.md "Older email"); a wiki import
+(contracts/wiki.md "Import and export") counts its files toward the workspace's total too. Every
 file is also at most 25 MB, as for any attachment, on every plan.
 
 | plan | files per message | one message's files | all imported files in the workspace |
@@ -51,7 +52,8 @@ file is also at most 25 MB, as for any attachment, on every plan.
 - The workspace's total is the size of every kept file an import copied (`attachments.imported`),
   across imports and runs; undoing an import frees what it removed. Each run reads the plan again,
   so an upgrade applies to the next run of an import in progress.
-- Files past a limit are left out and listed in the import's `problems`; on free the problem says a
+- Files past a limit are left out and listed in the import's `problems` (counted in `files_left_out` for
+  older email); on free the problem says a
   paid plan raises the limit.
 
 ## Paid plans and subscriptions

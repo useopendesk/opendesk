@@ -172,6 +172,7 @@ func Build(ctx context.Context, cfg *config.Config, log *slog.Logger) (*deps.Dep
 			river.QueueDefault: {MaxWorkers: 20},
 			jobs.QueueEmail:    {MaxWorkers: 20},
 			jobs.QueueWebhooks: {MaxWorkers: 20},
+			jobs.QueueHistory:  {MaxWorkers: 4},
 		}
 		rc.PeriodicJobs = periodic
 	}

@@ -1134,6 +1134,45 @@ export type ImapFolder = {
 };
 export type ImapFolders = { folders: ImapFolder[]; selected: string[] };
 
+export type MailboxHistoryStatus = "waiting" | "running" | "paused" | "done" | "failed" | "canceled" | "undoing" | "undone";
+
+/** An import of a mailbox's older email as closed tickets (contracts/api.md "Older email"). */
+export type MailboxHistory = {
+  status: MailboxHistoryStatus;
+  /** listing finds the emails, importing brings them over. */
+  phase: "listing" | "importing";
+  /** Mail from then on; null = all of it. */
+  since: string | null;
+  folders: string[];
+  /** Where the team's own answers are read from; null while it looks, or when the server has none. */
+  sent_folder: string | null;
+  /** Folders the server refused to open. */
+  skipped_folders: string[];
+  requested_by: UserRef | null;
+  started_at: string;
+  finished_at: string | null;
+  /** Conversations newer than this are over. */
+  reached: string | null;
+  /** Brought over: conversations and emails. */
+  conversations: number;
+  imported: number;
+  /** Emails looked at so far, and found (still growing while listing). */
+  read: number;
+  total: number;
+  /** Emails opendesk already had. */
+  present: number;
+  skipped: number;
+  too_large: number;
+  unreadable: number;
+  /** Attachments over the plan's import limits. */
+  files_left_out: number;
+  /** Safe to show; "" when the last run went well. */
+  last_error: string;
+  can_undo: boolean;
+};
+/** GET /v1/mailboxes/{id}/history. available is false for a mailbox that receives by forwarding. */
+export type MailboxHistoryState = { available: boolean; folders: string[]; history: MailboxHistory | null };
+
 export type Mailbox = {
   id: string;
   name: string;

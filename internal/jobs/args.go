@@ -13,6 +13,8 @@ const (
 	QueueDefault  = "default"
 	QueueEmail    = "email"
 	QueueWebhooks = "webhooks"
+	// QueueHistory runs imports of a mailbox's older email, apart from live mail.
+	QueueHistory = "history"
 )
 
 // SendMessageArgs sends an outbound email reply (messages.delivery_status = pending). Owner: email.
@@ -90,6 +92,14 @@ type SentCopyArgs struct {
 }
 
 func (SentCopyArgs) Kind() string { return "email.sent_copy" }
+
+// MailboxHistoryArgs runs a mailbox's import of older email for a while, or its undo
+// (contracts/api.md "Older email"). Owner: email.
+type MailboxHistoryArgs struct {
+	MailboxID uuid.UUID `json:"mailbox_id"`
+}
+
+func (MailboxHistoryArgs) Kind() string { return "email.mailbox_history" }
 
 // Provider tidy-up actions (ProviderTidyArgs.Action).
 const (

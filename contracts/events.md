@@ -129,6 +129,7 @@ view to its owner.
 | `ticket_panel.created` / `ticket_panel.updated` / `ticket_panel.deleted` | agents | — | `{ "panel": TicketPanel }` / `{ "panel_id" }` (`contracts/integrations.md` "Ticket panels"; never a token, a secret or a URL's path). Updated too when a lookup finds the credentials refused, or working again |
 | `import.created` / `import.updated` | agents | — | `{ "import": Import }` (`contracts/imports.md`; never credentials). `updated` on every state change and as it writes, at most once a second and after every page. Imported tickets, messages, contacts and articles publish no events of their own: refetch lists |
 | `contact_import.updated` | agents | `private`, `user:<uid>` (who started it alone) | `{ "import": ContactImport }` (`contracts/imports.md` "Contacts"): after each chunk of a people import and when it ends. Rows' messages ride along, so it never reaches the workspace |
+| `mailbox_history.updated` | agents | admins (`private`, `user:<uid>`) | `{ "mailbox_id", "history": MailboxHistory \| null }` (contracts/api.md "Older email"): on every state change and, while it works, about every 2 seconds; `null` once the mailbox moved elsewhere and its import ended. The tickets it creates or removes publish no events of their own: refetch lists when it ends |
 | `collab.changed` / `collab.accounts` / `collab.sidebar` | agents | scoped to people | ids only (contracts/collab.md "Events") |
 | `chat.typing` (not stored; gateway only) | public | `contact:<wid>:<cid>` | `{ "ticket_id": "...", "user": {"id","name"} }` |
 

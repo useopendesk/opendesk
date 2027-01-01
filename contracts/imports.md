@@ -4,7 +4,8 @@ A team moving to opendesk brings its history along: tickets with every reply and
 note, the customers who wrote them, their companies, labels and attachments, and the help
 center articles. Sources are **Zendesk**, **Help Scout**, **Freshdesk**, **Intercom**, **Front** and **FreeScout**, read
 through their public APIs, and a **CSV** file for everything else. Same code on the cloud and
-on a self-host; no plan gates it, and imported tickets count toward no limit.
+on a self-host; no plan gates it, and imported tickets count toward no limit. The older email of a
+connected mailbox comes over from its own settings instead (contracts/api.md "Older email").
 
 An import runs in the background (River, `import.run`), checkpoints after every page and
 resumes where it stopped after a restart, a deploy or a rate limit. Running it again never

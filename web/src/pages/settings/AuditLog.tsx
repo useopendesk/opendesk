@@ -118,6 +118,7 @@ const verbs: Record<string, string> = {
   "mailbox.created": "added a mailbox",
   "mailbox.disconnected": "disconnected a mailbox",
   "mailbox.deleted": "removed a mailbox",
+  "mailbox.history_import": "changed the import of a mailbox's older email",
   "ticket.deleted": "deleted a ticket",
   "ticket.restored": "restored a ticket",
   "workspace.updated": "updated workspace settings",

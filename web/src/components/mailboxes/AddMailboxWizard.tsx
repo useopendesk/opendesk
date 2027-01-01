@@ -43,6 +43,7 @@ import {
   type ConnectFailure,
 } from "./connect";
 import { ForwardingInstructions } from "./forwarding";
+import { OlderEmailOffer } from "./OlderEmail";
 import { PortInput, validPort } from "./PortInput";
 import { SmtpPresets } from "./smtpPresets";
 
@@ -1322,6 +1323,7 @@ function DoneStep({ mailbox, method, test }: { mailbox: Mailbox; method: Method;
       </div>
       {test ? <TestResults result={test} /> : <p className="text-xs text-fg-3">{t("wizard.testRunning")}</p>}
       {test && (!test.inbound.ok || !test.outbound.ok) && <p className="text-xs text-fg-3">{t("wizard.fixLater")}</p>}
+      {test?.inbound.ok && <OlderEmailOffer mailboxId={mailbox.id} />}
     </div>
   );
 }

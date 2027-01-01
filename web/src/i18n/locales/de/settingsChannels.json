@@ -1098,5 +1098,72 @@
     "folder": "Ordner für gesendete E-Mails",
     "choose": "Ordner wählen",
     "loading": "Ordner werden geladen…"
+  },
+  "history": {
+    "title": "Ältere E-Mails",
+    "description": "Alte Unterhaltungen kommen als geschlossene Tickets herein. Niemand wird benachrichtigt und nichts wird gesendet.",
+    "scope": "Wie weit zurück",
+    "scopeHint": "Die Antworten Ihres Teams kommen aus dem Ordner für gesendete E-Mails mit. Neue E-Mails kommen währenddessen weiter an.",
+    "scopes": {
+      "30d": "Letzte 30 Tage",
+      "90d": "Letzte 90 Tage",
+      "6m": "Letzte 6 Monate",
+      "1y": "Letztes Jahr",
+      "date": "Ab einem Datum",
+      "all": "Alles"
+    },
+    "date": "Startdatum",
+    "folders": "Ordner",
+    "foldersHint": "Holen Sie E-Mails aus allen diesen Ordnern oder nur aus einigen.",
+    "start": "Übernehmen",
+    "startAgain": "Weiter zurückgehen",
+    "startAgainHint": "Was schon hier ist, wird nicht doppelt übernommen.",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "stop": "Stoppen",
+    "retry": "Erneut versuchen",
+    "undo": "Rückgängig machen",
+    "stopTitle": "Übernahme älterer E-Mails stoppen?",
+    "stopText": "Bereits übernommene Unterhaltungen bleiben.",
+    "pausedToast": "Pausiert",
+    "resumedToast": "Geht weiter",
+    "stoppedToast": "Gestoppt",
+    "undoTitle": "Diesen Import rückgängig machen?",
+    "undoText": "Die dabei erstellten Tickets und Kontakte werden endgültig gelöscht. Tickets, an denen seitdem jemand gearbeitet hat, bleiben. Auf Ihrem Mailserver ändert sich nichts.",
+    "scopeOf": {
+      "all": "Alle E-Mails",
+      "since": "E-Mails seit {{date}}"
+    },
+    "status": {
+      "waiting": "Wartet",
+      "running": "Ältere E-Mails werden übernommen",
+      "paused": "Pausiert",
+      "done": "Ältere E-Mails sind da",
+      "failed": "Durch einen Fehler gestoppt",
+      "canceled": "Gestoppt",
+      "undoing": "Wird rückgängig gemacht",
+      "undone": "Rückgängig gemacht"
+    },
+    "listing": "E-Mails werden gesucht. Bisher gefunden: {{n}}",
+    "counts": {
+      "conversations": "Unterhaltungen: {{n}}",
+      "read": "Gelesene E-Mails: {{n}} von {{total}}",
+      "present": "Schon hier: {{n}}",
+      "skipped": "Übersprungen: {{n}}",
+      "tooLarge": "Zu groß: {{n}}",
+      "unreadable": "Nicht lesbar: {{n}}"
+    },
+    "reached": "{{date}} erreicht",
+    "progressLabel": "{{percent}} der gefundenen E-Mails",
+    "requestedBy": "Gestartet von {{name}} {{when}}",
+    "retrying": "Neuer Versuch in Kürze: {{error}}",
+    "foldersSkipped": "Der Server hat diese Ordner nicht geöffnet, ihre E-Mails fehlen daher: {{folders}}",
+    "noSent": "Auf dem Server wurde kein Ordner für gesendete E-Mails gefunden, daher fehlen die Antworten Ihres Teams.",
+    "filesLeftOut": "Ausgelassene Dateien über den Importgrenzen Ihres Tarifs: {{n}}",
+    "undoingHint": "Übernommenes wird entfernt.",
+    "undoneHint": "Das Übernommene ist weg. Sie können es erneut übernehmen.",
+    "kept": "Unterhaltungen, die geblieben sind, weil jemand daran gearbeitet hat: {{n}}",
+    "offer": "Ihre älteren E-Mails können auch kommen, als geschlossene Tickets.",
+    "offerStarted": "Ältere E-Mails sind unterwegs. Den Stand sehen Sie in den Einstellungen dieses Postfachs."
   }
 }

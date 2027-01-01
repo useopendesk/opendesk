@@ -326,7 +326,8 @@ func (s *service) recordSyncError(ctx context.Context, m *mailboxRow, err error)
 	return nil
 }
 
-// syncDueArgs is the minute tick that enqueues a sync for every due polled mailbox.
+// syncDueArgs is the minute tick that enqueues a sync for every due polled mailbox, and a run
+// for every import of older email that is due.
 type syncDueArgs struct{}
 
 func (syncDueArgs) Kind() string { return "email.sync_due" }
@@ -353,6 +354,9 @@ func (s *service) enqueueDue(ctx context.Context) error {
 		if _, err := s.d.Jobs.InsertMany(ctx, params); err != nil {
 			return err
 		}
+	}
+	if err := s.enqueueHistory(ctx); err != nil {
+		return err
 	}
 	_, err = s.d.DB.Pool.Exec(ctx, `DELETE FROM email_auto_replies WHERE sent_at < now() - interval '1 day'`)
 	return err

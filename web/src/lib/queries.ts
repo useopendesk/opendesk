@@ -142,6 +142,7 @@ export const qk = {
   get contactMessages() {
     return w(["contact-messages"] as const);
   },
+  mailboxHistory: (id: string) => w(["mailboxes", id, "history"] as const),
   mailboxImapFolders: (id: string) => w(["mailboxes", id, "imap-folders"] as const),
   get members() {
     return w(["members"] as const);

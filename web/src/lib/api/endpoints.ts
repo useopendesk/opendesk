@@ -973,6 +973,15 @@ export const api = {
     usage: (id: string) => http.get<T.MailboxUsage>(`/v1/mailboxes/${id}/usage`),
     /** Signs in to the IMAP server and lists the folders it can read (422 not_imap, 422 imap_failed with the server's reason). */
     imapFolders: (id: string) => http.get<T.ImapFolders>(`/v1/mailboxes/${id}/imap-folders`),
+    /** The import of the mailbox's older email (contracts/api.md "Older email"). */
+    history: (id: string) => http.get<T.MailboxHistoryState>(`/v1/mailboxes/${id}/history`),
+    /** Brings older email over as closed tickets, or goes on further back; folders empty = all it reads. */
+    startHistory: (id: string, b: { since: string | null; folders?: string[] }) => http.put<T.MailboxHistoryState>(`/v1/mailboxes/${id}/history`, b),
+    /** false also tries a failed import again. */
+    pauseHistory: (id: string, paused: boolean) => http.patch<T.MailboxHistoryState>(`/v1/mailboxes/${id}/history`, { paused }),
+    /** Stops it; what it brought over stays. */
+    stopHistory: (id: string) => http.del<T.MailboxHistoryState>(`/v1/mailboxes/${id}/history`),
+    undoHistory: (id: string) => http.post<T.MailboxHistoryState>(`/v1/mailboxes/${id}/history/undo`),
     /** Reads Gmail's send-as list again (422 send_as_unreadable for a send-only connection). */
     checkSendAs: (id: string) => http.post<T.Mailbox>(`/v1/mailboxes/${id}/send-as/check`),
     /**

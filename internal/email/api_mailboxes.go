@@ -154,6 +154,7 @@ func (s *service) registerMailboxRoutes(api huma.API) {
 	tags := []string{"Mailboxes"}
 	s.registerSendAsRoutes(api)
 	s.registerFolderRoutes(api)
+	s.registerHistoryRoutes(api)
 
 	huma.Register(api, huma.Operation{OperationID: "list-mailboxes", Method: http.MethodGet, Path: "/v1/mailboxes",
 		Summary: "List mailboxes", Tags: tags},
@@ -462,6 +463,11 @@ func (s *service) registerMailboxRoutes(api huma.API) {
 				}
 				if resetSync || contains(changes, "imap_folders") {
 					if err := forgetFolderCursors(ctx, tx, m, resetSync); err != nil {
+						return err
+					}
+				}
+				if resetSync {
+					if err := endHistory(ctx, tx, p.WorkspaceID, id); err != nil {
 						return err
 					}
 				}

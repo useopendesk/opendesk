@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/useopendesk/opendesk/internal/httpx"
+	"github.com/useopendesk/opendesk/internal/jobs"
 	"github.com/useopendesk/opendesk/internal/version"
 )
 
@@ -151,12 +152,13 @@ func (s *svc) health(ctx context.Context) (AdminHealth, error) {
 		return h, err
 	}
 
+	// Imports of older email wait for each other behind live work, however long that takes.
 	j := &h.Jobs
 	if err := q.QueryRow(ctx, `SELECT count(*) FILTER (WHERE state = 'available'), count(*) FILTER (WHERE state = 'running'),
 		count(*) FILTER (WHERE state = 'retryable'), count(*) FILTER (WHERE state = 'scheduled'),
 		count(*) FILTER (WHERE state = 'discarded' AND finalized_at > now() - interval '24 hours'),
-		extract(epoch FROM now() - min(scheduled_at) FILTER (WHERE state = 'available'))::bigint
-		FROM river_job WHERE state IN ('available', 'running', 'retryable', 'scheduled', 'discarded')`).
+		extract(epoch FROM now() - min(scheduled_at) FILTER (WHERE state = 'available' AND queue <> $1))::bigint
+		FROM river_job WHERE state IN ('available', 'running', 'retryable', 'scheduled', 'discarded')`, jobs.QueueHistory).
 		Scan(&j.Available, &j.Running, &j.Retryable, &j.Scheduled, &j.Discarded24h, &j.OldestAvailableS); err != nil {
 		return h, err
 	}

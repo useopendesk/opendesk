@@ -1133,5 +1133,72 @@
     "folder": "Carpeta para el correo enviado",
     "choose": "Elegir una carpeta",
     "loading": "Cargando carpetas…"
+  },
+  "history": {
+    "title": "Correo anterior",
+    "description": "Las conversaciones antiguas llegan como tickets cerrados. No se avisa a nadie y no se envía nada.",
+    "scope": "Qué tan atrás",
+    "scopeHint": "Las respuestas de tu equipo también llegan, desde la carpeta de enviados. El correo nuevo sigue llegando mientras corre.",
+    "scopes": {
+      "30d": "Últimos 30 días",
+      "90d": "Últimos 90 días",
+      "6m": "Últimos 6 meses",
+      "1y": "Último año",
+      "date": "Desde una fecha",
+      "all": "Todo"
+    },
+    "date": "Fecha de inicio",
+    "folders": "Carpetas",
+    "foldersHint": "Trae el correo de todas estas carpetas o solo de algunas.",
+    "start": "Traer",
+    "startAgain": "Ir más atrás",
+    "startAgainHint": "Lo que ya está aquí no se trae dos veces.",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "stop": "Detener",
+    "retry": "Intentar de nuevo",
+    "undo": "Deshacer",
+    "stopTitle": "¿Dejar de traer correo anterior?",
+    "stopText": "Las conversaciones que ya están aquí se quedan.",
+    "pausedToast": "En pausa",
+    "resumedToast": "Continúa",
+    "stoppedToast": "Detenido",
+    "undoTitle": "¿Deshacer esta importación?",
+    "undoText": "Los tickets y contactos que creó se eliminan para siempre. Los tickets en los que alguien trabajó desde entonces se quedan. Nada cambia en tu servidor de correo.",
+    "scopeOf": {
+      "all": "Todo el correo",
+      "since": "Correo desde {{date}}"
+    },
+    "status": {
+      "waiting": "En espera",
+      "running": "Trayendo correo anterior",
+      "paused": "En pausa",
+      "done": "El correo anterior está aquí",
+      "failed": "Se detuvo por un error",
+      "canceled": "Detenido",
+      "undoing": "Deshaciendo",
+      "undone": "Deshecho"
+    },
+    "listing": "Buscando correo. Encontrados hasta ahora: {{n}}",
+    "counts": {
+      "conversations": "Conversaciones: {{n}}",
+      "read": "Correos leídos: {{n}} de {{total}}",
+      "present": "Ya estaban aquí: {{n}}",
+      "skipped": "Omitidos: {{n}}",
+      "tooLarge": "Demasiado grandes: {{n}}",
+      "unreadable": "Ilegibles: {{n}}"
+    },
+    "reached": "Llegó hasta {{date}}",
+    "progressLabel": "{{percent}} del correo encontrado",
+    "requestedBy": "Iniciada por {{name}} {{when}}",
+    "retrying": "Se reintenta pronto: {{error}}",
+    "foldersSkipped": "El servidor no abrió estas carpetas, así que su correo quedó fuera: {{folders}}",
+    "noSent": "No se encontró una carpeta de enviados en el servidor, así que las respuestas de tu equipo no están aquí.",
+    "filesLeftOut": "Archivos que superan los límites de importación de tu plan, omitidos: {{n}}",
+    "undoingHint": "Quitando lo que trajo.",
+    "undoneHint": "Lo que trajo ya no está. Puedes traerlo otra vez.",
+    "kept": "Conversaciones que se quedaron porque alguien trabajó en ellas: {{n}}",
+    "offer": "Tu correo anterior también puede venir, como tickets cerrados.",
+    "offerStarted": "El correo anterior está en camino. Síguelo en los ajustes de este buzón."
   }
 }

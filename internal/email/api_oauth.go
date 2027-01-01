@@ -458,6 +458,11 @@ func (s *service) saveOAuthMailbox(ctx context.Context, p *auth.Principal, provi
 					return err
 				}
 			}
+			if resetCursor || resetAPI && existing.readsAPI() {
+				if err := endHistory(ctx, tx, wid, id); err != nil {
+					return err
+				}
+			}
 		} else {
 			typ = "mailbox.created"
 			if err := s.d.Plan.CheckMailbox(ctx, tx, wid); err != nil {

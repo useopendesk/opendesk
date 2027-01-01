@@ -76,6 +76,7 @@ Every state change that someone else should see is written as an event, in the s
 | `wiki_page.deleted`, `wiki_page.restored` | agents | as above | `{ wiki_page_id, wiki_page_ids }` (`trashed: true` for the trash), `{ wiki_page, wiki_page_ids }` |
 | `wiki_comment.changed` | agents | as above | `{ page_id, thread_id }`: refetch the page's comments |
 | `import.created`, `import.updated` | agents | | `{ import }`, a [history import](/guides/importing/) as it starts, moves and ends, at most once a second while it writes. The tickets, contacts and articles it brings in have no events of their own; refetch lists on `import.updated` |
+| `mailbox_history.updated` | admins | `user:<uid>` | `{ mailbox_id, history }`, how far an import of a mailbox's [older email](/api/resources/mailboxes/#older-email) is. Its tickets have no events of their own; refetch lists when it ends |
 | `webhook.test` | | | sent only to the webhook being tested |
 | `automation.webhook` | agents | | sent only to the webhook an automation's **Send webhook** action names: `{ automation: { id, name }, trigger, ticket, message_id }`. See [Sent by an automation](/api/webhooks/#sent-by-an-automation) |
 

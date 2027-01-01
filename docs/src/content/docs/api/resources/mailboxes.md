@@ -228,6 +228,24 @@ A send-only connection cannot read the mailbox: forward its mail to `forwarding_
 
 `configured` is whether the provider's OAuth client is set up, and `oauth` whether new mailboxes may connect with it. `mailbox_imap` is whether mailboxes may receive over IMAP. `system_send` is whether mailboxes may send through opendesk, from `system_sender` with the mailbox's name; while it is `false`, every mailbox sends through Google, Microsoft or SMTP.
 
+## Older email
+
+For a mailbox that reads its inbox (over IMAP, the Gmail API or Microsoft Graph), an import brings over the email from before it was connected, as closed tickets, without notifying anyone. Admins and keys with `settings:read` can read its state, and `settings:write` changes it.
+
+| Request | What it does |
+| --- | --- |
+| `GET /v1/mailboxes/{id}/history` | The state: `{ available, folders, history }`. `available` is `false` for a mailbox that receives by forwarding. |
+| `PUT /v1/mailboxes/{id}/history` | Starts it, or goes on further back: `{ since?, folders? }`. Without `since` it brings everything, without `folders` every folder the mailbox reads. |
+| `PATCH /v1/mailboxes/{id}/history` | `{ "paused": true }` pauses it. `{ "paused": false }` resumes it, or tries a failed one again. |
+| `DELETE /v1/mailboxes/{id}/history` | Stops it. What it brought over stays. |
+| `POST /v1/mailboxes/{id}/history/undo` | Deletes the tickets and contacts it created that nobody worked on since. |
+
+```json
+{ "since": "2026-01-01T00:00:00Z", "folders": ["INBOX", "Support"] }
+```
+
+Every request answers with the state. `history.status` is `waiting`, `running`, `paused`, `done`, `failed` (with a `last_error`), `canceled`, `undoing` or `undone`, and `history` counts `conversations`, emails `imported`, `read`, `total` and `skipped`. Progress arrives as `mailbox_history.updated` over [realtime](/api/realtime/), to admins only. It is not sent to webhooks.
+
 ## Inbound email
 
 `POST /v1/inbound/email?to=<recipient>` accepts a raw RFC 822 message as the body and returns `202`. Each request is signed with the server's `INBOUND_SECRET`: `OD-Inbound-Signature: t=<unix seconds>,v1=<hex>`, where the hex is the HMAC-SHA256 of `<t>.<recipient>.<envelope sender>.` followed by the raw message. A signature older than five minutes is refused. This is what opendesk's own mail relays send; self-hosters can call it from their own mail pipeline. See [Email setup](/self-hosting/email/).

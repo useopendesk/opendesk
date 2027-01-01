@@ -33,6 +33,7 @@ import { registerIntegrations } from "./handlers/integrations";
 import { registerTicketPanels } from "./handlers/ticketPanels";
 import { registerLabels } from "./handlers/labels";
 import { applyMockImap, syncReceiving } from "./handlers/mailhost";
+import { registerMailboxHistory } from "./handlers/mailboxHistory";
 import { registerMcp } from "./handlers/mcp";
 import { registerNotificationPrefs } from "./handlers/notificationPrefs";
 import { registerSupportChannels } from "./handlers/supportChannels";
@@ -106,6 +107,7 @@ export function installMock(): void {
   registerTicketStatuses();
   registerLabels();
   registerResources();
+  registerMailboxHistory();
   registerChangelog();
   registerBilling();
   registerAi();

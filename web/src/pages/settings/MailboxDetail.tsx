@@ -59,6 +59,7 @@ import {
 import { useBrands, useTeams } from "@/components/settings2/teams";
 import { ContactFormsField } from "@/components/settings/ContactFormsField";
 import { ImapFoldersField, SentFolderField } from "@/components/mailboxes/ImapFolders";
+import { OlderEmailSection } from "@/components/mailboxes/OlderEmail";
 import { api, type MailboxReceive } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { Mailbox, MailboxConfig, MailboxPersonalReplies, MailboxTest, SyncStart, TemplatePreviewBody, TemplateProblem, TlsMode } from "@/lib/api/types";
@@ -641,6 +642,8 @@ function MailboxEditor({ mailbox }: { mailbox: Mailbox }) {
           />
         </Section>
       )}
+
+      <OlderEmailSection mailbox={mailbox} />
 
       {direct && <ProviderTidySection provider={mailbox.inbound_kind === "microsoft" ? "microsoft" : "google"} config={draft.config} onChange={setCfg} />}
 

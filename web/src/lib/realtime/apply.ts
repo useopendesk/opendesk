@@ -13,6 +13,8 @@ import type {
   Envelope,
   Import,
   KnowledgeSource,
+  MailboxHistory,
+  MailboxHistoryState,
   McpServer,
   Member,
   Message,
@@ -602,6 +604,16 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
     // Imported history is quiet, one event per import rather than per ticket: lists catch
     // up when what it wrote moves, at most every few seconds (the last refetch comes after the last event).
     if (!before || landed(before) !== landed(x) || before.status !== x.status) refreshImported(qc);
+    return;
+  }
+
+  // How far an import of a mailbox's older email is. Its tickets publish no events of their own.
+  if (resource === "mailbox_history") {
+    const key = qk.mailboxHistory(d.mailbox_id as string);
+    const history = (d.history ?? null) as MailboxHistory | null;
+    const before = qc.getQueryData<MailboxHistoryState>(key);
+    if (before) qc.setQueryData<MailboxHistoryState>(key, { ...before, history });
+    if (history && (before?.history?.conversations !== history.conversations || before.history.status !== history.status)) refreshImported(qc);
     return;
   }
 

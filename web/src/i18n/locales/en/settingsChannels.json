@@ -1126,5 +1126,72 @@
     "folder": "Folder for sent email",
     "choose": "Choose a folder",
     "loading": "Loading folders…"
+  },
+  "history": {
+    "title": "Older email",
+    "description": "Old conversations come in as closed tickets. Nobody is notified and nothing is sent.",
+    "scope": "How far back",
+    "scopeHint": "Your team's answers come too, from the Sent folder. New email keeps arriving while it runs.",
+    "scopes": {
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "6m": "Last 6 months",
+      "1y": "Last year",
+      "date": "From a date",
+      "all": "Everything"
+    },
+    "date": "Start date",
+    "folders": "Folders",
+    "foldersHint": "Bring over email from all of these, or only some.",
+    "start": "Bring over",
+    "startAgain": "Go further back",
+    "startAgainHint": "What is already here is not brought over twice.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "retry": "Try again",
+    "undo": "Undo",
+    "stopTitle": "Stop bringing over older email?",
+    "stopText": "Conversations already here stay.",
+    "pausedToast": "Paused",
+    "resumedToast": "Going on",
+    "stoppedToast": "Stopped",
+    "undoTitle": "Undo this import?",
+    "undoText": "The tickets and contacts it created are deleted for good. Tickets somebody worked on since stay. Nothing changes on your mail server.",
+    "scopeOf": {
+      "all": "All email",
+      "since": "Email since {{date}}"
+    },
+    "status": {
+      "waiting": "Waiting",
+      "running": "Bringing over older email",
+      "paused": "Paused",
+      "done": "Older email is here",
+      "failed": "Stopped by an error",
+      "canceled": "Stopped",
+      "undoing": "Undoing",
+      "undone": "Undone"
+    },
+    "listing": "Looking for email. Found so far: {{n}}",
+    "counts": {
+      "conversations": "Conversations: {{n}}",
+      "read": "Emails read: {{n}} of {{total}}",
+      "present": "Already here: {{n}}",
+      "skipped": "Skipped: {{n}}",
+      "tooLarge": "Too large: {{n}}",
+      "unreadable": "Unreadable: {{n}}"
+    },
+    "reached": "Reached {{date}}",
+    "progressLabel": "{{percent}} of the email found",
+    "requestedBy": "Started by {{name}} {{when}}",
+    "retrying": "Trying again soon: {{error}}",
+    "foldersSkipped": "The server did not open these folders, so their email was left out: {{folders}}",
+    "noSent": "No Sent folder was found on the server, so your team's answers are not here.",
+    "filesLeftOut": "Files over your plan's import limits, left out: {{n}}",
+    "undoingHint": "Removing what it brought over.",
+    "undoneHint": "What it brought over is gone. You can bring it over again.",
+    "kept": "Conversations that stayed because somebody worked on them: {{n}}",
+    "offer": "Your older email can come too, as closed tickets.",
+    "offerStarted": "Older email is on its way. Follow it in this mailbox's settings."
   }
 }

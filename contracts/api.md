@@ -1744,6 +1744,11 @@ without asking again, and the texts are a few kilobytes at most.
 | GET | `/v1/mailboxes/{id}/usage` | admin, `settings:read` → `{tickets, open}`: the tickets the caller can see whose reply address is this mailbox (not deleted), and how many of them are `open`, `pending` or `on_hold`. Deleting the mailbox keeps those tickets without that reply address (replies on them then go out from the team's, the brand's or the workspace's first mailbox); the settings page says so before removing |
 | POST | `/v1/mailboxes/{id}/send-as/check` | admin, `settings:write` → `Mailbox`: reads Gmail's send-as list now (contracts/teams.md "Aliases"), stores it in `provider_send_as` and sets each alias's `send_as` from it. Only for a Google connection that may read it (a sync or api grant): otherwise `422 send_as_unreadable` ("Google does not share the send-as list with this connection. Add the addresses as aliases by hand."). 6 a minute per mailbox (`429`); a refusal from Gmail is `502 provider_error` with its words. The list is also read on connecting and reconnecting, and about once a day while the mailbox syncs. Audit `mailbox.updated {changes: ["alias_settings"], alias_settings, send_as_checked: true}` |
 | GET | `/v1/mailboxes/{id}/imap-folders` | admin, `settings:write` → `{folders: [{name, path, special}], selected: string[]}`: signs in to the mailbox's IMAP server and lists the folders it can open (not `\Noselect` ones), INBOX first then by path. `name` is what `imap_folders` takes; `path` shows the levels split by `/`; `special` is what the server says the folder is for (SPECIAL-USE: `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `important`) or `""`; the settings page marks `sent`, `drafts`, `trash`, `junk` and `all` (Gmail's All Mail, which holds sent mail too) as folders not to read. `selected` is the folders the mailbox reads now. Only for a mailbox that reads over IMAP (`422 not_imap`); a sign-in or listing failure is `422 imap_failed` with the server's reason. 6 a minute per mailbox (`429`) |
+| GET | `/v1/mailboxes/{id}/history` | admin, `settings:read` → `MailboxHistoryState` ("Older email" below) |
+| PUT | `/v1/mailboxes/{id}/history` | admin, `settings:write`: `{since?: string \| null, folders?: string[]}` → `MailboxHistoryState`: brings the mailbox's older email over, or goes on further back. `since` left out or `null` = all of it, else a date in the past; `folders` some of the folders the mailbox reads, left out or `[]` = all of them (`422 validation_failed` otherwise). `422 history_unavailable` for a mailbox whose inbox opendesk does not read, `409` while an undo runs. Audit `mailbox.history_import {action: "started", since, folders, email}` |
+| PATCH | `/v1/mailboxes/{id}/history` | admin, `settings:write`: `{paused: boolean}` → `MailboxHistoryState`; `false` also tries a failed import again from where it stopped. `404` without an import, `422` once it ended. Audit `mailbox.history_import {action: "paused" \| "resumed"}` |
+| DELETE | `/v1/mailboxes/{id}/history` | admin, `settings:write` → `MailboxHistoryState`: stops it; what it brought over stays. Audit `mailbox.history_import {action: "canceled"}` |
+| POST | `/v1/mailboxes/{id}/history/undo` | admin, `settings:write` → `MailboxHistoryState`: removes what it created and nobody touched since. `409` while it runs, `422` with nothing to undo. Audit `mailbox.history_import {action: "undone"}` |
 | POST | `/v1/mailboxes/{id}/test` | → `MailboxCheck` (below). Checks only what the mailbox uses: forwarding is enabled on the instance, the IMAP sign-in (while IMAP is off for the workspace, the inbound leg fails without dialling: "Receiving over IMAP is off on this instance."), or for a mailbox that reads through the provider's API, reading its inbox label or folder (no mail is read); the SMTP sign-in, or the provider token (a Google send-only connection cannot read the profile, so the check refreshes its token). When SMTP on 465 is silent and STARTTLS on 587 of the same server works, the mailbox keeps 587 (`smtp_port`, `mailbox.updated`) |
 | POST | `/v1/mailboxes/oauth/{provider}/start` | `{mailbox_id?, name, email?, receive?: "forwarding" \| "sync" \| "api", sync_start?: "recent" \| "new"}` → `{url}` (google, microsoft). `sync_start` is stored as `config.sync_start`; a reconnect without it keeps the mailbox's own. `receive` (default `"forwarding"`) is how a new mailbox receives: `"forwarding"` connects send-only (Google `openid email https://www.googleapis.com/auth/gmail.send`; Microsoft `openid email offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read`, the code redeemed for the Graph token alone); `"sync"` also reads the inbox over IMAP (Google `https://mail.google.com/`; Microsoft adds `https://outlook.office.com/IMAP.AccessAsUser.All`) and is `422 imap_off` while `MAILBOX_IMAP` is off; `"api"` reads the inbox through the provider's API with the Collab OAuth client and scopes (Google `openid email https://www.googleapis.com/auth/gmail.modify`, offline, consent; Microsoft `openid email offline_access https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read`, the code redeemed for the Graph token alone) and is `422 api_sync_unavailable` unless the workspace has Collab and that provider's Collab client is configured ("Reading the inbox directly needs Collab on this workspace's plan. Forward its mail to opendesk instead.", or that it is not set up on this instance). A reconnect (`mailbox_id`) keeps how the mailbox receives: a forwarding mailbox reconnects send-only, one that receives over IMAP reconnects with sync scopes while IMAP is on and, while it is off, becomes a forwarding mailbox with a send-only connection; one that reads through the API reconnects with the api scopes while the workspace may and, otherwise, becomes a forwarding mailbox with a send-only connection. `receive: "sync"` on a reconnect moves a forwarding mailbox (send-only or not) to reading its inbox over IMAP (the same `422 imap_off` while IMAP is off), keeping the mailbox, its address and its tickets; `receive: "api"` on a reconnect moves the mailbox to reading through the API (the same `422 api_sync_unavailable` otherwise); `"forwarding"` is ignored. A new connection while that provider's mailbox sign-in is off (`GOOGLE_MAILBOX_OAUTH`, `MICROSOFT_MAILBOX_OAUTH`) is `403 mailbox_oauth_disabled`; reconnecting a mailbox that already uses it is allowed. That switch governs an api connection only while the Collab client is the mailbox client itself |
 | GET | `/v1/mailboxes/oauth/{provider}/callback` | → 302 `APP_URL/settings/mailboxes?connected=<id>`. A send-only connection creates (or turns the reconnected or same-address mailbox into) `inbound_kind: "forwarding"`, `outbound_kind: <provider>`, `config.oauth_grant: "send"`, with a forwarding address like any forwarding mailbox; its IMAP settings and passwords are dropped. A sync connection sets `inbound_kind` and `outbound_kind` to the provider and `config.oauth_grant: "sync"` (should IMAP be off by the callback, it receives by forwarding and keeps the sync connection for sending). An api connection sets them to the provider with `config.oauth_grant: "api"`, `config.oauth_client: "collab"` and no IMAP settings (should the workspace no longer have Collab by the callback, it receives by forwarding and keeps the connection for sending). The callback is the same for every grant, so `<API_URL>/v1/mailboxes/oauth/{google,microsoft}/callback` must be registered on the Collab client too when it is a different client. Audit `mailbox.connected` with `{provider, email, reconnect, grant, inbound_kind}` |
@@ -1804,7 +1809,80 @@ Such a mailbox stays the same mailbox in Gmail or Outlook:
   attempts); a refusal or a revoked grant ends it; an email gone since is skipped. It never changes the
   ticket. A suspended workspace's, a disabled mailbox's, or one whose workspace lost Collab does nothing.
 
-Connecting a mailbox:
+#### Older email
+
+The live sync of a mailbox that reads its inbox starts at most 7 days back (`config.sync_start`). An
+**import of older email** brings the rest over: an admin starts it from the mailbox's settings, on a
+connected mailbox, as far back as they choose, and every old conversation becomes one closed ticket.
+Nobody is notified, nothing is sent, and nothing changes on the mail server.
+
+```ts
+type MailboxHistoryState = {
+  available: boolean; // opendesk can read this mailbox's older email
+  folders: string[];  // the folders an import can cover: those the mailbox reads
+  history: MailboxHistory | null; // null before the first import
+};
+type MailboxHistory = {
+  status: "waiting" | "running" | "paused" | "done" | "failed" | "canceled" | "undoing" | "undone";
+  phase: "listing" | "importing"; // listing finds the emails, importing brings them over
+  since: string | null; // null = all of it
+  folders: string[]; sent_folder: string | null; // null while it looks for one, or when the server has none
+  skipped_folders: string[]; // folders the server refused to open
+  requested_by: UserRef | null; started_at: string; finished_at: string | null;
+  reached: string | null; // conversations newer than this are over
+  conversations: number; imported: number; // brought over: conversations, emails
+  read: number; total: number; // emails looked at, and found (still growing while listing)
+  present: number; skipped: number; too_large: number; unreadable: number; // emails not brought over
+  files_left_out: number; last_error: string; can_undo: boolean;
+};
+```
+
+- **Which mailboxes**: those that read over IMAP, and those that read through the Gmail API or Microsoft
+  Graph, with the permissions their connection already has (`gmail.modify`, `Mail.ReadWrite`): there it
+  covers the inbox and sent mail. A mailbox that receives by forwarding has no older mail opendesk can
+  read: `available` is `false` and the app shows nothing.
+- **Which mail**: the chosen folders, and the **Sent folder** for the same time, for the team's own
+  answers: `imap_sent_folder`, else the server's `\Sent` folder, else one named as mail programs name
+  it. In an IMAP folder the live sync reads, the import stops where the live sync began, so new mail is
+  always live mail and never comes in closed; it waits until the live sync has read the folder once.
+  A folder the server will not open is left out and named in `skipped_folders`; when none of the chosen
+  folders opens, the import fails with the server's reason.
+- **Conversations** are put together from Message-ID, In-Reply-To and References before anything is
+  written, across folders, and come over newest first, each with its emails in order. Mail from the
+  mailbox's address or an alias to somebody outside is the team's reply (by the member with that
+  address, if any). Mail that answers a conversation opendesk has joins that ticket and leaves its
+  status, dates and counts as they are. Sent mail without a conversation opens no ticket and counts as
+  skipped. People who each answered one mailing get a ticket each. A ticket of another team is never
+  joined by mail of a private team, nor the other way around.
+- **Tickets** get their team, brand and contact as live mail does (`routing.Resolve`), are `closed`, and
+  keep the original dates, sender, recipients, files and headers. When the customer writes back later,
+  that is live mail and follows the rules for a closed ticket: a follow-up linked to it ("Inbound email").
+- **Silent** (contracts/imports.md "What is brought over"): no notification, email, automation, SLA, AI,
+  CSAT, unread count, webhook or per-ticket event. The only event is `mailbox_history.updated`.
+- **The rules of live mail hold**: automatic mail, bounces, newsletters, blocked contacts and the
+  workspace's own addresses are skipped; HTML is sanitized, file types are checked and the size limit is
+  the same (`too_large`). An email opendesk already has, by Message-ID and content, counts as `present`
+  and is never stored twice, whichever of the live sync and the import comes first.
+- **How it runs**: a job of its own (`email.mailbox_history`, queue `history`, at most four at once per
+  worker) works for about 50 seconds at a time on its own IMAP session, with folders opened read-only,
+  and goes on with the next run. Every email is one transaction with its place, so a run that is cut off
+  loses nothing and repeats nothing. Folders are listed by UID; a changed UIDVALIDITY lists the folder
+  again and matches what is already over. A server that is busy or unreachable is asked again after a
+  wait that grows from one minute to an hour; 12 failures in a row, or three refused sign-ins, fail the
+  import with a `last_error` in plain words. An email that cannot be stored after three tries counts as
+  `unreadable`. A disabled mailbox, a suspended workspace or one over its limits makes it wait.
+- **Further back**: starting again with an earlier `since`, or other folders, goes on from there. What is
+  over is not read again, more of a conversation joins its ticket, and the counts go on.
+- **Undo** removes the tickets the import opened, their messages and files, the contacts it created that
+  nothing else uses, and the older emails it added to other tickets. A ticket somebody worked on since
+  (a note, a reply, a change, a follow-up) stays as it is; `conversations` then counts those.
+- **The end**: removing the mailbox, or moving it to another account, server or way of receiving, ends
+  the import and forgets what it found; the tickets stay, and can no longer be undone.
+- **Files** count towards the plan's import limits (contracts/billing.md "Imports"); one past a limit is
+  left out (`files_left_out`). Where the plan limits them, the original of an email over 256 KB keeps its
+  headers only.
+
+#### Connecting a mailbox
 
 ```ts
 type MailHost = "google_workspace" | "gmail" | "microsoft365" | "outlook" | "zoho" | "yahoo" | "aol"

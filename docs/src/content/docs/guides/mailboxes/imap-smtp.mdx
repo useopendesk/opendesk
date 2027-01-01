@@ -76,6 +76,36 @@ Paste the app password, or the mailbox's password, and click **Connect**. opende
 
 A mailbox that receives over IMAP first brings in the last 7 days of its inbox, up to 200 emails, then new email as it arrives. Under **Start with**, choose **Only new email** to begin with what arrives from now on instead, for example when your history came over with an [import](/guides/importing/). Older email in the inbox is never brought in.
 
+### Bring over older email
+
+Once the mailbox is connected, you can bring its older email over as well: the last 30 days, 90 days, 6 months, a year, from a date of your own, or everything. Every old conversation becomes one **closed ticket** with its original dates, sender, recipients and files, and your team's own answers from the server's Sent folder. Nobody is notified and nothing is sent: no auto-reply, no answer from Ollie, no automation, no webhook. Nothing changes on your mail server either, so unread email stays unread.
+
+<Steps>
+<Step title="Open Older email">
+
+In **Settings**, open **Ticket mailboxes**, choose the mailbox and find **Older email**. Right after you connect a mailbox, the wizard offers the same in one line.
+
+</Step>
+<Step title="Choose how far back">
+
+Pick a range under **How far back**. When the mailbox reads several folders, untick the ones to leave out. Then click **Bring over**.
+
+</Step>
+<Step title="Let it run">
+
+opendesk finds the email first, then brings the newest conversations over first. You can close the page. New email keeps arriving while it runs, and you can pause, resume or stop it at any time.
+
+</Step>
+</Steps>
+
+- **Go further back** later with an earlier range. What is already here is never brought over twice, and more of a conversation joins the ticket it belongs to.
+- **Skipped** counts what would not have become a ticket either: newsletters, bounces, automatic mail and blocked senders. Email you sent that belongs to no conversation is skipped too.
+- **Undo** deletes the tickets and contacts it created. Tickets somebody worked on since stay.
+- When a customer writes back to an old conversation, their email opens a new ticket linked to the old one, as it does for any closed ticket.
+- Files follow [your plan's import limits](/guides/billing/#imported-files) on opendesk Cloud. A self-host has none.
+
+Yandex, Yahoo, iCloud and the other providers that need an [app password](#app-passwords-by-provider) use the one the mailbox is connected with. A mailbox that receives by forwarding has no older email to read: opendesk only sees what is forwarded to it.
+
 ### Read other folders
 
 By default opendesk reads the inbox. When your server's rules file support mail into folders of its own, for example mail to an alias that goes straight to an archive folder, choose those folders as well. This works for any mailbox that reads over IMAP, including Google and Microsoft mailboxes connected to sync.

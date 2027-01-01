@@ -64,6 +64,8 @@ type preparedAttachment struct {
 	key         string
 	cid         string
 	inline      bool
+	// imported counts the file towards the plan's import limits.
+	imported bool
 }
 
 // threadMatch is the ticket an inbound message belongs to.
@@ -119,131 +121,28 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if err != nil {
 		return s.markInbound(ctx, wid, inboundID, "failed", "unparseable")
 	}
-	own, err := s.ownAddresses(ctx, wid)
+	sc, err := s.screen(ctx, m, raw, pm, rcpt, envFrom, via)
 	if err != nil {
 		return err
 	}
-	self := m.addresses()
-	null := nullSender(envFrom, pm)
-	reason := noiseReason(pm, self, null)
-	// A trusted contact form marks its mail as generated or bulk; it is still a visitor
-	// writing in. An autoresponder through the form stays noise.
-	if (reason == "auto_submitted" || reason == "precedence") && formSenderTrusted(m.TrustedFormSenders, pm.FromAddr) && !autoresponse(pm, null) {
-		reason = ""
-	}
-	// A mailbox that keeps automatic mail takes in what a help desk marks automatic (many mark
-	// every email, a person's too); nothing automatic answers it. An autoresponder stays noise.
-	keptAuto := keepAutomatic(m, reason, pm, null)
-	if keptAuto {
-		reason = ""
-	}
-	if reason != "" {
-		if reason == "bounce" && null {
+	if sc.reason != "" {
+		if sc.bounced {
 			if err := s.recordBounce(ctx, wid, m.ID, pm, raw); err != nil {
 				return err
 			}
 		}
-		return s.markInbound(ctx, wid, inboundID, "ignored", reason)
+		return s.markInbound(ctx, wid, inboundID, "ignored", sc.reason)
 	}
-	loop, err := s.ourLoop(ctx, wid, pm, own)
-	if err != nil {
-		return err
-	}
-	if loop {
-		return s.markInbound(ctx, wid, inboundID, "ignored", "loop")
-	}
-	// The DMARC verdict a trusted receiving server reported. It is read before the sender,
-	// since only a group's copy that passed authentication can name its writer. A chain
-	// verified here (forwardedVerified, below) does not name one.
-	trusted := s.trustedAuthserv(m, via)
-	verdict := dmarcVerdict(raw, trusted)
-	sender, senderName := pm.sender()
-	// A copy one of the mailbox's own groups passed on under its name, whose mail passed
-	// sender authentication, is the writer's mail: only the group can name the writer.
-	grouped := false
-	if verdict == authPass {
-		if a, n := groupSender(pm, self, own); a != "" {
-			sender, senderName, grouped = a, n, true
-		}
-	}
-	if !validAddress(sender) {
-		return s.markInbound(ctx, wid, inboundID, "ignored", "no_sender")
-	}
-	// Mail replying through a forwarding address is our own, and so is mail we generated
-	// from any of the workspace's addresses. Other mail from one of those addresses (a
-	// teammate's forward, or a system that sends as the mailbox) opens a ticket here.
-	if strings.EqualFold(emailDomain(sender), s.inboundDomain()) {
-		return s.markInbound(ctx, wid, inboundID, "ignored", "from_own_mailbox")
-	}
-	internal := slicesContainsFold(own, sender) || slicesContainsFold(self, sender)
-	if internal && ourMsgIDRe.MatchString(pm.MessageID) {
-		return s.markInbound(ctx, wid, inboundID, "ignored", "from_own_mailbox")
-	}
-	// A DMARC failure reported by a trusted receiving server: the From address is not
-	// proven the sender's own. The message is marked unverified: its Reply-To is not used,
-	// automations do not merge it, and nothing automatic answers it. It is also held: a new
-	// ticket is marked spam, and a message on an existing one changes nothing about the
-	// ticket. A failure the receiving server took no action on, as the From domain's own
-	// policy asks (p=none), is unverified and not held, unless the mail claims one of the
-	// workspace's own addresses or domains.
-	if verdict == authFail && s.forwardedVerified(ctx, raw, trusted) {
-		verdict = authPass
-	}
-	unverified := verdict == authFail
-	held := unverified && (internal || claimsOwnDomain(own, sender) || !dmarcNoAction(raw, trusted))
-	// A website contact form the mailbox trusts, whose mail passed sender authentication,
-	// writes for the visitor its Reply-To names: the visitor is the customer.
-	formSender := ""
-	if !internal && verdict == authPass && formSenderTrusted(m.TrustedFormSenders, sender) {
-		if visitor := pm.replyTo(); s.formVisitorOK(visitor, own) {
-			formSender = sender
-			sender, senderName = visitor, pm.ReplyName
-		}
-	}
-	// Mail the workspace sent someone else with a copy here (a shop's order confirmation, a
-	// teammate writing to a customer) is about that someone: they are the customer. It is
-	// the workspace's own mail when it is from one of its addresses, or passed DMARC from one
-	// of its own domains with none of its addresses in To and is written to someone outside.
-	// A website form that sends From one of its addresses and names nobody outside is about
-	// the visitor in its Reply-To (ownFormVisitor).
-	customer, customerName := sender, senderName
-	visitor := ""
-	if formSender == "" && !unverified {
-		to := s.customerOf(pm, own)
-		ownCopy := verdict == authPass && !formSenderTrusted(m.TrustedFormSenders, sender) && s.copiedOwnMail(pm, own, sender, to.Address)
-		if to.Address != "" && (internal || ownCopy) {
-			internal = true
-			customer, customerName = to.Address, to.Name
-		} else if internal && to.Address == "" {
-			if visitor, err = s.ownFormVisitor(ctx, wid, pm, own); err != nil {
-				return err
-			}
-			if visitor != "" {
-				customer, customerName = visitor, pm.ReplyName
-			}
-		}
-	}
-	receivedAt := receivedAddress(m, pm, rcpt)
-	// Who wrote it: the sender, and the visitor of a form.
-	writers := []string{sender}
-	if visitor != "" {
-		writers = append(writers, visitor)
-	}
-	var blocked bool
-	if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contacts c WHERE c.workspace_id = $1 AND c.blocked AND (c.email = ANY($2::text[]::citext[])
-			OR EXISTS (SELECT 1 FROM contact_emails e WHERE e.workspace_id = c.workspace_id AND e.contact_id = c.id AND e.email = ANY($2::text[]::citext[]))))`,
-		wid, writers).Scan(&blocked); err != nil {
-		return err
-	}
-	if blocked {
-		return s.markInbound(ctx, wid, inboundID, "ignored", "blocked_contact")
-	}
+	own, sender, senderName, customer, customerName := sc.own, sc.sender, sc.senderName, sc.customer, sc.customerName
+	formSender, writers, receivedAt := sc.formSender, sc.writers, sc.receivedAt
+	internal, unverified, held, null := sc.internal, sc.unverified, sc.held, sc.null
+	self := m.addresses()
 	dup, taken, err := s.seenBefore(ctx, wid, inboundID, pm.MessageID, msgIDHdr, hash)
 	if err != nil {
 		return err
 	}
 	if !dup && taken {
-		if dup, err = s.groupTwin(ctx, wid, pm, sender, grouped, self, own); err != nil {
+		if dup, err = s.groupTwin(ctx, wid, pm, sender, sc.grouped, self, own); err != nil {
 			return err
 		}
 	}
@@ -273,7 +172,7 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	if formSender != "" {
 		automatic = autoresponse(pm, null)
 	}
-	noAuto := internal || unverified || automatic || noReplySender(sender) || keptAuto
+	noAuto := internal || unverified || automatic || noReplySender(sender) || sc.keptAuto
 
 	err = s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 		// A ticket number a form's visitor names threads only into their own conversation.
@@ -463,6 +362,150 @@ func (s *service) processInbound(ctx context.Context, wid, inboundID uuid.UUID) 
 	return nil
 }
 
+// screened is what the checks of an inbound email decided, before anything of it is stored:
+// reason says why it is not taken in, otherwise who it is from and who the customer is.
+type screened struct {
+	reason string
+	// bounced is a delivery report with the null envelope sender.
+	bounced                bool
+	own                    []string // the workspace's addresses
+	sender, senderName     string
+	customer, customerName string
+	// writers are who wrote it: the sender, and the visitor of a form.
+	writers    []string
+	formSender string // the trusted contact form it came through
+	receivedAt string
+	// internal is the workspace's own mail. unverified failed sender authentication, held too
+	// and is not trusted to change anything. keptAuto is automatic mail the mailbox keeps, null
+	// the null envelope sender.
+	internal, unverified, held, keptAuto, null bool
+	// grouped is a copy one of the mailbox's own groups passed on under its name.
+	grouped bool
+}
+
+// screen applies the checks every inbound email passes, live or from the mailbox's history:
+// automatic mail and bounces, loops, sender authentication, contact forms, the customer of the
+// workspace's own mail and blocked contacts. It stores nothing.
+func (s *service) screen(ctx context.Context, m *mailboxRow, raw []byte, pm *parsedMail, rcpt string, envFrom *string, via string) (screened, error) {
+	wid := m.WorkspaceID
+	own, err := s.ownAddresses(ctx, wid)
+	if err != nil {
+		return screened{}, err
+	}
+	self := m.addresses()
+	null := nullSender(envFrom, pm)
+	reason := noiseReason(pm, self, null)
+	// A trusted contact form marks its mail as generated or bulk; it is still a visitor
+	// writing in. An autoresponder through the form stays noise.
+	if (reason == "auto_submitted" || reason == "precedence") && formSenderTrusted(m.TrustedFormSenders, pm.FromAddr) && !autoresponse(pm, null) {
+		reason = ""
+	}
+	// A mailbox that keeps automatic mail takes in what a help desk marks automatic (many mark
+	// every email, a person's too); nothing automatic answers it. An autoresponder stays noise.
+	keptAuto := keepAutomatic(m, reason, pm, null)
+	if keptAuto {
+		reason = ""
+	}
+	if reason != "" {
+		return screened{reason: reason, bounced: reason == "bounce" && null}, nil
+	}
+	loop, err := s.ourLoop(ctx, wid, pm, own)
+	if err != nil {
+		return screened{}, err
+	}
+	if loop {
+		return screened{reason: "loop"}, nil
+	}
+	// The DMARC verdict a trusted receiving server reported. It is read before the sender,
+	// since only a group's copy that passed authentication can name its writer. A chain
+	// verified here (forwardedVerified, below) does not name one.
+	trusted := s.trustedAuthserv(m, via)
+	verdict := dmarcVerdict(raw, trusted)
+	sender, senderName := pm.sender()
+	// A copy one of the mailbox's own groups passed on under its name, whose mail passed
+	// sender authentication, is the writer's mail: only the group can name the writer.
+	grouped := false
+	if verdict == authPass {
+		if a, n := groupSender(pm, self, own); a != "" {
+			sender, senderName, grouped = a, n, true
+		}
+	}
+	if !validAddress(sender) {
+		return screened{reason: "no_sender"}, nil
+	}
+	// Mail replying through a forwarding address is our own, and so is mail we generated
+	// from any of the workspace's addresses. Other mail from one of those addresses (a
+	// teammate's forward, or a system that sends as the mailbox) opens a ticket here.
+	if strings.EqualFold(emailDomain(sender), s.inboundDomain()) {
+		return screened{reason: "from_own_mailbox"}, nil
+	}
+	internal := slicesContainsFold(own, sender) || slicesContainsFold(self, sender)
+	if internal && ourMsgIDRe.MatchString(pm.MessageID) {
+		return screened{reason: "from_own_mailbox"}, nil
+	}
+	// A DMARC failure reported by a trusted receiving server: the From address is not
+	// proven the sender's own. The message is marked unverified: its Reply-To is not used,
+	// automations do not merge it, and nothing automatic answers it. It is also held: a new
+	// ticket is marked spam, and a message on an existing one changes nothing about the
+	// ticket. A failure the receiving server took no action on, as the From domain's own
+	// policy asks (p=none), is unverified and not held, unless the mail claims one of the
+	// workspace's own addresses or domains.
+	if verdict == authFail && s.forwardedVerified(ctx, raw, trusted) {
+		verdict = authPass
+	}
+	unverified := verdict == authFail
+	held := unverified && (internal || claimsOwnDomain(own, sender) || !dmarcNoAction(raw, trusted))
+	// A website contact form the mailbox trusts, whose mail passed sender authentication,
+	// writes for the visitor its Reply-To names: the visitor is the customer.
+	formSender := ""
+	if !internal && verdict == authPass && formSenderTrusted(m.TrustedFormSenders, sender) {
+		if visitor := pm.replyTo(); s.formVisitorOK(visitor, own) {
+			formSender = sender
+			sender, senderName = visitor, pm.ReplyName
+		}
+	}
+	// Mail the workspace sent someone else with a copy here (a shop's order confirmation, a
+	// teammate writing to a customer) is about that someone: they are the customer. It is
+	// the workspace's own mail when it is from one of its addresses, or passed DMARC from one
+	// of its own domains with none of its addresses in To and is written to someone outside.
+	// A website form that sends From one of its addresses and names nobody outside is about
+	// the visitor in its Reply-To (ownFormVisitor).
+	customer, customerName := sender, senderName
+	visitor := ""
+	if formSender == "" && !unverified {
+		to := s.customerOf(pm, own)
+		ownCopy := verdict == authPass && !formSenderTrusted(m.TrustedFormSenders, sender) && s.copiedOwnMail(pm, own, sender, to.Address)
+		if to.Address != "" && (internal || ownCopy) {
+			internal = true
+			customer, customerName = to.Address, to.Name
+		} else if internal && to.Address == "" {
+			if visitor, err = s.ownFormVisitor(ctx, wid, pm, own); err != nil {
+				return screened{}, err
+			}
+			if visitor != "" {
+				customer, customerName = visitor, pm.ReplyName
+			}
+		}
+	}
+	receivedAt := receivedAddress(m, pm, rcpt)
+	// Who wrote it: the sender, and the visitor of a form.
+	writers := []string{sender}
+	if visitor != "" {
+		writers = append(writers, visitor)
+	}
+	var blocked bool
+	if err := s.d.DB.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contacts c WHERE c.workspace_id = $1 AND c.blocked AND (c.email = ANY($2::text[]::citext[])
+			OR EXISTS (SELECT 1 FROM contact_emails e WHERE e.workspace_id = c.workspace_id AND e.contact_id = c.id AND e.email = ANY($2::text[]::citext[]))))`,
+		wid, writers).Scan(&blocked); err != nil {
+		return screened{}, err
+	}
+	if blocked {
+		return screened{reason: "blocked_contact"}, nil
+	}
+	return screened{own: own, sender: sender, senderName: senderName, customer: customer, customerName: customerName, writers: writers,
+		formSender: formSender, receivedAt: receivedAt, internal: internal, unverified: unverified, held: held, keptAuto: keptAuto, null: null, grouped: grouped}, nil
+}
+
 // groupTwin reports that pm was already taken in from sender by the other route: once
 // passed on by the mailbox's group and once sent straight to the mailbox. The group
 // rewrites From and may add a footer, so the two are told to be one message by their
@@ -622,8 +665,8 @@ func receivedAddress(m *mailboxRow, pm *parsedMail, rcpt string) string {
 func insertAttachments(ctx context.Context, tx pgx.Tx, wid uuid.UUID, atts []preparedAttachment) ([]uuid.UUID, error) {
 	ids := make([]uuid.UUID, 0, len(atts))
 	for _, a := range atts {
-		if _, err := tx.Exec(ctx, `INSERT INTO attachments (id, workspace_id, filename, content_type, size_bytes, storage_key, content_id, inline)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, a.id, wid, a.filename, a.contentType, a.size, a.key, a.cid, a.inline); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO attachments (id, workspace_id, filename, content_type, size_bytes, storage_key, content_id, inline, imported)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, a.id, wid, a.filename, a.contentType, a.size, a.key, a.cid, a.inline, a.imported); err != nil {
 			return nil, err
 		}
 		ids = append(ids, a.id)

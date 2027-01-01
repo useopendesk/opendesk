@@ -1098,5 +1098,72 @@
     "folder": "已发送邮件的文件夹",
     "choose": "选择文件夹",
     "loading": "正在加载文件夹…"
+  },
+  "history": {
+    "title": "更早的邮件",
+    "description": "旧对话会以已关闭工单的形式进入。不会通知任何人，也不会发送任何内容。",
+    "scope": "时间范围",
+    "scopeHint": "你团队的回复也会从已发送文件夹一并带入。期间新邮件仍会照常到达。",
+    "scopes": {
+      "30d": "过去 30 天",
+      "90d": "过去 90 天",
+      "6m": "过去 6 个月",
+      "1y": "过去一年",
+      "date": "从某个日期起",
+      "all": "全部"
+    },
+    "date": "开始日期",
+    "folders": "文件夹",
+    "foldersHint": "可以带入所有这些文件夹的邮件，也可以只选其中一些。",
+    "start": "带入",
+    "startAgain": "继续往前",
+    "startAgainHint": "已有的内容不会重复带入。",
+    "pause": "暂停",
+    "resume": "继续",
+    "stop": "停止",
+    "retry": "重试",
+    "undo": "撤销",
+    "stopTitle": "要停止带入更早的邮件吗？",
+    "stopText": "已带入的对话会保留。",
+    "pausedToast": "已暂停",
+    "resumedToast": "已继续",
+    "stoppedToast": "已停止",
+    "undoTitle": "要撤销这次导入吗？",
+    "undoText": "它创建的工单和联系人会被永久删除。之后有人处理过的工单会保留。你的邮件服务器上不会有任何变化。",
+    "scopeOf": {
+      "all": "全部邮件",
+      "since": "{{date}} 起的邮件"
+    },
+    "status": {
+      "waiting": "等待中",
+      "running": "正在带入更早的邮件",
+      "paused": "已暂停",
+      "done": "更早的邮件已带入",
+      "failed": "因错误停止",
+      "canceled": "已停止",
+      "undoing": "正在撤销",
+      "undone": "已撤销"
+    },
+    "listing": "正在查找邮件。目前找到：{{n}}",
+    "counts": {
+      "conversations": "对话：{{n}}",
+      "read": "已读取邮件：{{n}} / {{total}}",
+      "present": "已存在：{{n}}",
+      "skipped": "已跳过：{{n}}",
+      "tooLarge": "过大：{{n}}",
+      "unreadable": "无法读取：{{n}}"
+    },
+    "reached": "已到 {{date}}",
+    "progressLabel": "已找到邮件的 {{percent}}",
+    "requestedBy": "由 {{name}} 于 {{when}} 启动",
+    "retrying": "很快会重试：{{error}}",
+    "foldersSkipped": "服务器未能打开这些文件夹，因此其中的邮件未带入：{{folders}}",
+    "noSent": "服务器上没有找到已发送文件夹，因此这里没有你团队的回复。",
+    "filesLeftOut": "超出你套餐导入上限而未带入的文件：{{n}}",
+    "undoingHint": "正在移除带入的内容。",
+    "undoneHint": "带入的内容已移除。你可以再次带入。",
+    "kept": "因有人处理过而保留的对话：{{n}}",
+    "offer": "你更早的邮件也可以带入，以已关闭工单的形式。",
+    "offerStarted": "更早的邮件正在带入。可在此邮箱的设置中查看进度。"
   }
 }

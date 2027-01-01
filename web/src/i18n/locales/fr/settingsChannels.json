@@ -1106,5 +1106,72 @@
     "folder": "Dossier des e-mails envoyés",
     "choose": "Choisir un dossier",
     "loading": "Chargement des dossiers…"
+  },
+  "history": {
+    "title": "Anciens e-mails",
+    "description": "Les anciennes conversations arrivent sous forme de tickets fermés. Personne n’est prévenu et rien n’est envoyé.",
+    "scope": "Jusqu’où remonter",
+    "scopeHint": "Les réponses de votre équipe viennent aussi, depuis le dossier des messages envoyés. Les nouveaux e-mails continuent d’arriver pendant ce temps.",
+    "scopes": {
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours",
+      "6m": "6 derniers mois",
+      "1y": "Dernière année",
+      "date": "Depuis une date",
+      "all": "Tout"
+    },
+    "date": "Date de début",
+    "folders": "Dossiers",
+    "foldersHint": "Récupérez les e-mails de tous ces dossiers, ou de quelques-uns seulement.",
+    "start": "Récupérer",
+    "startAgain": "Remonter plus loin",
+    "startAgainHint": "Ce qui est déjà ici n’est pas récupéré deux fois.",
+    "pause": "Mettre en pause",
+    "resume": "Reprendre",
+    "stop": "Arrêter",
+    "retry": "Réessayer",
+    "undo": "Annuler l’import",
+    "stopTitle": "Arrêter la récupération des anciens e-mails ?",
+    "stopText": "Les conversations déjà récupérées restent.",
+    "pausedToast": "En pause",
+    "resumedToast": "C’est reparti",
+    "stoppedToast": "Arrêté",
+    "undoTitle": "Annuler cet import ?",
+    "undoText": "Les tickets et contacts créés sont supprimés définitivement. Les tickets sur lesquels quelqu’un a travaillé depuis restent. Rien ne change sur votre serveur de messagerie.",
+    "scopeOf": {
+      "all": "Tous les e-mails",
+      "since": "E-mails depuis le {{date}}"
+    },
+    "status": {
+      "waiting": "En attente",
+      "running": "Récupération des anciens e-mails",
+      "paused": "En pause",
+      "done": "Les anciens e-mails sont là",
+      "failed": "Arrêtée par une erreur",
+      "canceled": "Arrêtée",
+      "undoing": "Annulation en cours",
+      "undone": "Annulée"
+    },
+    "listing": "Recherche des e-mails. Trouvés jusqu’ici : {{n}}",
+    "counts": {
+      "conversations": "Conversations : {{n}}",
+      "read": "E-mails lus : {{n}} sur {{total}}",
+      "present": "Déjà ici : {{n}}",
+      "skipped": "Ignorés : {{n}}",
+      "tooLarge": "Trop volumineux : {{n}}",
+      "unreadable": "Illisibles : {{n}}"
+    },
+    "reached": "Arrivé à {{date}}",
+    "progressLabel": "{{percent}} des e-mails trouvés",
+    "requestedBy": "Lancée par {{name}} {{when}}",
+    "retrying": "Nouvel essai bientôt : {{error}}",
+    "foldersSkipped": "Le serveur n’a pas ouvert ces dossiers, leurs e-mails ont donc été laissés de côté : {{folders}}",
+    "noSent": "Aucun dossier de messages envoyés n’a été trouvé sur le serveur, les réponses de votre équipe ne sont donc pas ici.",
+    "filesLeftOut": "Fichiers au-delà des limites d’import de votre forfait, laissés de côté : {{n}}",
+    "undoingHint": "Suppression de ce qui a été récupéré.",
+    "undoneHint": "Ce qui a été récupéré a disparu. Vous pouvez le récupérer à nouveau.",
+    "kept": "Conversations conservées car quelqu’un y a travaillé : {{n}}",
+    "offer": "Vos anciens e-mails peuvent venir aussi, sous forme de tickets fermés.",
+    "offerStarted": "Les anciens e-mails arrivent. Suivez leur avancée dans les réglages de cette boîte mail."
   }
 }

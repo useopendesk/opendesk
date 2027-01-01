@@ -1119,5 +1119,72 @@
     "folder": "Složka pro odeslané e-maily",
     "choose": "Vybrat složku",
     "loading": "Načítání složek…"
+  },
+  "history": {
+    "title": "Starší pošta",
+    "description": "Staré konverzace přijdou jako uzavřené tikety. Nikdo nedostane upozornění a nic se neodešle.",
+    "scope": "Jak daleko do minulosti",
+    "scopeHint": "Přijdou i odpovědi vašeho týmu ze složky odeslané pošty. Nová pošta mezitím přichází dál.",
+    "scopes": {
+      "30d": "Posledních 30 dní",
+      "90d": "Posledních 90 dní",
+      "6m": "Posledních 6 měsíců",
+      "1y": "Poslední rok",
+      "date": "Od určitého data",
+      "all": "Vše"
+    },
+    "date": "Počáteční datum",
+    "folders": "Složky",
+    "foldersHint": "Přeneste poštu ze všech těchto složek, nebo jen z některých.",
+    "start": "Přenést",
+    "startAgain": "Jít dál do minulosti",
+    "startAgainHint": "Co už tu je, se nepřenese dvakrát.",
+    "pause": "Pozastavit",
+    "resume": "Pokračovat",
+    "stop": "Zastavit",
+    "retry": "Zkusit znovu",
+    "undo": "Vrátit zpět",
+    "stopTitle": "Zastavit přenos starší pošty?",
+    "stopText": "Konverzace, které už tu jsou, zůstanou.",
+    "pausedToast": "Pozastaveno",
+    "resumedToast": "Pokračuje se",
+    "stoppedToast": "Zastaveno",
+    "undoTitle": "Vrátit tento import zpět?",
+    "undoText": "Tikety a kontakty, které vytvořil, se trvale smažou. Tikety, na kterých od té doby někdo pracoval, zůstanou. Na vašem poštovním serveru se nic nezmění.",
+    "scopeOf": {
+      "all": "Veškerá pošta",
+      "since": "Pošta od {{date}}"
+    },
+    "status": {
+      "waiting": "Čeká",
+      "running": "Přenáší se starší pošta",
+      "paused": "Pozastaveno",
+      "done": "Starší pošta je tady",
+      "failed": "Zastaveno kvůli chybě",
+      "canceled": "Zastaveno",
+      "undoing": "Vrací se zpět",
+      "undone": "Vráceno zpět"
+    },
+    "listing": "Hledá se pošta. Zatím nalezeno: {{n}}",
+    "counts": {
+      "conversations": "Konverzace: {{n}}",
+      "read": "Přečtené e-maily: {{n}} z {{total}}",
+      "present": "Už tu byly: {{n}}",
+      "skipped": "Přeskočeno: {{n}}",
+      "tooLarge": "Příliš velké: {{n}}",
+      "unreadable": "Nečitelné: {{n}}"
+    },
+    "reached": "Dosaženo data {{date}}",
+    "progressLabel": "{{percent}} nalezené pošty",
+    "requestedBy": "Spuštěno uživatelem {{name}} {{when}}",
+    "retrying": "Brzy další pokus: {{error}}",
+    "foldersSkipped": "Server tyto složky neotevřel, jejich pošta proto chybí: {{folders}}",
+    "noSent": "Na serveru se nenašla složka odeslané pošty, odpovědi vašeho týmu tu proto nejsou.",
+    "filesLeftOut": "Vynechané soubory nad limity importu vašeho tarifu: {{n}}",
+    "undoingHint": "Odstraňuje se, co přenesl.",
+    "undoneHint": "Co přenesl, je pryč. Můžete to přenést znovu.",
+    "kept": "Konverzace, které zůstaly, protože na nich někdo pracoval: {{n}}",
+    "offer": "Může přijít i vaše starší pošta jako uzavřené tikety.",
+    "offerStarted": "Starší pošta je na cestě. Průběh uvidíte v nastavení této schránky."
   }
 }
