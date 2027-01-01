@@ -19,7 +19,7 @@ Imports run in the background. You can close the page, and an import that is int
 - **Tickets** with their whole conversation: every customer message, every reply and every internal note, with its author, time and formatting.
 - **Attachments**, copied into opendesk, with images in messages pointing at the copies. Programs and files over 25 MB are left out, as for any attachment. On opendesk Cloud your plan sets how many files one message brings and how much imports bring in all ([limits](/guides/billing/#imported-files)); a self-host has no such limit.
 - **Requesters**, as contacts with their name, email and phone. A customer who is already a contact here is matched by email instead of added twice.
-- **Companies**, from Zendesk organizations, Freshdesk companies and Intercom companies, matched to existing companies by domain or name.
+- **Companies**, from Zendesk organizations, Freshdesk companies and Intercom companies, matched to existing companies by any of their domains or by name. A requester the source gives no company joins the one that has their email domain.
 - **Labels**, from the source's tags, plus one label on every imported ticket (`zendesk-import`, for example) so you can find them all.
 - **Agents**, mapped to your members: each agent is matched to the member with the same email, and you can change any match. A message by an unmatched agent keeps their name and address.
 - **Groups**, mapped to your teams by name (in Help Scout, its mailboxes; in Front, its shared inboxes).
@@ -339,7 +339,7 @@ The API for imports is in [the contract](https://github.com/useopendesk/opendesk
 
 A list of customers does not need a history to go with it. On **People**, **Import** adds people from a CSV file, and **Export** (or **Export** in the bar over a selection) saves them as one.
 
-To import, choose a file with a header row and one row per person: a name or an email is enough. opendesk reads the headers and picks the column for each field; change any it got wrong. Phone, company, external ID, notes, labels and your own custom fields can come along. A company that does not exist yet is created, and labels are separated by commas, semicolons or bars.
+To import, choose a file with a header row and one row per person: a name or an email is enough. opendesk reads the headers and picks the column for each field; change any it got wrong. Phone, company, external ID, notes, labels and your own custom fields can come along. A company that does not exist yet is created, a new person without one joins the company that has their email domain, and labels are separated by commas, semicolons or bars.
 
 Then say how to find people who are already here, by **email address** or by **external ID**, and what to do with them:
 

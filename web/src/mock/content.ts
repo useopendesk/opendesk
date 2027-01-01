@@ -12,8 +12,8 @@ export const TEAM = [
 
 export type TeamKey = (typeof TEAM)[number]["key"];
 
-export const COMPANIES = [
-  { name: "Northwind Traders", domain: "northwind.com", notes: "Enterprise plan, 240 seats. Renewal in March." },
+export const COMPANIES: readonly { name: string; domain: string; moreDomains?: string[]; notes: string }[] = [
+  { name: "Northwind Traders", domain: "northwind.com", moreDomains: ["northwind.co.uk", "northwind-wholesale.com"], notes: "Enterprise plan, 240 seats. Renewal in March." },
   { name: "Halcyon Studio", domain: "halcyon.studio", notes: "Design agency. Heavy PDF export users." },
   { name: "Brightline Logistics", domain: "brightline.io", notes: "Annual billing via invoice." },
   { name: "Oakridge Health", domain: "oakridgehealth.org", notes: "SSO through Okta. HIPAA addendum signed." },
@@ -25,7 +25,7 @@ export const COMPANIES = [
   { name: "Tidewater Media", domain: "tidewater.fm", notes: "Podcast network, 40 seats." },
   { name: "Kestrel Robotics", domain: "kestrel.tech", notes: "Mostly mobile users in the field." },
   { name: "Solstice Bakery", domain: "solsticebakery.com", notes: "Small team, monthly plan." },
-] as const;
+];
 
 export const FIRST = [
   "Dana", "Marcus", "Elena", "Tomás", "Aisha", "Ben", "Chloé", "Daniel", "Freya", "Gabriel",

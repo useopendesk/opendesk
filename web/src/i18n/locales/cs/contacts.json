@@ -68,7 +68,7 @@
     "phone": "Telefon",
     "company": "Firma",
     "domain": "Doména",
-    "domainHint": "Kontakty s touto e-mailovou doménou lze přiřadit k firmě.",
+    "domainHint": "Nové kontakty s e-mailovou adresou v této doméně se přiřadí k firmě. Návštěvníci chatu ne, protože v chatu může kdokoli zadat jakoukoli adresu.",
     "notes": "Poznámky",
     "notesHint": "Váš tým je uvidí u každého tiketu od tohoto kontaktu.",
     "externalId": "Externí ID",
@@ -91,6 +91,16 @@
     "removeLabel": "Odebrat {{email}}",
     "primaryTitle": "Nastavit tuto adresu jako hlavní?",
     "primaryBody": "Adresa {{email}} se stane e-mailem kontaktu a {{old}} zůstane jako další adresa. Pro přihlášení do zákaznického portálu se pak používá {{email}}."
+  },
+  "domains": {
+    "label": "Domény",
+    "hint": "Nové kontakty s e-mailovou adresou v některé z těchto domén se přiřadí k firmě. Návštěvníci chatu ne, protože v chatu může kdokoli zadat jakoukoli adresu.",
+    "add": "Přidat doménu",
+    "primary": "Hlavní",
+    "makePrimary": "Nastavit jako hlavní",
+    "remove": "Odebrat",
+    "removeLabel": "Odebrat {{domain}}",
+    "others": "Další domény"
   },
   "merge": {
     "title": "Sloučit kontakt {{name}} s jiným kontaktem",

@@ -57,7 +57,8 @@ type Contact = {
 type Company = {
   id: string;
   name: string;
-  domain: string;
+  domain: string;              // the primary domain, "" for none
+  domains: string[];           // all of them, the primary first
   external_id: string | null;
   notes: string;
   custom: Record<string, unknown>;
@@ -69,7 +70,7 @@ type Company = {
 };
 ```
 
-A contact's email is unique within the workspace, and so is its `external_id`, your own id for the person (set by [verified widget sessions](/guides/live-chat/identity-verification/)). A company's domain is unique within the workspace, and so is its `external_id`, your own id for the account. Set it so [verified widget sessions](/guides/live-chat/identity-verification/#send-the-users-company-and-attributes) can link people to the company; `null` clears it. A session that [vouches for the company](/guides/live-chat/identity-verification/#create-and-fill-in-the-company) creates it with this id when none has it.
+A contact's email is unique within the workspace, and so is its `external_id`, your own id for the person (set by [verified widget sessions](/guides/live-chat/identity-verification/)). Each of a company's [domains](#several-domains) is unique within the workspace, and so is its `external_id`, your own id for the account. Set it so [verified widget sessions](/guides/live-chat/identity-verification/#send-the-users-company-and-attributes) can link people to the company; `null` clears it. A session that [vouches for the company](/guides/live-chat/identity-verification/#create-and-fill-in-the-company) creates it with this id when none has it.
 
 ## Sorting and paging
 
@@ -98,6 +99,21 @@ A person who writes from more than one address stays one contact. Besides the pr
 | `POST` | `/v1/contacts/{id}/emails/{email}/make-primary` | swaps an extra address with the primary; the old primary becomes an extra |
 
 Each answers with the contact. Blocking a contact blocks every address. Customer-portal sign-in uses the primary address only, so making another address the primary ends the contact's portal sessions.
+
+## Several domains
+
+A company can have more than one web domain. `domains` is the whole list with the primary first, and `domain` is the primary, which the logo and the `{{ company.domain }}` variable come from. A search finds the company by any of them. A domain belongs to one company, so setting one another company has is `409`.
+
+| Write | What happens |
+| --- | --- |
+| `"domains": ["acme.com", "acme.io"]` | replaces the whole list; the first becomes the primary |
+| `"domain": "acme.io"`, one of the others | swaps it with the primary |
+| `"domain": "acme.dev"`, a new one | replaces the primary and keeps the others |
+| `"domain": null` or `""` | clears the primary; the first of the others takes its place |
+
+Send both only with `domain` as the first of `domains`, else the answer is `422`. So is more than 21 domains, and a public email provider such as `gmail.com`.
+
+A new contact with an email address and no company joins the company that has exactly that domain, whether the contact comes from an email, the API or an import. A subdomain does not count, `company_id` always wins (`null` keeps the contact without a company), and contacts you already have are not changed. Chat visitors are not matched, because anyone can type any address in a chat: [send the company](/guides/live-chat/identity-verification/#send-the-users-company-and-attributes) of signed-in users instead.
 
 ## Merge two contacts
 

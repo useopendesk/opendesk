@@ -66,7 +66,7 @@
     "phone": "Teléfono",
     "company": "Empresa",
     "domain": "Dominio",
-    "domainHint": "Los contactos con este dominio de correo se pueden vincular a la empresa.",
+    "domainHint": "Los contactos nuevos con una dirección de correo de este dominio se añaden a la empresa. Los visitantes del chat no, porque en un chat cualquiera puede escribir cualquier dirección.",
     "notes": "Notas",
     "notesHint": "Visibles para tu equipo en cada ticket de este contacto.",
     "externalId": "Id externo",
@@ -89,6 +89,16 @@
     "removeLabel": "Quitar {{email}}",
     "primaryTitle": "¿Hacer esta la dirección principal?",
     "primaryBody": "{{email}} pasa a ser el correo del contacto y {{old}} queda como otra dirección. El inicio de sesión en el portal de clientes usa entonces {{email}}."
+  },
+  "domains": {
+    "label": "Dominios",
+    "hint": "Los contactos nuevos con una dirección de correo de uno de estos dominios se añaden a la empresa. Los visitantes del chat no, porque en un chat cualquiera puede escribir cualquier dirección.",
+    "add": "Añadir dominio",
+    "primary": "Principal",
+    "makePrimary": "Hacer principal",
+    "remove": "Quitar",
+    "removeLabel": "Quitar {{domain}}",
+    "others": "Otros dominios"
   },
   "merge": {
     "title": "Fusionar {{name}} en otro contacto",

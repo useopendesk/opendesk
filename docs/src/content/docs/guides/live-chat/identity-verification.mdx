@@ -166,7 +166,7 @@ opendesk('identify', {
 
 With a valid `company_hash`:
 
-- An id no company has creates the company, named `name` (or its id when you send none), with `domain` unless another company already has it.
+- An id no company has creates the company, named `name` (or its id when you send none), with `domain` unless another company already has it or it is a public email provider such as gmail.com.
 - **`company.fields`** set the company's [custom fields](/guides/labels-and-custom-fields/) by key, by the same rule as the contact's: create `widget_tier` as a company field first. Anything else, or a value that does not fit its field, is ignored.
 - A company that exists keeps its name and domain, which are your team's to change. Only its `widget_` fields follow your page.
 - `opendesk('update', { … })` with the same `company_hash` updates the fields without starting a new chat session.

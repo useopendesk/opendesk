@@ -756,6 +756,7 @@ function seedMargin(): WsData {
     id: uuid(),
     name: c.name,
     domain: c.domain,
+    domains: [c.domain, ...(c.moreDomains ?? [])],
     external_id: null,
     // Most companies have a website icon, one uploaded its logo, a few have nothing usable.
     avatar_url: i % 4 === 3 ? null : logoMark(c.name),

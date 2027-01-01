@@ -643,7 +643,8 @@ func emailTaken(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email string, exc
 // insertContact creates a contact. The email is stored only when no other contact has it:
 // an address a visitor types is unproven, so it never links the visitor to an existing
 // contact's conversations. A claimed address that is taken is kept in custom.widget_email
-// for agents to see.
+// for agents to see. Being unproven, it never links the contact to the company that has its
+// domain either (domain.CompanyForEmail).
 func (h *handler) insertContact(ctx context.Context, tx pgx.Tx, wid uuid.UUID, externalID *string, email, name string) (uuid.UUID, error) {
 	if name == "" {
 		name = displayname.FromEmail(email)

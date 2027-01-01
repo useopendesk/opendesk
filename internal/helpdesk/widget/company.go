@@ -94,7 +94,7 @@ func applyVouchedCompany(ctx context.Context, tx pgx.Tx, wid, contactID uuid.UUI
 }
 
 // ensureCompany finds the workspace's company with this external id, or creates it with the
-// page's name (else the id) and domain (unless another company has it). An existing company's
+// page's name (else the id) and domain (unless another company has it, as its primary or an extra). An existing company's
 // name and domain are the team's: identify never changes them. It answers uuid.Nil when
 // neither can name the company, or when a concurrent write took the id or the domain first;
 // the next identify finds it.
@@ -111,14 +111,26 @@ func ensureCompany(ctx context.Context, tx pgx.Tx, wid uuid.UUID, externalID str
 	if name == "" {
 		return uuid.Nil, false, nil
 	}
+	dom := contacts.CompanyDomain(text(in.Domain))
+	if has, err := domain.CompanyByDomain(ctx, tx, wid, dom); err != nil {
+		return uuid.Nil, false, err
+	} else if has != nil {
+		dom = ""
+	}
 	id = ids.New()
-	tag, err := tx.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, domain, external_id)
-		SELECT $1, $2, $3, CASE WHEN $4 = '' OR EXISTS (SELECT 1 FROM companies WHERE workspace_id = $2 AND domain = $4) THEN '' ELSE $4 END, $5
-		ON CONFLICT DO NOTHING`, id, wid, name, contacts.CompanyDomain(text(in.Domain)), externalID)
-	if err != nil {
+	created := false
+	// In a savepoint: a domain that just became another company's extra is refused by a trigger,
+	// which ON CONFLICT does not cover.
+	err = pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+		tag, err := sp.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, domain, external_id) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT DO NOTHING`, id, wid, name, dom, externalID)
+		created = err == nil && tag.RowsAffected() > 0
+		return err
+	})
+	if err != nil && !db.IsUniqueViolation(err, "companies_ws_domain_uq") {
 		return uuid.Nil, false, err
 	}
-	if tag.RowsAffected() > 0 {
+	if created {
 		return id, true, nil
 	}
 	err = tx.QueryRow(ctx, `SELECT id FROM companies WHERE workspace_id = $1 AND external_id = $2`, wid, externalID).Scan(&id)

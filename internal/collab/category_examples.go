@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/useopendesk/opendesk/internal/db"
-	"github.com/useopendesk/opendesk/internal/email"
+	"github.com/useopendesk/opendesk/internal/domain"
 )
 
 // Learning from moves (contracts/collab.md "Categories", "Learning from moves"): a conversation a
@@ -162,7 +162,7 @@ func (s *service) resortSimilar(ctx context.Context, tx pgx.Tx, a *accountRow, s
 	var likes []string
 	for _, sender := range senders {
 		d := domainOf(sender)
-		if d == "" || email.PublicMailDomain(d) {
+		if d == "" || domain.PublicMailDomain(d) {
 			likes = append(likes, escapeLike(sender))
 		} else {
 			likes = append(likes, "%@"+escapeLike(d))
@@ -199,7 +199,7 @@ func pickExamples(all []categoryExample, batch []*sortItem) []categoryExample {
 	senders, domains := map[string]bool{}, map[string]bool{}
 	for _, it := range batch {
 		senders[it.From.Email] = true
-		if d := domainOf(it.From.Email); d != "" && !email.PublicMailDomain(d) {
+		if d := domainOf(it.From.Email); d != "" && !domain.PublicMailDomain(d) {
 			domains[d] = true
 		}
 	}

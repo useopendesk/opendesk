@@ -402,7 +402,10 @@ export type ContactRef ={ id: string; email: string | null; name: string; avatar
 export type Company = {
   id: string;
   name: string;
+  /** The primary domain: the logo comes from it. */
   domain: string;
+  /** All of its domains, the primary first. */
+  domains: string[];
   /** The workspace's own id for the account; the widget's verified identify links people by it. */
   external_id: string | null;
   /** The company logo. */

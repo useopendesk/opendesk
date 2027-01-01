@@ -66,7 +66,7 @@
     "phone": "Téléphone",
     "company": "Entreprise",
     "domain": "Domaine",
-    "domainHint": "Les contacts dont l’adresse e-mail utilise ce domaine peuvent être associés à l’entreprise.",
+    "domainHint": "Les nouveaux contacts dont l’adresse e-mail utilise ce domaine sont rattachés à l’entreprise. Pas les visiteurs du chat, car n’importe qui peut y saisir n’importe quelle adresse.",
     "notes": "Notes",
     "notesHint": "Visibles par votre équipe sur chaque ticket de ce contact.",
     "externalId": "Identifiant externe",
@@ -89,6 +89,16 @@
     "removeLabel": "Retirer {{email}}",
     "primaryTitle": "Définir comme adresse principale ?",
     "primaryBody": "{{email}} devient l’e-mail du contact et {{old}} reste comme autre adresse. La connexion au portail client utilisera alors {{email}}."
+  },
+  "domains": {
+    "label": "Domaines",
+    "hint": "Les nouveaux contacts dont l’adresse e-mail utilise l’un de ces domaines sont rattachés à l’entreprise. Pas les visiteurs du chat, car n’importe qui peut y saisir n’importe quelle adresse.",
+    "add": "Ajouter un domaine",
+    "primary": "Principal",
+    "makePrimary": "Définir comme principal",
+    "remove": "Retirer",
+    "removeLabel": "Retirer {{domain}}",
+    "others": "Autres domaines"
   },
   "merge": {
     "title": "Fusionner {{name}} avec un autre contact",

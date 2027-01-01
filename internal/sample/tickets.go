@@ -535,7 +535,7 @@ func (g *gen) writePlan(ctx context.Context, tx pgx.Tx, p *plan, acts *[]activit
 	wid := g.wid
 	contactID, contactEmail, contactName := uuid.Nil, "", ""
 	if p.spamFrom != nil {
-		id, _, err := domain.ImportContactByEmail(ctx, tx, wid, p.spamFrom.from, p.spamFrom.name, "")
+		id, _, err := domain.ImportContactByEmail(ctx, tx, wid, p.spamFrom.from, p.spamFrom.name, "", nil)
 		if err != nil {
 			return err
 		}

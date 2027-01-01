@@ -198,6 +198,7 @@ struct DemoDirectory: Sendable {
                 id: companyID(n + (ws.id == DemoSeed.marginID ? 0 : 100)),
                 name: companyNames[domain] ?? title(for: domain),
                 domain: domain,
+                otherDomains: domain == "northwind.com" ? ["northwind.co.uk", "northwind-wholesale.com"] : [],
                 notes: detail?.notes ?? "",
                 tags: (detail?.tags ?? []).compactMap { name in directory.tags.first { $0.name == name }?.ref },
                 fields: fields,
@@ -345,7 +346,7 @@ extension DemoBackend {
         if call.match("GET", "companies") != nil {
             var list = ws.directory.companies
             if let q = query["q"]?.trimmingCharacters(in: .whitespaces), !q.isEmpty {
-                list = list.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.domain.localizedCaseInsensitiveContains(q) }
+                list = list.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.domains.contains { $0.localizedCaseInsensitiveContains(q) } }
             }
             if let tag = query["tag"], !tag.isEmpty { list = list.filter { $0.tags.contains { $0.name.caseInsensitiveCompare(tag) == .orderedSame || $0.id == tag } } }
             list.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -493,7 +494,7 @@ extension DemoBackend {
                 contact.company = nil
             }
         } else if creating, let domain = DemoDirectory.domain(of: contact.email),
-                  let company = ws.directory.companies.first(where: { $0.domain == domain }) {
+                  let company = ws.directory.companies.first(where: { $0.domains.contains(domain) }) {
             // A new contact joins the company of its email domain.
             contact.company = company.ref
         }
@@ -512,11 +513,19 @@ extension DemoBackend {
             let clean = domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if !clean.isEmpty {
                 guard clean.contains("."), !clean.contains(" "), !clean.contains("/") else { throw invalid("domain", "Enter a domain like acme.com.") }
-                if ws.directory.companies.contains(where: { $0.id != company.id && $0.domain == clean }) {
-                    throw Failure(status: 409, code: "company_exists", detail: "Another company already has this domain.")
+                if ws.directory.companies.contains(where: { $0.id != company.id && $0.domains.contains(clean) }) {
+                    throw Failure(status: 409, code: "company_exists", detail: "A company with the domain \(clean) already exists.")
                 }
             }
-            company.domain = clean
+            // One of its other domains swaps places with the primary, and clearing it promotes the first.
+            if let other = company.otherDomains.firstIndex(of: clean) {
+                company.otherDomains[other] = company.domain
+                company.domain = clean
+            } else if clean.isEmpty, !company.otherDomains.isEmpty {
+                company.domain = company.otherDomains.removeFirst()
+            } else {
+                company.domain = clean
+            }
         }
         if let notes = body["notes"]?.string { company.notes = notes }
         company.tags = labels(body, current: company.tags, scope: "companies", in: &ws)

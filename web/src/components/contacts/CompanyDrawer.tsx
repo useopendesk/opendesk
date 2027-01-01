@@ -25,6 +25,7 @@ import { q, qk } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
 import { CompanyGlyph, Detail, fieldLabel, fieldsOf, fieldText, MiniStat, none } from "./bits";
 import { DrawerSkeleton } from "./ContactDrawer";
+import { cleanDomains, CompanyDomains, CompanyDomainsField } from "./CompanyDomains";
 import { RecordFields, RecordLabels, useRecordFields } from "./LabelsAndFields";
 import { dropCompany, patchCompany, restore, snapshot } from "./cache";
 
@@ -112,7 +113,7 @@ export function CompanyDrawer({ companyId, onClose }: { companyId: string | null
             )}
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-[16px] font-semibold tracking-[-0.015em]">{c.name}</h2>
-              <div className="mono mt-1 truncate text-xs text-fg-3">{c.domain || t("noDomain")}</div>
+              <CompanyDomains c={c} className="mt-1 text-xs text-fg-3" empty={t("noDomain")} />
               <div className="mt-2.5">
                 <RecordLabels kind="company" record={c} />
               </div>
@@ -158,8 +159,8 @@ export function CompanyDrawer({ companyId, onClose }: { companyId: string | null
                     <div className="flex flex-col gap-6 px-5 py-4">
                       <RecordFields kind="company" record={c} />
                       <dl className="divide-y divide-line-soft">
-                        <Detail label={t("field.domain")} mono>
-                          {c.domain || none}
+                        <Detail label={t("field.domain")}>
+                          <CompanyDomains c={c} className="text-xs" empty={none} />
                         </Detail>
                         <Detail label={t("field.externalId")} mono>
                           {c.external_id || none}
@@ -248,20 +249,22 @@ function EditCompany({ c, onDirty, onDeleted, onDone }: { c: Company; onDirty: (
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [name, setName] = useState(c.name);
-  const [domain, setDomain] = useState(c.domain);
+  const [domains, setDomains] = useState(c.domains);
   const [externalId, setExternalId] = useState(c.external_id ?? "");
   const [notes, setNotes] = useState(c.notes);
   const [error, setError] = useState<string | null>(null);
-  const dirty = name !== c.name || domain !== c.domain || externalId !== (c.external_id ?? "") || notes !== c.notes;
+  const cleaned = cleanDomains(domains);
+  const domainsChanged = cleaned.join() !== c.domains.join();
+  const dirty = name !== c.name || domainsChanged || externalId !== (c.external_id ?? "") || notes !== c.notes;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
   const save = useMutation({
-    mutationFn: () => api.companies.update(c.id, { name: name.trim(), domain: domain.trim().toLowerCase(), external_id: externalId.trim() || null, notes }),
+    mutationFn: () => api.companies.update(c.id, { name: name.trim(), ...(domainsChanged && { domains: cleaned }), external_id: externalId.trim() || null, notes }),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: qk.company(c.id) });
       const snap = snapshot(qc, [qk.company(c.id), qk.companyLists]);
-      patchCompany(qc, { ...c, name: name.trim(), domain: domain.trim().toLowerCase(), external_id: externalId.trim() || null, notes });
+      patchCompany(qc, { ...c, name: name.trim(), domain: cleaned[0] ?? "", domains: cleaned, external_id: externalId.trim() || null, notes });
       return { snap };
     },
     onError: (e, _v, ctx) => {
@@ -297,7 +300,7 @@ function EditCompany({ c, onDirty, onDeleted, onDone }: { c: Company; onDirty: (
       }}
     >
       <Field label={t("field.name")}>{(p) => <TextInput {...p} autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-      <Field label={t("field.domain")}>{(p) => <TextInput {...p} className="mono" value={domain} onChange={(e) => setDomain(e.target.value)} />}</Field>
+      <CompanyDomainsField value={domains} onChange={setDomains} />
       <Field label={t("field.externalId")} hint={t("field.companyExternalIdHint")}>{(p) => <TextInput {...p} className="mono" value={externalId} onChange={(e) => setExternalId(e.target.value)} />}</Field>
       <Field label={t("field.notes")}>{(p) => <Textarea {...p} rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
       {error && (

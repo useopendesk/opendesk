@@ -353,7 +353,7 @@
       "key": "company.domain",
       "group": "company",
       "label": "Domain",
-      "description": "The company's web domain.",
+      "description": "The company's primary web domain.",
       "example": "acme.com",
       "html": false,
       "list": false

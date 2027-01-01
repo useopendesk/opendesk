@@ -235,18 +235,27 @@ struct CompanyDetailView: View {
                 }
             }
             Panel {
-                DirectoryInfoRow(label: "Domain", symbol: "globe", action: company.domain.isEmpty ? nil : { DirectoryActions.open(DirectoryActions.website(company.domain)) }) {
-                    if company.domain.isEmpty { DirectoryNone() } else {
-                        Text(company.domain).font(ODFont.mono(13.5)).foregroundStyle(Theme.fg).lineLimit(1)
-                    }
+                if company.domain.isEmpty {
+                    DirectoryInfoRow(label: "Domain", symbol: "globe") { DirectoryNone() }
+                    Hairline(inset: 46)
                 }
-                Hairline(inset: 46)
+                ForEach(company.domains, id: \.self) { domain in
+                    DirectoryInfoRow(label: domain == company.domain ? "Domain" : "Other domain", symbol: "globe", action: { DirectoryActions.open(DirectoryActions.website(domain)) }) {
+                        Text(domain).font(ODFont.mono(13.5)).foregroundStyle(Theme.fg).lineLimit(1)
+                    }
+                    .contextMenu {
+                        Button { DirectoryActions.copy(domain, what: "Domain", toasts: env.toasts) } label: { Label("Copy domain", systemImage: "doc.on.doc") }
+                    }
+                    Hairline(inset: 46)
+                }
                 DirectoryInfoRow(label: "Created", symbol: "calendar") {
                     Text(company.createdAt.formatted(date: .long, time: .omitted)).font(ODFont.sans(14.5)).foregroundStyle(Theme.fg2).lineLimit(1)
                 }
             }
             if !company.domain.isEmpty {
-                Text("Contacts with this email domain can be matched to the company.")
+                Text(company.otherDomains.isEmpty
+                    ? "New contacts with an email address at this domain join the company. Chat visitors don\u{2019}t, because anyone can type any address in a chat."
+                    : "New contacts with an email address at one of these domains join the company. Chat visitors don\u{2019}t, because anyone can type any address in a chat.")
                     .font(ODFont.footnote).foregroundStyle(Theme.fg3).padding(.horizontal, 4)
             }
         }

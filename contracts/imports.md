@@ -232,7 +232,9 @@ the encoding, a line that cannot be read, more than 500,000 rows, no rows under 
   `attachments.imported` and count against the workspace's limit while they are kept. Article HTML is
   sanitized as it is; its images stay where the source hosts them.
 - Requesters become contacts, found by email (an existing contact is matched and only gets a name
-  or phone it lacks) or created with their name and phone; companies are found by domain or name, or created.
+  or phone it lacks) or created with their name and phone; companies are found by any of their domains or by name,
+  or created, without a domain when it is a public email provider's. A new contact whose source names no
+  company joins the one that has their address's domain (contracts/api.md "Company domains").
 - NUL bytes (U+0000) are dropped from every text a ticket or article saves (subjects, bodies, names,
   addresses, tags, file names, titles), since Postgres cannot store them. Source ids are kept as they are.
 - Agents are not invited and teams are not created: they map to existing members and teams.
@@ -380,7 +382,9 @@ are the ones of a person added by hand.
 
 `mapping` names the column of each field: `email`, `name`, `phone`, `company`, `external_id`,
 `notes`, `labels`, and `fields` (a custom field's key to its column). A name or an email is
-needed. `company` is found by name, case-insensitively, and created when there is none; `labels`
+needed. `company` is found by name, case-insensitively, and created when there is none; a new contact
+whose row names none joins the company that has their address's domain (contracts/api.md "Company
+domains"); `labels`
 split on commas, semicolons or bars and are created where the person may create labels
 (`hd.CanCreateLabels`). Custom field cells are read by the field's type (numbers, yes or no,
 select options by label or id); a cell that does not fit fails its row.

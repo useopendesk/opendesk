@@ -131,7 +131,7 @@ final class CompaniesStore {
 
     private func matches(_ company: Company) -> Bool {
         if let tag, !company.tags.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame }) { return false }
-        if !search.isEmpty, !company.name.localizedCaseInsensitiveContains(search), !company.domain.localizedCaseInsensitiveContains(search) { return false }
+        if !search.isEmpty, !company.name.localizedCaseInsensitiveContains(search), !company.domains.contains(where: { $0.localizedCaseInsensitiveContains(search) }) { return false }
         return true
     }
 

@@ -26,15 +26,17 @@ import (
 type Jobs = *river.Client[pgx.Tx]
 
 // UpsertContactByEmail finds or creates the contact for an email address. A name is
-// filled in only when the contact has none; untrusted names are cleaned, not refused.
+// filled in only when the contact has none; untrusted names are cleaned, not refused. A new
+// contact joins the company that has the address's domain (CompanyForEmail).
 func UpsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name string) (uuid.UUID, bool, error) {
-	return upsertContactByEmail(ctx, tx, wid, email, name, true)
+	return upsertContactByEmail(ctx, tx, wid, email, name, nil, true)
 }
 
 // ImportContactByEmail is UpsertContactByEmail for imported history: a new contact is
-// not announced (contracts/imports.md), and a phone is filled in when it has none.
-func ImportContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name, phone string) (uuid.UUID, bool, error) {
-	id, created, err := upsertContactByEmail(ctx, tx, wid, email, name, false)
+// not announced (contracts/imports.md) and belongs to company when the source names one, and a
+// phone is filled in when it has none.
+func ImportContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name, phone string, company *uuid.UUID) (uuid.UUID, bool, error) {
+	id, created, err := upsertContactByEmail(ctx, tx, wid, email, name, company, false)
 	if err != nil || strings.TrimSpace(phone) == "" {
 		return id, created, err
 	}
@@ -43,7 +45,7 @@ func ImportContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, 
 	return id, created, err
 }
 
-func upsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name string, announce bool) (uuid.UUID, bool, error) {
+func upsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name string, company *uuid.UUID, announce bool) (uuid.UUID, bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if name = displayname.Clean(name, displayname.Person); name == "" {
 		name = displayname.FromEmail(email)
@@ -58,10 +60,20 @@ func upsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, 
 	case !db.IsNotFound(err):
 		return uuid.Nil, false, fmt.Errorf("find contact: %w", err)
 	}
-	err := tx.QueryRow(ctx, `INSERT INTO contacts (id, workspace_id, email, name) VALUES ($1, $2, $3, $4)
+	var known bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM contacts WHERE workspace_id = $1 AND email = $2)`, wid, email).Scan(&known); err != nil {
+		return uuid.Nil, false, fmt.Errorf("find contact: %w", err)
+	}
+	if !known && company == nil {
+		var err error
+		if company, err = CompanyForEmail(ctx, tx, wid, email); err != nil {
+			return uuid.Nil, false, fmt.Errorf("find company: %w", err)
+		}
+	}
+	err := tx.QueryRow(ctx, `INSERT INTO contacts (id, workspace_id, email, name, company_id) VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (workspace_id, email) WHERE email IS NOT NULL
 		DO UPDATE SET name = CASE WHEN contacts.name = '' THEN EXCLUDED.name ELSE contacts.name END
-		RETURNING id, (xmax = 0)`, ids.New(), wid, email, name).Scan(&id, &created)
+		RETURNING id, (xmax = 0)`, ids.New(), wid, email, name, company).Scan(&id, &created)
 	if err != nil {
 		return uuid.Nil, false, fmt.Errorf("upsert contact: %w", err)
 	}

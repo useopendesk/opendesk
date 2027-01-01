@@ -181,3 +181,36 @@ func TestSessionCompanyHash(t *testing.T) {
 		t.Fatal("an anonymous visitor created or linked a company")
 	}
 }
+
+// An address a visitor types is a claim: it never links them to the company that has its domain,
+// which an automation or a bot answering them could then name. A domain that is another
+// company's extra is left off a company identify creates.
+func TestSessionAddressNeverJoinsACompany(t *testing.T) {
+	e, ws := setup(t)
+	e.Exec(`WITH c AS (INSERT INTO companies (workspace_id, name, domain) VALUES ($1, 'Acme', 'acme.example') RETURNING id)
+		INSERT INTO company_domains (workspace_id, company_id, domain) SELECT $1, id, 'acme.test' FROM c`, ws.ID)
+	linked := func(body map[string]any) (company *string) {
+		t.Helper()
+		body["key"] = ws.WidgetKey
+		s := written(t, e, body)
+		e.Scalar(`SELECT co.name FROM contacts c LEFT JOIN companies co ON co.id = c.company_id WHERE c.id = $1`, &company, s.Contact.ID)
+		return company
+	}
+	for name, body := range map[string]map[string]any{
+		"typed address":    {"email": "ann@acme.example"},
+		"extra domain":     {"email": "bob@acme.test"},
+		"verified user id": {"email": "cy@acme.example", "user_id": "u-1", "user_hash": crypto.HMACHex([]byte("s3cret"), "u-1")},
+	} {
+		if got := linked(body); got != nil {
+			t.Errorf("%s: linked to %s", name, *got)
+		}
+	}
+
+	got := linked(map[string]any{"user_id": "u-2", "user_hash": crypto.HMACHex([]byte("s3cret"), "u-2"),
+		"company_hash": crypto.HMACHex([]byte("s3cret"), "u-2\nacct-1"), "company": map[string]any{"id": "acct-1", "name": "New", "domain": "acme.test"}})
+	var dom string
+	e.Scalar(`SELECT domain::text FROM companies WHERE workspace_id = $1 AND external_id = 'acct-1'`, &dom, ws.ID)
+	if got == nil || *got != "New" || dom != "" {
+		t.Fatalf("company %v with domain %q", got, dom)
+	}
+}

@@ -263,7 +263,7 @@ struct CompanyEditSheet: View {
                     ODTextField(label: "Name", text: $name, prompt: "Acme Inc", contentType: .organizationName)
                     VStack(alignment: .leading, spacing: 6) {
                         ODTextField(label: "Domain", text: $domain, prompt: "acme.com", contentType: .URL, keyboard: .URL)
-                        Text("Contacts with this email domain can be matched to the company.").font(ODFont.footnote).foregroundStyle(Theme.fg3)
+                        Text("New contacts with an email address at this domain join the company. Chat visitors don\u{2019}t, because anyone can type any address in a chat.").font(ODFont.footnote).foregroundStyle(Theme.fg3)
                     }
                     DirectoryNotesField(text: $notes, focused: $notesFocused, hint: "Your team sees this on the company and its people.")
                     FormError(text: error)

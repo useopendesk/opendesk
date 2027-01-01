@@ -288,12 +288,14 @@ func TestSSOCreatesContactOnlyWhenTheBrandAllowsIt(t *testing.T) {
 	e, ws, _, _ := portalEnv(t)
 	p := newIDP(t)
 	useIDP(t, e, ws, p, "oidc", true)
+	e.Exec(`INSERT INTO companies (workspace_id, name, domain) VALUES ($1, 'Example', 'example.com')`, ws.ID)
 	refresh := browserSignIn(t, e, ws, p, claimsFor("s-new", "new.person@example.com"), nil)
 	refresh.location(t, ws)
-	var name string
+	var name, company string
 	e.Scalar(`SELECT name FROM contacts WHERE workspace_id=$1 AND email='new.person@example.com'`, &name, ws.ID)
-	if name != "Customer Name" {
-		t.Fatalf("created contact name %q", name)
+	e.Scalar(`SELECT co.name FROM contacts c JOIN companies co ON co.id=c.company_id WHERE c.workspace_id=$1 AND c.email='new.person@example.com'`, &company, ws.ID)
+	if name != "Customer Name" || company != "Example" {
+		t.Fatalf("created contact name %q, company %q", name, company)
 	}
 	sessionWorks(t, e, ws, refresh.cookie("od_customer_refresh"), 200)
 }

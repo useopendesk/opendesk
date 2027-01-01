@@ -41,7 +41,7 @@ type contactListIn struct {
 
 type companyListIn struct {
 	httpx.ListParams
-	Q          string `query:"q" maxLength:"200" doc:"Search name, domain and custom field values"`
+	Q          string `query:"q" maxLength:"200" doc:"Search name, domains and custom field values"`
 	Tag        string `query:"tag" maxLength:"50" doc:"Label name"`
 	ExternalID string `query:"external_id" maxLength:"200" doc:"Only the company with this external id, matched exactly"`
 	Sort       string `query:"sort" enum:"name,-name,-created,created,-contacts,contacts,-updated,updated," doc:"By name, A to Z, by default"`
@@ -116,7 +116,7 @@ func (f companyFilter) where(ctx context.Context, q db.Querier, p *auth.Principa
 		extra += " AND co.external_id = $" + strconv.Itoa(len(args)+len(more))
 	}
 	return ` WHERE co.workspace_id = $1
-		AND ($2 = '' OR co.name ILIKE $3 OR co.domain::text ILIKE $3 OR co.fields_search @@ websearch_to_tsquery('simple', $2))` + extra, append(args, more...), nil
+		AND ($2 = '' OR co.name ILIKE $3 OR ` + domain.CompanyDomainLikeSQL("$3") + ` OR co.fields_search @@ websearch_to_tsquery('simple', $2))` + extra, append(args, more...), nil
 }
 
 // recordFilters builds the extra " AND ..." clauses for label and custom field filters on
