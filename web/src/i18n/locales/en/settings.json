@@ -379,7 +379,10 @@
       "labelHint": "On a wide screen. Split view shows a preview of the focused ticket beside the list. List view shows the list alone, and a click opens the ticket.",
       "split": "Split view",
       "list": "List view",
-      "saved": "Inbox layout saved"
+      "saved": "Inbox layout saved",
+      "assign": "Assign me tickets I work on",
+      "assignHint": "When you reply to a ticket nobody has, or change its status, it becomes yours. Turn this off to help out without taking tickets.",
+      "assignOffHere": "An admin turned this off for everyone in this workspace. Your choice applies in your other workspaces."
     }
   },
   "pages": {

@@ -10,7 +10,7 @@ import { HttpError, del, forbidden, get, invalid, notFound, noteHtml, paginate, 
 import { searchWiki } from "./wiki";
 import { canCreateLabels, checkRequiredOnSolve, mergeFields } from "../labels";
 import { canSeeTicket, defaultBrand, isAdmin, teamRole } from "../teams";
-import { addActivity, addMessage, addressHit, addressMatch, addressQuery, contactAddresses, applyPatch, buildMessage, canSendFrom, counts, fieldFiltersFromQuery, findTicket, matches, newTicket, notify, publishTicketUpdated, refreshLastNote, resolveFilters, sortTickets, ticketSummary, type ListFilters } from "../tickets";
+import { addActivity, addMessage, addressHit, addressMatch, addressQuery, contactAddresses, applyPatch, claim, buildMessage, canSendFrom, counts, fieldFiltersFromQuery, findTicket, matches, newTicket, notify, publishTicketUpdated, refreshLastNote, resolveFilters, sortTickets, ticketSummary, type ListFilters } from "../tickets";
 import { DAY, escapeHtml, isRecord, nowIso, parseUUID, uuid } from "../util";
 import { clearDraft, clearOwnDraft } from "./drafts";
 import { renderSentReply } from "./templates";
@@ -447,6 +447,8 @@ export function registerTickets() {
     checkNote(ctx.ws, t, p);
     const from = t.team_id;
     const { changes } = applyPatch(ctx.ws, t, p, userRef(db.meId), true, personOpts(ctx.ws));
+    const moved = changes.some((c) => c === "status" || c === "progress" || c === "custom_status_id");
+    if (moved && p.progress !== "new" && p.assignee_id === undefined && p.team_id === undefined) claim(ctx.ws, t, "status");
     addStatusNote(ctx.ws, t, p, changes);
     hideIfPrivate(ctx.ws, t, from);
     return t;
@@ -644,12 +646,15 @@ export function registerTickets() {
     }
     const attachments = attachmentsFor(strArr(ctx.body.attachment_ids));
     if (kind === "reply" && t.channel === "whatsapp") checkWhatsAppReply(ctx.ws, t, attachments.length);
+    const before = t.status;
     const msg = addMessage(
       ctx.ws,
       t,
       { kind, byEmail: !!sendsFrom && t.channel !== "email", direction: "outbound", html, user: myRef, to: kind === "reply" && t.channel === "email" && strArr(ctx.body.to)?.length ? strArr(ctx.body.to) : undefined, cc: strArr(ctx.body.cc), bcc: strArr(ctx.body.bcc), attachments, delivery: "pending" },
       { status, actor: myRef },
     );
+    if (kind === "reply") claim(ctx.ws, t, "reply");
+    else if (t.status !== before) claim(ctx.ws, t, "status");
     if (kind === "reply" && t.channel === "whatsapp") simulateWhatsAppDelivery(ctx.ws, t, msg);
     else if (msg.delivery_status === "pending") simulateDelivery(ctx.ws, t, msg.id);
     if (fromNote) {

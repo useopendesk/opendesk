@@ -532,6 +532,8 @@
     "severity": "<b>{{who}}</b> set severity to <b>{{severity}}</b>",
     "severityCleared": "<b>{{who}}</b> cleared the severity",
     "took": "<b>{{who}}</b> took this ticket",
+    "tookByReply": "<b>{{who}}</b> took this ticket by replying",
+    "tookByStatus": "<b>{{who}}</b> took this ticket by changing its status",
     "assigned": "<b>{{who}}</b> assigned this to <b>{{to}}</b>",
     "assignedFollowUp": "Assigned to <b>{{to}}</b>, who had <m>#{{number}}</m>",
     "assignedFollowUpHidden": "Assigned to <b>{{to}}</b>, who had the closed ticket",

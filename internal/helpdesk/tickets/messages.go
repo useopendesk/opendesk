@@ -237,7 +237,8 @@ func registerMessages(d *deps.Deps, api huma.API) {
 		})
 }
 
-// PostMessage adds an agent or API reply or note and applies an optional status.
+// PostMessage adds an agent or API reply or note and applies an optional status. A person who
+// answers a ticket nobody has takes it (claimVia).
 func PostMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, b MessageInput) (domain.Message, error) {
 	wid := p.WorkspaceID
 	actor := actorOf(p)
@@ -471,11 +472,14 @@ func PostMessage(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 			return domain.Message{}, err
 		}
 	}
-	if err := applySavedReplyActions(ctx, tx, d, p, tid, b.SavedReplyIDs); err != nil {
+	// A saved reply that hands the ticket to a team or person has said who should have it.
+	handedOn, err := applySavedReplyActions(ctx, tx, d, p, tid, b.SavedReplyIDs)
+	if err != nil {
 		return domain.Message{}, err
 	}
-	if b.Status != nil {
-		if _, err := applyPatch(ctx, tx, d, wid, tid, actor, Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true, Explained: true}); err != nil {
+	if replied := b.Kind == "reply"; replied || b.Status != nil {
+		if _, err := applyPatch(ctx, tx, d, wid, tid, actor, Patch{Status: b.Status},
+			applyOpts{Enqueue: true, RequireFields: true, Explained: true, Claim: !handedOn, Replied: replied}); err != nil {
 			return domain.Message{}, err
 		}
 	}
@@ -665,7 +669,7 @@ func postInbound(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal
 		return domain.Message{}, err
 	}
 	if b.Status != nil {
-		if _, err := applyPatch(ctx, tx, d, wid, tid, actorOf(p), Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true, Explained: true}); err != nil {
+		if _, err := applyPatch(ctx, tx, d, wid, tid, actorOf(p), Patch{Status: b.Status}, applyOpts{Enqueue: true, RequireFields: true, Explained: true, Claim: true}); err != nil {
 			return domain.Message{}, err
 		}
 	}

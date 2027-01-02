@@ -32,6 +32,7 @@ struct AccountAppearanceView: View {
             AccountSection(footer: "Also after sending with a status that takes the ticket out of the list. The next ticket of the list you came from opens, with its filters and sort; after the last one, you are back on the list. Undoing the send brings you back to the ticket.") {
                 AccountToggleRow(symbol: "arrow.down.to.line", tone: .green, title: "Open the next ticket after \u{201C}\(env.statusDisplay.sendAndFinish(note: false))\u{201D}", isOn: $nextAfterSend)
             }
+            AccountAssignSection()
 
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Assignee in the ticket list")

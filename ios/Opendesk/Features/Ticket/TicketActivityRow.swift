@@ -173,7 +173,13 @@ struct ActivityPhrasing {
         case "assigned":
             guard let to = data["to"], !to.isNull else { return line([(who, true), (" unassigned this ticket", false)]) }
             let toID = to["id"]?.string
-            if let actor = activity.actor.user, actor.id == toID { return line([(who, true), (" took this ticket", false)]) }
+            if let actor = activity.actor.user, actor.id == toID {
+                switch data["via"]?.string {
+                case "reply": return line([(who, true), (" took this ticket by replying", false)])
+                case "status": return line([(who, true), (" took this ticket by changing its status", false)])
+                default: return line([(who, true), (" took this ticket", false)])
+                }
+            }
             let target = toID == me ? "you" : (name(of: to) ?? "someone")
             switch data["via"]?.string {
             case "round_robin", "load_balanced":

@@ -10,6 +10,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/useopendesk/opendesk/internal/auth"
+	"github.com/useopendesk/opendesk/internal/deps"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 	"github.com/useopendesk/opendesk/internal/httpx"
@@ -22,7 +23,7 @@ import (
 // buttons) that the send worker reads. The send is queued in the same transaction. A template
 // may go out at any time, so unlike PostMessage there is no window check. headerFile is the
 // agent's upload for a media header, attached to the reply so the timeline shows what went.
-func AddWhatsAppTemplateReply(ctx context.Context, tx pgx.Tx, jc domain.Jobs, p *auth.Principal, tid uuid.UUID,
+func AddWhatsAppTemplateReply(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID,
 	bodyText string, templateMeta map[string]any, headerFile *uuid.UUID) (domain.Message, error) {
 	wid := p.WorkspaceID
 	var channel, subject string
@@ -46,7 +47,7 @@ func AddWhatsAppTemplateReply(ctx context.Context, tx pgx.Tx, jc domain.Jobs, p 
 	if headerFile != nil {
 		attIDs = []uuid.UUID{*headerFile}
 	}
-	msg, err := domain.AddMessage(ctx, tx, jc, domain.NewMessage{
+	msg, err := domain.AddMessage(ctx, tx, d.Jobs, domain.NewMessage{
 		WorkspaceID: wid, TicketID: tid, Kind: "reply", Direction: "outbound",
 		AuthorType: authorType, AuthorUserID: actor.UserID,
 		BodyHTML: hd.TextToHTML(bodyText), BodyText: bodyText,
@@ -66,8 +67,11 @@ func AddWhatsAppTemplateReply(ctx context.Context, tx pgx.Tx, jc domain.Jobs, p 
 		WHERE workspace_id = $1 AND id = $2`, wid, msg.ID, raw); err != nil {
 		return domain.Message{}, err
 	}
-	if _, err := jc.InsertTx(ctx, tx, jobs.WhatsAppSendArgs{WorkspaceID: wid, MessageID: msg.ID},
+	if _, err := d.Jobs.InsertTx(ctx, tx, jobs.WhatsAppSendArgs{WorkspaceID: wid, MessageID: msg.ID},
 		&river.InsertOpts{MaxAttempts: jobs.WhatsAppSendAttempts}); err != nil {
+		return domain.Message{}, err
+	}
+	if _, err := applyPatch(ctx, tx, d, wid, tid, actor, Patch{}, applyOpts{Enqueue: true, Claim: true, Replied: true}); err != nil {
 		return domain.Message{}, err
 	}
 	// Reloaded so the caller sees the delivery_meta that was just written.

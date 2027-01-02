@@ -569,6 +569,8 @@
     "severity": "Závažnost nastavena na <b>{{severity}}</b> uživatelem <b>{{who}}</b>",
     "severityCleared": "Závažnost zrušena uživatelem <b>{{who}}</b>",
     "took": "Tiket převzat uživatelem <b>{{who}}</b>",
+    "tookByReply": "Tiket převzat odpovědí uživatele <b>{{who}}</b>",
+    "tookByStatus": "Tiket převzat změnou stavu uživatelem <b>{{who}}</b>",
     "assigned": "Přiřazeno řešiteli <b>{{to}}</b> uživatelem <b>{{who}}</b>",
     "assignedFollowUp": "Přiřazeno řešiteli <b>{{to}}</b> podle přiřazení tiketu <m>#{{number}}</m>",
     "assignedFollowUpHidden": "Přiřazeno řešiteli <b>{{to}}</b> podle přiřazení uzavřeného tiketu",

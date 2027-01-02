@@ -5,7 +5,8 @@ package tickets
 // team, then the assignee (a later reply's team or assignee wins). They apply only once the
 // message is sent, so a discarded draft changes nothing. Unknown or deleted replies, and those of
 // a private team the sender does not see, are skipped; a label that no longer exists is created
-// when the sender may create labels (settings.label_creation), else skipped.
+// when the sender may create labels (settings.label_creation), else skipped. handedOn reports that
+// they named a team or an assignee.
 
 import (
 	"context"
@@ -19,9 +20,9 @@ import (
 	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 )
 
-func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, refs []string) error {
+func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *auth.Principal, tid uuid.UUID, refs []string) (handedOn bool, err error) {
 	if len(refs) == 0 {
-		return nil
+		return false, nil
 	}
 	ids := make([]uuid.UUID, 0, len(refs))
 	for _, r := range refs {
@@ -30,17 +31,17 @@ func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *aut
 		}
 	}
 	if len(ids) == 0 {
-		return nil
+		return false, nil
 	}
 	wid := p.WorkspaceID
 	hidden, err := domain.HiddenTeams(ctx, tx, p)
 	if err != nil {
-		return err
+		return false, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id, actions FROM saved_replies WHERE workspace_id = $1 AND id = ANY($2)
 		AND (team_id IS NULL OR team_id <> ALL($3::uuid[]))`, wid, ids, append([]uuid.UUID{}, hidden...))
 	if err != nil {
-		return err
+		return false, err
 	}
 	byID := map[uuid.UUID]hd.SavedReplyActions{}
 	for rows.Next() {
@@ -48,13 +49,13 @@ func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *aut
 		var a hd.SavedReplyActions
 		if err := rows.Scan(&id, &a); err != nil {
 			rows.Close()
-			return err
+			return false, err
 		}
 		byID[id] = a
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return err
+		return false, err
 	}
 	var all hd.SavedReplyActions
 	for _, id := range ids { // in the order the agent used them
@@ -63,11 +64,11 @@ func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *aut
 		}
 	}
 	if all.Empty() {
-		return nil
+		return false, nil
 	}
 	create, err := hd.CanCreateLabels(ctx, tx, p)
 	if err != nil {
-		return err
+		return false, err
 	}
 	patch := Patch{AddTags: all.AddTags, RemoveTags: all.RemoveTags, CreateLabels: create}
 	if all.TeamID != nil {
@@ -77,5 +78,5 @@ func applySavedReplyActions(ctx context.Context, tx pgx.Tx, d *deps.Deps, p *aut
 		patch.Assignee = Opt[uuid.UUID]{Set: true, Value: *all.AssigneeID}
 	}
 	_, err = applyPatch(ctx, tx, d, wid, tid, actorOf(p), patch, applyOpts{Enqueue: true, Lenient: true})
-	return err
+	return patch.Team.Set || patch.Assignee.Set, err
 }

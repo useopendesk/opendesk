@@ -38,6 +38,7 @@ type Assignment struct {
 	NewTicketNotifyDelay  int              `json:"new_ticket_notify_delay" doc:"Seconds a new ticket waits before it is announced, so mail sorting acts first (settings.new_ticket_notify_delay). Default 0"`
 	NewTicketQuietLabels  []string         `json:"new_ticket_quiet_labels" doc:"A new ticket with one of these labels is not announced (settings.new_ticket_quiet_labels)"`
 	FollowUpKeepsAssignee bool             `json:"followup_keeps_assignee" doc:"A follow-up of a closed ticket goes to the closed ticket's assignee (settings.followup_keeps_assignee). Default false"`
+	AssignOnAction        bool             `json:"assign_on_action" doc:"A member who answers a ticket nobody has, or changes its status, is assigned it (settings.assign_on_action). Default true"`
 	AlertQuotesMessage    bool             `json:"alert_quotes_message" doc:"New-ticket, customer-reply and thread-reply alerts quote the message, up to 1000 characters with its line breaks, instead of a 140-character excerpt (settings.alert_quotes_message). Default false"`
 	ChatMode              string           `json:"chat_mode" enum:"none,round_robin,load_balanced" doc:"Live chats' own rule (settings.chat_assign): none leaves chats to the team, address and workspace rules. Default none"`
 	ChatSkillID           *string          `json:"chat_skill_id" doc:"The skill a member must hold to be given a chat (settings.chat_assign_skill_id); null for anyone in the pool"`
@@ -51,6 +52,7 @@ type assignmentPatch struct {
 	NewTicketNotifyDelay  *int              `json:"new_ticket_notify_delay,omitempty" minimum:"0" maximum:"900"`
 	NewTicketQuietLabels  *[]string         `json:"new_ticket_quiet_labels,omitempty" maxItems:"20" doc:"Replaces the list"`
 	FollowUpKeepsAssignee *bool             `json:"followup_keeps_assignee,omitempty"`
+	AssignOnAction        *bool             `json:"assign_on_action,omitempty"`
 	AlertQuotesMessage    *bool             `json:"alert_quotes_message,omitempty"`
 	ChatMode              *string           `json:"chat_mode,omitempty" enum:"none,round_robin,load_balanced"`
 	ChatSkillID           *string           `json:"chat_skill_id,omitempty" doc:"A skill of the workspace; empty for anyone in the pool"`
@@ -88,7 +90,7 @@ func loadAssignment(ctx context.Context, q db.Querier, wid uuid.UUID) (Assignmen
 	}
 	a := Assignment{Mode: st.AutoAssign, AutoAwayMinutes: st.AutoAwayMinutes, NewTicketNotify: st.NewTicketNotify(),
 		NewTicketNotifyDelay: int(st.NewTicketDelay() / time.Second), NewTicketQuietLabels: quietLabels(st.NewTicketQuietLabels),
-		FollowUpKeepsAssignee: st.FollowUpKeepsAssignee, AlertQuotesMessage: st.AlertQuotesMessage, Rules: []AssignmentRule{}}
+		FollowUpKeepsAssignee: st.FollowUpKeepsAssignee, AssignOnAction: st.AssignOnAction(), AlertQuotesMessage: st.AlertQuotesMessage, Rules: []AssignmentRule{}}
 	if !slices.Contains(assignModes, a.Mode) {
 		a.Mode = "none"
 	}
@@ -194,6 +196,9 @@ func registerRouting(d *deps.Deps, api huma.API) {
 			if b.FollowUpKeepsAssignee != nil {
 				patch["followup_keeps_assignee"] = *b.FollowUpKeepsAssignee
 			}
+			if b.AssignOnAction != nil {
+				patch["assign_on_action"] = *b.AssignOnAction
+			}
 			if b.AlertQuotesMessage != nil {
 				patch["alert_quotes_message"] = *b.AlertQuotesMessage
 			}
@@ -221,8 +226,8 @@ func registerRouting(d *deps.Deps, api huma.API) {
 					map[string]any{"mode": a.Mode, "rules": len(a.Rules), "auto_away_minutes": a.AutoAwayMinutes,
 						"new_ticket_notify": a.NewTicketNotify, "new_ticket_notify_delay": a.NewTicketNotifyDelay,
 						"new_ticket_quiet_labels": a.NewTicketQuietLabels, "followup_keeps_assignee": a.FollowUpKeepsAssignee,
-						"alert_quotes_message": a.AlertQuotesMessage,
-						"chat_mode":            a.ChatMode, "chat_skill_id": a.ChatSkillID})
+						"assign_on_action": a.AssignOnAction, "alert_quotes_message": a.AlertQuotesMessage,
+						"chat_mode": a.ChatMode, "chat_skill_id": a.ChatSkillID})
 			})
 			if err != nil {
 				return nil, httpx.Wrap(err)

@@ -672,6 +672,13 @@
       "hint": "Un nouveau ticket portant l’une de ces étiquettes n’est pas annoncé.",
       "placeholder": "Aucune étiquette"
     },
+    "workOnTitle": "Tickets que vous traitez",
+    "workOnHint": "Ce que devient un ticket sans responsable quand un membre de l’équipe commence à le traiter.",
+    "workOn": {
+      "label": "Attribuer les tickets à la personne qui les traite",
+      "on": "Répondre à un ticket sans responsable, ou changer son statut, l’attribue à cette personne. Un ticket déjà attribué garde son responsable",
+      "off": "Après une réponse ou un changement de statut, le ticket reste sans responsable jusqu’à ce que quelqu’un le prenne"
+    },
     "followUpTitle": "Suites de tickets fermés",
     "followUpHint": "Un e-mail qui répond à un ticket fermé ouvre un nouveau ticket, lié au ticket fermé.",
     "followUp": {

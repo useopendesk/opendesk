@@ -165,6 +165,11 @@ type applyOpts struct {
 	// Lenient skips unknown or not applicable labels and archived or removed fields
 	// instead of refusing (automations).
 	Lenient bool
+	// Claim lets the change give a ticket nobody has to the person making it (claimVia). One
+	// ticket at a time only: bulk changes, merges and system jobs assign nobody.
+	Claim bool
+	// Replied is a change made by answering the customer, which claims without a status.
+	Replied bool
 }
 
 // applyPatch validates and applies p in tx: it logs an activity per change, publishes
@@ -335,6 +340,13 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 		}
 		next.Assignee = to
 	}
+	claimed, err := claimVia(ctx, tx, wid, tid, actor, cur, next, own, p, o)
+	if err != nil {
+		return nil, err
+	}
+	if claimed != "" {
+		next.Assignee = actor.UserID
+	}
 	teamChanged := false
 	if p.Team.Set {
 		to := p.Team.Ptr()
@@ -367,7 +379,11 @@ func applyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, wid, tid uuid.UUID
 	}
 	if !sameID(cur.Assignee, next.Assignee) {
 		changes = append(changes, "assignee_id")
-		acts = append(acts, act{"assigned", map[string]any{"from": idOrNil(cur.Assignee), "to": idOrNil(next.Assignee)}})
+		data := map[string]any{"from": idOrNil(cur.Assignee), "to": idOrNil(next.Assignee)}
+		if claimed != "" {
+			data["via"] = claimed
+		}
+		acts = append(acts, act{"assigned", data})
 	}
 
 	next.Started = startedAfter(cur, next, actor, p)
@@ -696,7 +712,7 @@ func ApplyPatch(ctx context.Context, tx pgx.Tx, d *deps.Deps, principal *auth.Pr
 	if err := patch.checkCaller(ctx, tx, principal, tid); err != nil {
 		return nil, err
 	}
-	return patchWithNote(ctx, tx, d, principal, tid, patch, applyOpts{Enqueue: true, RequireFields: true})
+	return patchWithNote(ctx, tx, d, principal, tid, patch, applyOpts{Enqueue: true, RequireFields: true, Claim: true})
 }
 
 // ApplyAIPatch applies a change Ollie makes for the team without a person (a procedure run,

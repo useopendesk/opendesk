@@ -379,7 +379,10 @@
       "labelHint": "Auf einem breiten Bildschirm. Die geteilte Ansicht zeigt neben der Liste eine Vorschau des ausgewählten Tickets. Die Listenansicht zeigt nur die Liste, ein Klick öffnet das Ticket.",
       "split": "Geteilte Ansicht",
       "list": "Listenansicht",
-      "saved": "Posteingang-Layout gespeichert"
+      "saved": "Posteingang-Layout gespeichert",
+      "assign": "Mir Tickets zuweisen, die ich bearbeite",
+      "assignHint": "Wenn du auf ein nicht zugewiesenes Ticket antwortest oder dessen Status änderst, wird es dir zugewiesen. Schalte das aus, um zu helfen, ohne Tickets zu übernehmen.",
+      "assignOffHere": "Ein Admin hat das für alle in diesem Workspace ausgeschaltet. Deine Auswahl gilt in deinen anderen Workspaces."
     }
   },
   "pages": {

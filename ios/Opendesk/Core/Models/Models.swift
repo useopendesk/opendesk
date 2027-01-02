@@ -79,6 +79,8 @@ struct User: Codable, Hashable, Sendable, Identifiable {
     var totpEnabled: Bool?
     /// The clock times are shown in: "auto", "12h" or "24h" (`TimeFormat`).
     var timeFormat: String?
+    /// Answering a ticket nobody has, or changing its status, assigns it to them. On when unset.
+    var assignOnAction: Bool?
     var createdAt: Date?
 
     enum CodingKeys: String, CodingKey {
@@ -88,6 +90,7 @@ struct User: Codable, Hashable, Sendable, Identifiable {
         case emailVerified = "email_verified"
         case totpEnabled = "totp_enabled"
         case timeFormat = "time_format"
+        case assignOnAction = "assign_on_action"
         case createdAt = "created_at"
     }
 

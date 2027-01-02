@@ -172,6 +172,8 @@ type Settings struct {
 	// FollowUpKeepsAssignee gives a follow-up of a closed ticket (an email answering it opens a
 	// new ticket) to the closed ticket's assignee. Default false.
 	FollowUpKeepsAssignee bool `json:"followup_keeps_assignee"`
+	// AssignOnActionRaw is settings.assign_on_action; read it with AssignOnAction().
+	AssignOnActionRaw *bool `json:"assign_on_action"`
 	// AlertQuotesMessage has new-ticket, customer-reply and thread-reply alerts quote the
 	// message, up to 1000 characters with its line breaks, instead of a 140-character line.
 	// Default false.
@@ -219,6 +221,12 @@ func (s Settings) NewTicketNotify() string {
 		return s.NewTicketNotifyRaw
 	}
 	return NewTicketNotifyAuto
+}
+
+// AssignOnAction reports whether a person who answers a ticket nobody has, or changes its
+// status, is assigned it (settings.assign_on_action). On unless turned off.
+func (s Settings) AssignOnAction() bool {
+	return s.AssignOnActionRaw == nil || *s.AssignOnActionRaw
 }
 
 // DefaultAutoCloseDays applies when settings.auto_close_days is not set.
@@ -284,6 +292,7 @@ func ParseSettings(raw []byte) Settings {
 	field("auto_away_minutes", &s.AutoAwayMinutes)
 	field("new_ticket_notify", &s.NewTicketNotifyRaw)
 	field("followup_keeps_assignee", &s.FollowUpKeepsAssignee)
+	field("assign_on_action", &s.AssignOnActionRaw)
 	field("alert_quotes_message", &s.AlertQuotesMessage)
 	field("business_hours", &s.BusinessHoursRaw)
 	field("auto_close_days", &s.AutoCloseDays)

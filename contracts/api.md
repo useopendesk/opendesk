@@ -67,7 +67,8 @@ it exists, and this file is the contract the parts are built against.
 type AvatarSource = "upload" | "oauth" | "gravatar" | "domain" | "widget";
 type User = { id: string; email: string; name: string; avatar_url: string | null; avatar_source: AvatarSource | null; email_verified: boolean; totp_enabled: boolean;
   time_format: "auto" | "12h" | "24h" /* the clock times are shown in, in the app and in notification emails; "auto" (the default) follows the browser's language and region in the app and is 24-hour in emails */;
-  inbox_layout: "split" | "list" /* the inbox on a wide screen: "split" (the default) puts the list beside a preview of the focused ticket, "list" shows the list alone and a click opens the ticket */; created_at: string };
+  inbox_layout: "split" | "list" /* the inbox on a wide screen: "split" (the default) puts the list beside a preview of the focused ticket, "list" shows the list alone and a click opens the ticket */;
+  assign_on_action: boolean /* default true: answering a ticket nobody has, or changing its status, assigns it to this person, in every workspace whose own assign_on_action is on ("Assignment") */; created_at: string };
 type UserRef = { id: string; name: string; email: string; avatar_url: string | null };
 type Workspace = { id: string; name: string; slug: string; widget_key: string /* the default brand's first widget */; settings: WorkspaceSettings; mail_available: boolean /* effective Mail availability after instance, plan, and workspace settings */; mail_disabled_reason?: "instance_disabled" | "plan" | "workspace_disabled"; avatar_url: string | null /* workspace logo */; avatar_source: "upload" | null;
   images: { help_center_logo: string | null; help_center_favicon: string | null /* the default brand's */; widget_avatar: string | null; widget_launcher: string | null /* the default brand's first widget's */; /* the AI agent's picture is its bot's (contracts/bots.md) */ };
@@ -213,6 +214,7 @@ type Assignment = { mode: AssignMode /* = settings.auto_assign */; rules: Assign
   new_ticket_notify_delay: number /* = settings.new_ticket_notify_delay, seconds 0..900, default 0; see "Assignment" */;
   new_ticket_quiet_labels: string[] /* = settings.new_ticket_quiet_labels, at most 20, default []; see "Assignment" */;
   followup_keeps_assignee: boolean /* = settings.followup_keeps_assignee, default false: a customer's follow-up of a closed ticket is created assigned to that ticket's assignee; see "Assignment" */;
+  assign_on_action: boolean /* = settings.assign_on_action, default true: a member who answers a ticket nobody has, or changes its status, is assigned it; see "Assignment" */;
   alert_quotes_message: boolean /* = settings.alert_quotes_message, default false: new_ticket, customer_replied and thread_replied notifications quote the message, up to 1000 characters with its line breaks; off, customer_replied and thread_replied keep a 140-character excerpt and new_ticket has none */;
   chat_mode: AssignMode /* = settings.chat_assign; default "none" */; chat_skill_id: string | null /* = settings.chat_assign_skill_id; null when unset or the skill is gone */ };
 type TriageField = "priority" | "severity" | "labels" | "team";
@@ -395,7 +397,7 @@ type ContactMessage = { id: string; subject: string; label: string; status: "ope
 | POST | `/v1/auth/totp/enable` | `{code}` → `{recovery_codes: string[]}` |
 | POST | `/v1/auth/totp/disable` | `{code}` → 204 |
 | GET | `/v1/me` | → `{user: User, memberships: Membership[]}` |
-| PATCH | `/v1/me` | `{name?, avatar_url?, time_format?, inbox_layout?}` → `User`. `time_format` and `inbox_layout` are account-wide, across workspaces; another value is `422`. `avatar_url` is a picture to copy: an https URL fetched and processed server-side (asynchronously; `member.updated` follows), `""` removes the picture |
+| PATCH | `/v1/me` | `{name?, avatar_url?, time_format?, inbox_layout?, assign_on_action?}` → `User`. `time_format`, `inbox_layout` and `assign_on_action` are account-wide, across workspaces; another value is `422`. `avatar_url` is a picture to copy: an https URL fetched and processed server-side (asynchronously; `member.updated` follows), `""` removes the picture |
 | PUT | `/v1/me/avatar` | multipart `file` (PNG, JPEG, GIF or WebP, at most 5 MB) → `User` with `avatar_source: "upload"`. Audit `user.avatar_updated` |
 | DELETE | `/v1/me/avatar` | → `User` with no picture; the next Google or GitHub sign-in brings the provider picture back. Audit `user.avatar_removed` |
 | POST | `/v1/signature-images` | multipart `file` (PNG, JPEG, GIF or WebP, at most 5 MB) → 201 `{url, width, height}`: a picture for a signature's `<img>`; 200 with the caller's own when they uploaded the same picture before (same `sha256`), which stores nothing. Any member of the workspace, signed in (an API key is `403`); 60 an hour and 200 kept per member and workspace (`422 too_many_images`). Stored as a PNG of at most 600 px on its longer side, its shape kept, in the `images` of the caller (`owner_type` user, `slot` `signature`); `url` is its `GET /v1/images/{id}`. The image sweep (every 5 minutes) marks it `in_signature_at` once a saved signature of the workspace names it (a member's, team's, mailbox's, address's, Collab account's or Collab address's `signature_html`, migration 000777); from then on emails may show it, so it stays while the caller is a member of the workspace. One no saved signature named is removed a day after its upload (picking it again starts the day again); once the caller leaves the workspace or deletes their account, theirs are removed as soon as no saved signature names them. Never replaced |
@@ -862,7 +864,7 @@ Each counts against the hourly, daily and instance caps: with more tickets than 
 | PATCH | `/v1/view-sections` | admin (`settings:write`). `{section: string /* as its views name it, in any case */, name?: string /* renames it */, icon?: ViewIcon \| null}` → `{name, icon, views /* how many of the views the caller sees name it */}`. A section's icon belongs to its name in the workspace, matched case-insensitively: every view that names the section carries it as `section_icon`, personal, team and shared alike, and a view that takes the name takes the icon. It is checked as a view's `icon`; `null` clears it, and a patch without `icon` keeps it. `name` (as `section`: at most 60 characters, spaces collapsed) renames the section on every view the caller sees that names it (`GET /v1/views`), and the icon goes with it, unless `name` is a section with an icon of its own and no `icon` is sent, which keeps that one. The old name keeps its icon while a view (another member's own) still names it. An icon stays with its name when the section's views are deleted or moved, and shows again when a view names it. Each view of the section is announced as `view.updated`. `404` when no view the caller sees names `section` |
 | CRUD | `/v1/sla-policies` | body takes `business_hours?: boolean`, `pause_while_waiting?: boolean`, `team_id?` (null for every team). List `?team_id=` |
 | GET/PUT | `/v1/business-hours` | GET members → `BusinessHours`; PUT admin, full `BusinessHours` (`timezone` sets `settings.timezone`) → `BusinessHours`. Audit `business_hours.updated` |
-| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, new_ticket_notify_delay? /* 0..900 */, new_ticket_quiet_labels? /* replaces; trimmed, blanks and repeats (any case) dropped, at most 20 */, followup_keeps_assignee?, alert_quotes_message?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, a `new_ticket_notify_delay` outside 0..900, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, new_ticket_notify_delay, new_ticket_quiet_labels, followup_keeps_assignee, alert_quotes_message, chat_mode, chat_skill_id}` |
+| GET/PATCH | `/v1/assignment` | GET members → `Assignment`; PATCH admin `{mode?, rules? /* replaces */, auto_away_minutes?, new_ticket_notify?, new_ticket_notify_delay? /* 0..900 */, new_ticket_quiet_labels? /* replaces; trimmed, blanks and repeats (any case) dropped, at most 20 */, followup_keeps_assignee?, assign_on_action?, alert_quotes_message?, chat_mode?, chat_skill_id? /* "" clears */}` → `Assignment` (another `new_ticket_notify`, a `new_ticket_notify_delay` outside 0..900, `chat_mode`, or a `chat_skill_id` that is not a non-archived skill of the workspace is `422`). Audit `assignment.updated {mode, rules, auto_away_minutes, new_ticket_notify, new_ticket_notify_delay, new_ticket_quiet_labels, followup_keeps_assignee, assign_on_action, alert_quotes_message, chat_mode, chat_skill_id}` |
 | GET/PATCH | `/v1/triage` | GET members → `TriageSettings`; PATCH admin `{auto_triage?, fields?, assign_after_triage?, threshold?}` → `TriageSettings` (stored in `settings.ai`, contracts/ai.md). Audit `triage.updated` |
 | CRUD | `/v1/automations` | |
 | CRUD | `/v1/imports`, `/v1/imports/{id}` | admin users only (reads also API keys with `settings:read`). History imports from Zendesk, Help Scout, Freshdesk, Intercom, Front, FreeScout and CSV files: check, CSV upload, start, pause, resume, cancel, sync, undo and credential removal; see `contracts/imports.md` |
@@ -1376,6 +1378,22 @@ automations act on every ticket of the workspace.
   stays unassigned.
 - It runs in the ticket trigger after automations, on `ticket_created`, on `customer_replied` and when the team changes
   (by an agent, an automation or a deleted team's `move_to`), for tickets that are unassigned, not spam and not solved or closed. The `assigned` activity has actor `system` and `via` the mode.
+- Taking a ticket by working on it (`settings.assign_on_action`, default true): a member who answers the customer on a
+  ticket nobody has, or changes its status (snoozing it included), is assigned it in the same change. It applies to the
+  app, a support channel, a scheduled reply and what the assistant does for a member, and logs `assigned {from: null, to,
+  via: "reply" | "status"}` by that member. It never applies to:
+  - a member who turned it off for themselves (`User.assign_on_action`, `PATCH /v1/me`);
+  - a ticket someone already has: it is never taken from them;
+  - a note, a read, or a change of labels, priority or other fields; marking a ticket `new`;
+  - a change that names `assignee_id` or `team_id` itself (`assignee_id: null` with a `status` leaves it unassigned), or a
+    reply whose saved reply sets a team or an assignee;
+  - `POST /v1/tickets/bulk`, merges, creating a ticket, API keys, automations and the bot;
+  - spam; an observer of the ticket's team; a private team's ticket when the member is not on the team;
+  - solving or closing a conversation only the bot answered and did not hand over: an assignee would keep the bot from
+    answering when the customer writes again;
+  - a reply while an enabled `agent_replied` automation, or a status change while an enabled `ticket_updated` one, assigns
+    a person or a team with a condition only an unassigned ticket meets (`assignee_id` `equals` `none`): that automation
+    decides who gets these tickets.
 - Chats (`settings.chat_assign`, `chat_mode` in `/v1/assignment`; default `none`): with `round_robin` or
   `load_balanced`, a chat (`channel` `chat`) follows this rule instead of its team's, mailbox's or the workspace's. Pool
   and eligibility as above, plus the skill `settings.chat_assign_skill_id` (`chat_skill_id`) when set, together with the

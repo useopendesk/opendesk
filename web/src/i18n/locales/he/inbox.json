@@ -556,6 +556,8 @@
     "severity": "<b>{{who}}</b> שינה את דרגת החומרה ל־<b>{{severity}}</b>",
     "severityCleared": "<b>{{who}}</b> הסיר את דרגת החומרה",
     "took": "<b>{{who}}</b> לקח את הפנייה לטיפולו",
+    "tookByReply": "<b>{{who}}</b> לקח את הפנייה לטיפולו במענה ללקוח",
+    "tookByStatus": "<b>{{who}}</b> לקח את הפנייה לטיפולו בשינוי הסטטוס",
     "assigned": "<b>{{who}}</b> שייך את הפנייה ל־<b>{{to}}</b>",
     "assignedFollowUp": "הפנייה שויכה ל־<b>{{to}}</b>, שטיפל בפנייה <m>#{{number}}</m>",
     "assignedFollowUpHidden": "הפנייה שויכה ל־<b>{{to}}</b>, שטיפל בפנייה שנסגרה",

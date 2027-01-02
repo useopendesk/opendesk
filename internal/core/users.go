@@ -15,23 +15,24 @@ import (
 
 // CoreUser is the signed-in person's own record (contracts/api.md User).
 type CoreUser struct {
-	ID            uuid.UUID     `json:"id"`
-	Email         string        `json:"email"`
-	Name          string        `json:"name"`
-	AvatarURL     domain.Avatar `json:"avatar_url"`
-	AvatarSource  *string       `json:"avatar_source" enum:"upload,oauth"`
-	EmailVerified bool          `json:"email_verified"`
-	TOTPEnabled   bool          `json:"totp_enabled"`
-	TimeFormat    string        `json:"time_format" enum:"auto,12h,24h" doc:"The clock times are shown in: auto follows the browser's language and region in the app and is 24-hour in emails"`
-	InboxLayout   string        `json:"inbox_layout" enum:"split,list" doc:"How the inbox lays out on a wide screen: split puts the list beside a preview of the focused ticket, list shows the list alone"`
-	CreatedAt     time.Time     `json:"created_at"`
+	ID             uuid.UUID     `json:"id"`
+	Email          string        `json:"email"`
+	Name           string        `json:"name"`
+	AvatarURL      domain.Avatar `json:"avatar_url"`
+	AvatarSource   *string       `json:"avatar_source" enum:"upload,oauth"`
+	EmailVerified  bool          `json:"email_verified"`
+	TOTPEnabled    bool          `json:"totp_enabled"`
+	TimeFormat     string        `json:"time_format" enum:"auto,12h,24h" doc:"The clock times are shown in: auto follows the browser's language and region in the app and is 24-hour in emails"`
+	InboxLayout    string        `json:"inbox_layout" enum:"split,list" doc:"How the inbox lays out on a wide screen: split puts the list beside a preview of the focused ticket, list shows the list alone"`
+	AssignOnAction bool          `json:"assign_on_action" doc:"Whether answering a ticket nobody has, or changing its status, assigns it to you, where the workspace allows it"`
+	CreatedAt      time.Time     `json:"created_at"`
 }
 
-const userCols = `id, email, name, avatar_url, avatar_source, email_verified_at IS NOT NULL, totp_enabled, time_format, inbox_layout, created_at`
+const userCols = `id, email, name, avatar_url, avatar_source, email_verified_at IS NOT NULL, totp_enabled, time_format, inbox_layout, assign_on_action, created_at`
 
 func scanUser(row pgx.Row) (CoreUser, error) {
 	var u CoreUser
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.AvatarURL, &u.AvatarSource, &u.EmailVerified, &u.TOTPEnabled, &u.TimeFormat, &u.InboxLayout, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.AvatarURL, &u.AvatarSource, &u.EmailVerified, &u.TOTPEnabled, &u.TimeFormat, &u.InboxLayout, &u.AssignOnAction, &u.CreatedAt)
 	return u, err
 }
 

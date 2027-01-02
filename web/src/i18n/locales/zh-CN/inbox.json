@@ -497,6 +497,8 @@
     "severity": "<b>{{who}}</b> 把严重程度设为<b>{{severity}}</b>",
     "severityCleared": "<b>{{who}}</b> 清除了严重程度",
     "took": "<b>{{who}}</b> 接管了这个工单",
+    "tookByReply": "<b>{{who}}</b> 通过回复接管了这个工单",
+    "tookByStatus": "<b>{{who}}</b> 通过更改状态接管了这个工单",
     "assigned": "<b>{{who}}</b> 把工单分配给了<b>{{to}}</b>",
     "assignedFollowUp": "已分配给<b>{{to}}</b>，其此前处理过 <m>#{{number}}</m>",
     "assignedFollowUpHidden": "已分配给<b>{{to}}</b>，其此前处理过这个已关闭的工单",

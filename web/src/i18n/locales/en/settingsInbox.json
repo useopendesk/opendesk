@@ -662,6 +662,13 @@
       "hint": "A new ticket with one of these labels is not announced.",
       "placeholder": "No labels"
     },
+    "workOnTitle": "Tickets you work on",
+    "workOnHint": "What happens to a ticket nobody has when someone on the team starts on it.",
+    "workOn": {
+      "label": "Assign tickets to whoever works on them",
+      "on": "Replying to a ticket nobody has, or changing its status, assigns it to that person. A ticket someone already has stays with them",
+      "off": "Replies and status changes leave a ticket unassigned until someone takes it"
+    },
     "followUpTitle": "Follow-ups of closed tickets",
     "followUpHint": "An email that answers a closed ticket opens a new ticket, linked to the closed one.",
     "followUp": {

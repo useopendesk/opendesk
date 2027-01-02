@@ -127,7 +127,8 @@ describe("the workspace's own statuses", () => {
 
   it("come back on undo, and match filters by their state or their own id", () => {
     const t = ticket({ status: "on_hold", progress: null, custom_status: own[0] });
-    expect(restoreStatus(t)).toEqual({ status: "on_hold", custom_status_id: "parts" });
+    expect(restoreStatus({ ...t, assignee: null })).toEqual({ status: "on_hold", custom_status_id: "parts", assignee_id: null });
+    expect(restoreStatus({ ...t, assignee: { id: "sam", name: "Sam", email: "sam@example.com", avatar_url: null } })).toEqual({ status: "on_hold", custom_status_id: "parts" });
     expect(stateMatches(["on_hold"], t)).toBe(true);
     expect(stateMatches(["parts"], t)).toBe(true);
     expect(stateMatches(["vendor", "pending"], t)).toBe(false);

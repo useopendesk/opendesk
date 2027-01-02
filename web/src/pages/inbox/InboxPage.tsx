@@ -415,7 +415,7 @@ export default function InboxPage() {
         const at = snoozeAt(SNOOZE_TOMORROW);
         update.mutateThen({ id: t.id, patch: { snoozed_until: at.toISOString() } }, () =>
           toast.success(tr("quick.snoozed", { number: t.number }), {
-            action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { snoozed_until: t.snoozed_until } }) },
+            action: { label: tr("toast.undo"), onClick: () => update.mutate({ id: t.id, patch: { ...restoreStatus(t), snoozed_until: t.snoozed_until } }) },
           }),
         );
       }

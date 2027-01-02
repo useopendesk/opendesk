@@ -355,6 +355,20 @@ final class SessionStore {
         }
     }
 
+    /// Whether working on a ticket nobody has assigns it to them, account-wide
+    /// (`PATCH /v1/me {assign_on_action}`). Shown at once; put back if the server refuses.
+    func setAssignOnAction(_ on: Bool) async throws {
+        struct Body: Encodable, Sendable { let assign_on_action: Bool }
+        let previous = user
+        user?.assignOnAction = on
+        do {
+            user = try await api.patch("v1/me", body: Body(assign_on_action: on), workspace: .none)
+        } catch {
+            user = previous
+            throw error
+        }
+    }
+
     func setAvailability(_ availability: Availability) async throws -> Member {
         struct Body: Encodable, Sendable { let availability: Availability }
         return try await api.patch("v1/members/me/availability", body: Body(availability: availability))

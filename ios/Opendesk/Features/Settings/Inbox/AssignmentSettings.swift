@@ -61,6 +61,7 @@ struct AssignmentSettings: View {
                 if !store.teams.isEmpty { precedence }
                 if canEdit { skillsSection }
                 rulesSection(config)
+                workOnSection(config)
                 notifySection(config)
                 followUpSection(config)
                 awaySection(config)
@@ -364,6 +365,19 @@ struct AssignmentSettings: View {
                 }
                 .disabled(!canEdit)
             }
+        }
+    }
+
+    private func workOnSection(_ config: AutoAssignConfig) -> some View {
+        AccountSection(title: "Tickets you work on", footer: "What happens to a ticket nobody has when someone on the team starts on it.") {
+            AccountToggleRow(
+                symbol: "person.crop.circle.badge.checkmark",
+                tone: config.assignOnAction ? .blue : .gray,
+                title: "Assign tickets to whoever works on them",
+                subtitle: config.assignOnAction ? "Replying to a ticket nobody has, or changing its status, assigns it to that person. A ticket someone already has stays with them" : "Replies and status changes leave a ticket unassigned until someone takes it",
+                isOn: Binding(get: { config.assignOnAction }, set: { value in run { try await store.setAssignOnAction(value) } }),
+                disabled: !canEdit
+            )
         }
     }
 

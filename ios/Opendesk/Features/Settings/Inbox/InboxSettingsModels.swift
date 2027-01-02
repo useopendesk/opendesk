@@ -289,12 +289,15 @@ struct AutoAssignConfig: Decodable, Hashable, Sendable {
     var newTicketNotify: UnassignedNotify
     /// A customer's follow-up of a closed ticket goes to that ticket's assignee.
     var followUpKeepsAssignee: Bool
+    /// A member who answers a ticket nobody has, or changes its status, is assigned it.
+    var assignOnAction: Bool
 
     enum CodingKeys: String, CodingKey {
         case mode, rules
         case autoAwayMinutes = "auto_away_minutes"
         case newTicketNotify = "new_ticket_notify"
         case followUpKeepsAssignee = "followup_keeps_assignee"
+        case assignOnAction = "assign_on_action"
     }
 
     init(from decoder: Decoder) throws {
@@ -304,6 +307,7 @@ struct AutoAssignConfig: Decodable, Hashable, Sendable {
         autoAwayMinutes = c.lenient(Int.self, forKey: .autoAwayMinutes) ?? 0
         newTicketNotify = c.lenient(UnassignedNotify.self, forKey: .newTicketNotify) ?? .auto
         followUpKeepsAssignee = c.lenient(Bool.self, forKey: .followUpKeepsAssignee) ?? false
+        assignOnAction = c.lenient(Bool.self, forKey: .assignOnAction) ?? true
     }
 }
 

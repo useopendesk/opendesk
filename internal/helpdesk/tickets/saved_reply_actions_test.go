@@ -97,7 +97,7 @@ func TestSavedReplyActionsSenderLimits(t *testing.T) {
 	e.Do("POST", "/v1/saved-replies", admin, map[string]any{"title": "Private", "body_html": "<p>x</p>", "team_id": private.String(),
 		"actions": map[string]any{"assignee_id": ws.Admin.ID.String()}}).Want(t, 201).JSON(t, &hidden)
 
-	e.SetSettings(ws, map[string]any{"label_creation": "admins"})
+	e.SetSettings(ws, map[string]any{"label_creation": "admins", "assign_on_action": false})
 	tk := createTicket(t, e, ws, map[string]any{"channel": "api", "kind": "note", "contact": map[string]any{"email": "ada@example.com"}})
 	e.Do("POST", "/v1/tickets/"+tk.ID.String()+"/messages", agent, map[string]any{"kind": "reply", "body_html": "<p>x</p>",
 		"saved_reply_ids": []string{open.ID, hidden.ID}}).Want(t, 201)

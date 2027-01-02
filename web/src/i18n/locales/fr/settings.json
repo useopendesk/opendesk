@@ -369,7 +369,10 @@
       "labelHint": "Sur un grand écran. La vue scindée affiche à côté de la liste un aperçu du ticket sélectionné. La vue liste affiche la liste seule, et un clic ouvre le ticket.",
       "split": "Vue scindée",
       "list": "Vue liste",
-      "saved": "Disposition de la boîte de réception enregistrée"
+      "saved": "Disposition de la boîte de réception enregistrée",
+      "assign": "M’attribuer les tickets que je traite",
+      "assignHint": "Quand vous répondez à un ticket sans responsable ou changez son statut, il vous est attribué. Désactivez cette option pour aider sans prendre de tickets.",
+      "assignOffHere": "Un administrateur a désactivé cette option pour tout cet espace de travail. Votre choix s’applique dans vos autres espaces de travail."
     }
   },
   "pages": {

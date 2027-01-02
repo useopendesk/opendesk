@@ -67,6 +67,14 @@ func TestAssignmentSettings(t *testing.T) {
 		t.Fatal("followup_keeps_assignee still on")
 	}
 	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"followup_keeps_assignee": "yes"}).Want(t, 422)
+	// On unless turned off.
+	if !a.AssignOnAction {
+		t.Fatal("assign_on_action is off by default")
+	}
+	e.Do("PATCH", "/v1/assignment", ws.Admin.As(ws), map[string]any{"assign_on_action": false}).Want(t, 200).JSON(t, &a)
+	if a.AssignOnAction {
+		t.Fatal("assign_on_action still on")
+	}
 	// An unknown stored value reads as auto.
 	e.SetSettings(ws, map[string]any{"new_ticket_notify": "sometimes"})
 	e.Do("GET", "/v1/assignment", ws.Viewer.As(ws), nil).Want(t, 200).JSON(t, &a)

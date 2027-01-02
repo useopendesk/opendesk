@@ -27,7 +27,7 @@ New tickets can find their owner on their own. **Assignment** hands each one to 
 
 | Mode | What it does |
 | --- | --- |
-| Off | Tickets wait in **Unassigned** until someone takes them. |
+| Off | Tickets wait in **Unassigned** until someone takes them or [starts working on them](#tickets-you-work-on). |
 | Round robin | Teammates take turns: the next ticket goes to the next person. |
 | Load balanced | The next ticket goes to whoever has the fewest open and pending tickets. Ties go round robin. |
 
@@ -85,6 +85,21 @@ Under **Live chats** on the Assignment page, you can give each new chat to one t
 - With [Waiting in chat](/guides/live-chat/#waiting-in-chat) enabled for this chat, the teammate who gets it sees a **New chat** card with the visitor's name and first words. **Open** opens the chat in a new tab. While the card shows, the browser tab's title blinks in the background. Other chats get the usual assignment notification. Desktop notifications follow the teammate's preferences either way.
 
 Turn on **Mark idle teammates away** too, so a chat never goes to someone who left their desk.
+
+## Tickets you work on
+
+When you reply to a ticket nobody has, or change its status, it becomes yours. Everyone sees who is on it, and the customer's next answer comes to you. The activity says how: "Sam took this ticket by replying".
+
+- A ticket that already belongs to someone stays with them, whoever replies.
+- Notes, labels and priority never assign a ticket, so you can help a colleague or sort the queue without taking anything over. Neither does changing several tickets at once.
+- Passing a ticket on works as before: if you pick a team or a person, or use a saved reply that does, that choice stays.
+- Observers of the ticket's team can reply without taking it.
+- Solving or closing a conversation Ollie handled alone leaves it unassigned, so Ollie can answer if the customer writes again.
+- If you have an [automation](/guides/automations/) that assigns unassigned tickets when an agent replies or a ticket is updated, that automation decides instead.
+
+Undo on a status change also gives the ticket back. To unassign a ticket at any time, pick **Unassigned** under **Assignee**.
+
+This is on by default. An admin can turn off **Assign tickets to whoever works on them** under **Tickets you work on** on the Assignment page, for the whole workspace. To turn it off only for yourself, open **Settings**, **Profile** and switch off **Assign me tickets I work on** under **Inbox**. On iPhone it is under **Account**, **Appearance**. Your colleagues still take the tickets they work on.
 
 ## New unassigned tickets
 

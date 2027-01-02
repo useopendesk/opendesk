@@ -393,7 +393,10 @@
       "labelHint": "Na širokém displeji. Rozdělené zobrazení ukazuje vedle seznamu náhled vybraného ticketu. Zobrazení seznamu ukazuje jen seznam a kliknutí ticket otevře.",
       "split": "Rozdělené zobrazení",
       "list": "Zobrazení seznamu",
-      "saved": "Rozložení doručené pošty uloženo"
+      "saved": "Rozložení doručené pošty uloženo",
+      "assign": "Přiřazovat mi tikety, na kterých pracuji",
+      "assignHint": "Když odpovíte na nepřiřazený tiket nebo změníte jeho stav, stane se vaším. Vypněte to, pokud chcete pomáhat, aniž byste tikety přebírali.",
+      "assignOffHere": "Správce to v tomto pracovním prostoru vypnul pro všechny. Vaše volba platí ve vašich ostatních pracovních prostorech."
     }
   },
   "pages": {

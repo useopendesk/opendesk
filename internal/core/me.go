@@ -48,10 +48,11 @@ func (s *svc) registerMe(api huma.API) {
 		Summary: "Update your profile", Tags: tags},
 		func(ctx context.Context, in *struct {
 			Body struct {
-				Name        *string `json:"name,omitempty" maxLength:"200"`
-				AvatarURL   *string `json:"avatar_url,omitempty" maxLength:"2000" doc:"An https picture URL to copy (fetched and processed server-side), or empty to remove the picture"`
-				TimeFormat  *string `json:"time_format,omitempty" enum:"auto,12h,24h" doc:"The clock times are shown in, in the app and in notification emails"`
-				InboxLayout *string `json:"inbox_layout,omitempty" enum:"split,list" doc:"How the inbox lays out on a wide screen: the list beside a preview of the focused ticket, or the list alone"`
+				Name           *string `json:"name,omitempty" maxLength:"200"`
+				AvatarURL      *string `json:"avatar_url,omitempty" maxLength:"2000" doc:"An https picture URL to copy (fetched and processed server-side), or empty to remove the picture"`
+				TimeFormat     *string `json:"time_format,omitempty" enum:"auto,12h,24h" doc:"The clock times are shown in, in the app and in notification emails"`
+				InboxLayout    *string `json:"inbox_layout,omitempty" enum:"split,list" doc:"How the inbox lays out on a wide screen: the list beside a preview of the focused ticket, or the list alone"`
+				AssignOnAction *bool   `json:"assign_on_action,omitempty" doc:"Whether answering a ticket nobody has, or changing its status, assigns it to you, where the workspace allows it"`
 			}
 		}) (*struct{ Body CoreUser }, error) {
 			p, err := auth.RequireUser(ctx)
@@ -73,8 +74,8 @@ func (s *svc) registerMe(api huma.API) {
 			var u CoreUser
 			err = s.tx(ctx, func(tx pgx.Tx) error {
 				if _, err := tx.Exec(ctx, `UPDATE users SET name = COALESCE($2, name), time_format = COALESCE($3, time_format),
-					inbox_layout = COALESCE($4, inbox_layout), updated_at = now() WHERE id = $1`,
-					p.UserID, name, in.Body.TimeFormat, in.Body.InboxLayout); err != nil {
+					inbox_layout = COALESCE($4, inbox_layout), assign_on_action = COALESCE($5, assign_on_action), updated_at = now() WHERE id = $1`,
+					p.UserID, name, in.Body.TimeFormat, in.Body.InboxLayout, in.Body.AssignOnAction); err != nil {
 					return err
 				}
 				if a := in.Body.AvatarURL; a != nil {

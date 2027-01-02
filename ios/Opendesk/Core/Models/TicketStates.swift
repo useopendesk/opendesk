@@ -138,7 +138,7 @@ extension TicketFilters {
 }
 
 extension TicketPatch {
-    /// Puts a ticket back where `ticket` was, for Undo.
+    /// Puts a ticket back where `ticket` was, for Undo. Changing the status of one nobody had took it, so it is let go.
     init(restoring ticket: Ticket, from now: Ticket? = nil) {
         status = ticket.status
         progress = ticket.progress
@@ -147,5 +147,6 @@ extension TicketPatch {
         } else if now?.customStatus != nil {
             customStatus = .clear
         }
+        if ticket.assignee == nil { assigneeID = .clear }
     }
 }

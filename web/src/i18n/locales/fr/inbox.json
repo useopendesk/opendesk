@@ -543,6 +543,8 @@
     "severity": "<b>{{who}}</b> a défini la gravité sur <b>{{severity}}</b>",
     "severityCleared": "<b>{{who}}</b> a effacé la gravité",
     "took": "<b>{{who}}</b> a pris ce ticket en charge",
+    "tookByReply": "<b>{{who}}</b> a pris ce ticket en charge en y répondant",
+    "tookByStatus": "<b>{{who}}</b> a pris ce ticket en charge en changeant son statut",
     "assigned": "<b>{{who}}</b> a attribué ce ticket à <b>{{to}}</b>",
     "assignedFollowUp": "Attribué à <b>{{to}}</b>, qui avait <m>#{{number}}</m>",
     "assignedFollowUpHidden": "Attribué à <b>{{to}}</b>, qui avait le ticket fermé",

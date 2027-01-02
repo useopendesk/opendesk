@@ -386,7 +386,10 @@
       "labelHint": "En una pantalla ancha. La vista dividida muestra junto a la lista una vista previa del ticket seleccionado. La vista de lista muestra solo la lista y un clic abre el ticket.",
       "split": "Vista dividida",
       "list": "Vista de lista",
-      "saved": "Diseño de la bandeja de entrada guardado"
+      "saved": "Diseño de la bandeja de entrada guardado",
+      "assign": "Asignarme los tickets en los que trabajo",
+      "assignHint": "Cuando respondes un ticket sin asignar o cambias su estado, pasa a ser tuyo. Desactívalo para ayudar sin quedarte con los tickets.",
+      "assignOffHere": "Un administrador lo desactivó para todos en este espacio de trabajo. Tu elección se aplica en tus otros espacios de trabajo."
     }
   },
   "pages": {

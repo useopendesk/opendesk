@@ -126,6 +126,22 @@ describe("assignment skill catalog", () => {
     }
   });
 
+  it("turns off assigning tickets to whoever works on them", async () => {
+    const before = ws.workspace.settings.assign_on_action;
+    try {
+      await mount();
+      const find = () => el.querySelector<HTMLButtonElement>('[aria-label="Assign tickets to whoever works on them"]');
+      for (let i = 0; i < 50 && !find(); i++) await settle();
+      expect(find()!.getAttribute("aria-checked")).toBe("true");
+      await act(async () => find()!.click());
+      for (let i = 0; i < 30 && ws.workspace.settings.assign_on_action !== false; i++) await settle();
+      expect(ws.workspace.settings.assign_on_action).toBe(false);
+      expect(el.textContent).toContain("leave a ticket unassigned until someone takes it");
+    } finally {
+      ws.workspace.settings = { ...ws.workspace.settings, assign_on_action: before };
+    }
+  });
+
   it("shows the new ticket wait and quiet labels while new tickets notify, and hides them when off", async () => {
     const before = { ...ws.workspace.settings };
     try {

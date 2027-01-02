@@ -682,6 +682,13 @@
       "hint": "Nový tiket s některým z těchto štítků se neoznámí.",
       "placeholder": "Žádné štítky"
     },
+    "workOnTitle": "Tikety, na kterých pracujete",
+    "workOnHint": "Co se stane s nepřiřazeným tiketem, když na něm někdo z týmu začne pracovat.",
+    "workOn": {
+      "label": "Přiřazovat tikety tomu, kdo na nich pracuje",
+      "on": "Kdo odpoví na nepřiřazený tiket nebo změní jeho stav, stane se jeho řešitelem. Tiket, který už řešitele má, mu zůstane",
+      "off": "Po odpovědi nebo změně stavu zůstane tiket nepřiřazený, dokud si ho někdo nevezme"
+    },
     "followUpTitle": "Navazující tikety po uzavření",
     "followUpHint": "E-mailová odpověď na uzavřený tiket otevře nový tiket propojený s původním.",
     "followUp": {

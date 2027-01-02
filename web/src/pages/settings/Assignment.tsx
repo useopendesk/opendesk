@@ -117,6 +117,23 @@ export default function Assignment() {
 
       <RulesSection a={a} loading={isLoading} canEdit={canEdit} onRules={(rules) => write.mutate({ rules })} />
 
+      <Section title={t("assignment.workOnTitle")} description={t("assignment.workOnHint")}>
+        {a ? (
+          <Row label={t("assignment.workOn.label")} description={t(a.assign_on_action !== false ? "assignment.workOn.on" : "assignment.workOn.off")}>
+            <Switch
+              aria-label={t("assignment.workOn.label")}
+              checked={a.assign_on_action !== false}
+              disabled={!canEdit}
+              onCheckedChange={(assign_on_action) => write.mutate({ assign_on_action })}
+            />
+          </Row>
+        ) : (
+          <div className="py-4">
+            <Skeleton className="h-5 w-1/2" />
+          </div>
+        )}
+      </Section>
+
       <Section title={t("assignment.notifyTitle")} description={t("assignment.notifyHint")}>
         {a ? (
           <>

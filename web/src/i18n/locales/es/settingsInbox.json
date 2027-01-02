@@ -672,6 +672,13 @@
       "hint": "Un ticket nuevo con una de estas etiquetas no se anuncia.",
       "placeholder": "Sin etiquetas"
     },
+    "workOnTitle": "Tickets en los que trabajas",
+    "workOnHint": "Qué pasa con un ticket sin asignar cuando alguien del equipo empieza a trabajar en él.",
+    "workOn": {
+      "label": "Asignar los tickets a quien trabaja en ellos",
+      "on": "Responder un ticket sin asignar, o cambiar su estado, lo asigna a esa persona. Un ticket que ya tiene responsable no cambia de manos",
+      "off": "Las respuestas y los cambios de estado dejan el ticket sin asignar hasta que alguien lo tome"
+    },
     "followUpTitle": "Seguimientos de tickets cerrados",
     "followUpHint": "Un correo que responde un ticket cerrado abre un ticket nuevo, vinculado al cerrado.",
     "followUp": {

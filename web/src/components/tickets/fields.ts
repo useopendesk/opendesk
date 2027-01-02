@@ -62,9 +62,9 @@ export function statusPatch(c: Pick<StatusChoice, "state" | "own">): TicketPatch
   return { status, ...(status === "open" ? { progress: c.state as "new" | "in_progress" } : {}), custom_status_id: c.own?.id ?? null };
 }
 
-/** The PATCH that puts a ticket back where it is now, for Undo. */
-export function restoreStatus(t: Pick<Ticket, "status" | "progress" | "custom_status">): TicketPatch {
-  return { status: t.status, ...(t.progress ? { progress: t.progress } : {}), custom_status_id: t.custom_status?.id ?? null };
+/** The PATCH that puts a ticket back where it is now, for Undo: changing the status of one nobody has took it, so it is let go. */
+export function restoreStatus(t: Pick<Ticket, "status" | "progress" | "custom_status" | "assignee">): TicketPatch {
+  return { status: t.status, ...(t.progress ? { progress: t.progress } : {}), custom_status_id: t.custom_status?.id ?? null, ...(t.assignee ? {} : { assignee_id: null }) };
 }
 
 /** The workspace's display overrides for status and priority names and colours, and who may create labels. */

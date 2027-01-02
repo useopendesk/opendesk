@@ -231,7 +231,7 @@ func (s *Service) registerTemplateAPI(api huma.API, _ chi.Router) {
 			var msg domain.Message
 			err = s.d.DB.Tx(ctx, func(tx pgx.Tx) error {
 				var err error
-				msg, err = tickets.AddWhatsAppTemplateReply(ctx, tx, s.d.Jobs, p, t.ID, bodyText,
+				msg, err = tickets.AddWhatsAppTemplateReply(ctx, tx, s.d, p, t.ID, bodyText,
 					map[string]any{"whatsapp_template": tmpl}, headerUpload)
 				return err
 			})

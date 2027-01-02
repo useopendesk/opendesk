@@ -21,6 +21,8 @@ export type User = {
   time_format: TimeFormat;
   /** The inbox on a wide screen: the list beside a preview of the focused ticket, or the list alone. */
   inbox_layout: InboxLayout;
+  /** Answering a ticket nobody has, or changing its status, assigns it to this person, where the workspace allows it. Default true. */
+  assign_on_action?: boolean;
   created_at: string;
 };
 /** The sign-in email, and the new one whose confirmation link has not been opened yet. */
@@ -56,6 +58,8 @@ export type WorkspaceSettings = {
   new_ticket_quiet_labels?: string[];
   /** Where Assignment's followup_keeps_assignee is stored; read and set it through Assignment. Default false. */
   followup_keeps_assignee?: boolean;
+  /** Where Assignment's assign_on_action is stored; read and set it through Assignment. Default true. */
+  assign_on_action?: boolean;
   /** Where Assignment's alert_quotes_message is stored; read and set it through Assignment. Default false. */
   alert_quotes_message?: boolean;
   /** Where Assignment's chat_mode and chat_skill_id are stored; read and set them through Assignment. */
@@ -868,6 +872,8 @@ export type Assignment = {
   new_ticket_quiet_labels: string[];
   /** settings.followup_keeps_assignee: an email that answers a closed ticket opens a follow-up assigned to that ticket's assignee. Default false. */
   followup_keeps_assignee: boolean;
+  /** settings.assign_on_action: a member who answers a ticket nobody has, or changes its status, is assigned it. Default true. */
+  assign_on_action: boolean;
   /** settings.alert_quotes_message: new-ticket, customer-reply and thread-reply alerts quote the message, up to 1000 characters with its line breaks, instead of a 140-character excerpt. Default false. */
   alert_quotes_message: boolean;
   /** settings.chat_assign: live chats' own rule, apart from the team, address and workspace rules; none leaves chats to them. Default none. */

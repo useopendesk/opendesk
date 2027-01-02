@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { SignInEmail } from "@/components/account/SignInEmail";
 import { SaveBar } from "@/components/settings/SaveBar";
 import { RolePill } from "@/components/settings2/bits";
+import { AssignOnActionSetting } from "@/components/settings2/AssignOnActionSetting";
 import { ClockSetting } from "@/components/settings2/ClockSetting";
 import { InboxLayoutSetting } from "@/components/settings2/InboxLayoutSetting";
 import { MemberProfileFields, profileChanges, profileDirty, profileOf, useSaveProfile } from "@/components/settings2/MemberProfileFields";
@@ -182,6 +183,7 @@ export default function Profile() {
 
       <Section title={t("profile.inbox.title")} description={t("profile.inbox.hint")}>
         <InboxLayoutSetting />
+        <AssignOnActionSetting />
       </Section>
 
       <Section title={t("profile.sounds.title")} description={t("profile.sounds.hint")}>

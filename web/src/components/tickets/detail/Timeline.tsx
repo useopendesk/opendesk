@@ -188,9 +188,10 @@ function describe(a: Activity, t: TFunction<"inbox">, { teams, members, tags, fi
         }
         return { icon: <UserRound />, text: line("activity.assignedFollowUpHidden", { to: to.name }) };
       }
+      const took = d.via === "reply" ? "activity.tookByReply" : d.via === "status" ? "activity.tookByStatus" : "activity.took";
       return {
         icon: <UserRound />,
-        text: to ? (a.actor.user?.id === to.id && !isAIActor(a.actor) ? line("activity.took") : line("activity.assigned", { to: to.name })) : line("activity.unassigned"),
+        text: to ? (a.actor.user?.id === to.id && !isAIActor(a.actor) ? line(took) : line("activity.assigned", { to: to.name })) : line("activity.unassigned"),
       };
     }
     case "team_changed": {

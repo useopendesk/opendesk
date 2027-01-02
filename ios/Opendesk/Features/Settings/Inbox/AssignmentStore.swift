@@ -55,12 +55,14 @@ final class AssignmentStore {
         var autoAwayMinutes: Int?
         var newTicketNotify: UnassignedNotify?
         var followUpKeepsAssignee: Bool?
+        var assignOnAction: Bool?
 
         enum CodingKeys: String, CodingKey {
             case mode, rules
             case autoAwayMinutes = "auto_away_minutes"
             case newTicketNotify = "new_ticket_notify"
             case followUpKeepsAssignee = "followup_keeps_assignee"
+            case assignOnAction = "assign_on_action"
         }
     }
 
@@ -93,6 +95,10 @@ final class AssignmentStore {
 
     func setFollowUp(_ on: Bool) async throws {
         try await write(Patch(followUpKeepsAssignee: on)) { $0.followUpKeepsAssignee = on }
+    }
+
+    func setAssignOnAction(_ on: Bool) async throws {
+        try await write(Patch(assignOnAction: on)) { $0.assignOnAction = on }
     }
 
     func setAway(_ minutes: Int) async throws {

@@ -646,6 +646,13 @@
       "hint": "Ein neues Ticket mit einem dieser Labels wird nicht gemeldet.",
       "placeholder": "Keine Labels"
     },
+    "workOnTitle": "Tickets in Bearbeitung",
+    "workOnHint": "Was mit einem nicht zugewiesenen Ticket passiert, wenn jemand aus dem Team damit beginnt.",
+    "workOn": {
+      "label": "Tickets der Person zuweisen, die sie bearbeitet",
+      "on": "Wer auf ein nicht zugewiesenes Ticket antwortet oder dessen Status ändert, bekommt es zugewiesen. Bereits zugewiesene Tickets bleiben bei ihrer zuständigen Person",
+      "off": "Nach Antworten und Statusänderungen bleibt ein Ticket ohne Zuweisung, bis es jemand übernimmt"
+    },
     "followUpTitle": "Folgetickets zu geschlossenen Tickets",
     "followUpHint": "Eine E-Mail, die auf ein geschlossenes Ticket antwortet, eröffnet ein neues Ticket, das mit dem geschlossenen verknüpft ist.",
     "followUp": {

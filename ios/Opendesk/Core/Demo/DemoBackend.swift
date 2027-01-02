@@ -181,6 +181,7 @@ actor DemoBackend {
                 guard TimeFormat(rawValue: format) != nil else { throw Failure(status: 422, code: "validation_failed", detail: "Choose auto, 12h or 24h.") }
                 world.user.timeFormat = format
             }
+            if let on = call.body["assign_on_action"]?.bool { world.user.assignOnAction = on }
             return encode(world.user)
         }
         if call.match("DELETE", "me") != nil || call.match("POST", "me/heartbeat") != nil { return nil }
@@ -264,7 +265,12 @@ actor DemoBackend {
         }
         if let key = call.match("PATCH", "tickets/*")?.first {
             let index = try ticket(key, in: ws)
-            update(index, with: call.body.object ?? [:], by: ActivityActor(type: "user", user: me), in: &ws)
+            let body = call.body.object ?? [:]
+            let before = ws.tickets[index]
+            update(index, with: body, by: ActivityActor(type: "user", user: me), in: &ws)
+            let after = ws.tickets[index]
+            let moved = after.state != before.state || after.customStatus?.id != before.customStatus?.id
+            if moved, after.state != .new, body["assignee_id"] == nil, body["team_id"] == nil { claim(index, by: "status", in: &ws) }
             return encode(ws.tickets[index])
         }
         if let key = call.match("GET", "tickets/*/messages")?.first {
@@ -276,9 +282,11 @@ actor DemoBackend {
             let ids = call.body["attachment_ids"]?.array?.compactMap(\.string) ?? []
             let kind = MessageKind(rawValue: call.string("kind") ?? "reply") ?? .reply
             let message = send(kind: kind, html: call.string("body_html") ?? "", attachments: ids.compactMap { uploads[$0] }, on: index, in: &ws)
+            let before = ws.tickets[index].status
             if let status = call.string("status") {
                 update(index, with: ["status": .string(status)], by: ActivityActor(type: "user", user: me), in: &ws)
             }
+            if kind == .note, ws.tickets[index].status != before { claim(index, by: "status", in: &ws) }
             return encode(message)
         }
         if let key = call.match("GET", "tickets/*/activities")?.first {
@@ -547,7 +555,7 @@ actor DemoBackend {
     // MARK: Changes
 
     /// `PATCH /v1/tickets/{id}`: applies the members present, records the activity and publishes `ticket.updated`.
-    func update(_ index: Int, with body: [String: JSONValue], by actor: ActivityActor, in ws: inout DemoWorkspace) {
+    func update(_ index: Int, with body: [String: JSONValue], by actor: ActivityActor, via: String? = nil, in ws: inout DemoWorkspace) {
         var ticket = ws.tickets[index]
         let before = ticket
         var changes: [String] = []
@@ -606,7 +614,9 @@ actor DemoBackend {
                 changes.append("assignee")
                 // Taking a new ticket starts it.
                 if assignee?.id == actor.user?.id, assignee != nil, ticket.state == .new, body["progress"] == nil { ticket.move(to: .open, progress: .inProgress) }
-                record("assigned", ["from": before.assignee.map(DemoSeed.json) ?? .null, "to": assignee.map(DemoSeed.json) ?? .null])
+                var data: [String: JSONValue] = ["from": before.assignee.map(DemoSeed.json) ?? .null, "to": assignee.map(DemoSeed.json) ?? .null]
+                if let via { data["via"] = .string(via) }
+                record("assigned", data)
             }
         }
         if let raw = body["team_id"] {
@@ -700,7 +710,15 @@ actor DemoBackend {
         ws.tickets[index] = next
         publish("message.created", ["ticket_id": .string(ticket.id), "message": DemoSeed.json(message)], in: &ws)
         touched(index, in: &ws, changes: kind == .reply ? ["last_message_at"] : [])
+        if kind == .reply { claim(index, by: "reply", in: &ws) }
         return message
+    }
+
+    /// Gives a ticket nobody has to the person working on it (`settings.assign_on_action`).
+    private func claim(_ index: Int, by via: String, in ws: inout DemoWorkspace) {
+        let ticket = ws.tickets[index]
+        guard ticket.assignee == nil, !ticket.spam, ws.settings.inbox.assignOnAction, world.user.assignOnAction ?? true else { return }
+        update(index, with: ["assignee_id": .string(world.user.id)], by: ActivityActor(type: "user", user: me), via: via, in: &ws)
     }
 
     func upload(_ call: Call) -> Attachment {

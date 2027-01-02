@@ -503,7 +503,7 @@ func registerTickets(d *deps.Deps, api huma.API) {
 				if err := patch.checkCaller(ctx, tx, p, id); err != nil {
 					return err
 				}
-				if _, err := patchWithNote(ctx, tx, d, p, id, patch, applyOpts{Enqueue: true, RequireFields: true}); err != nil {
+				if _, err := patchWithNote(ctx, tx, d, p, id, patch, applyOpts{Enqueue: true, RequireFields: true, Claim: true}); err != nil {
 					return err
 				}
 				t, err = domain.LoadTicket(ctx, tx, p.WorkspaceID, id)

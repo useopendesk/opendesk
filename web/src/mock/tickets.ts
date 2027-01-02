@@ -486,7 +486,22 @@ export type PatchOpts = {
   createLabels?: boolean;
   /** Automations and AI: skip unknown labels and bad values instead of failing. */
   lenient?: boolean;
+  /** How the person came to take a ticket nobody had (assigned `via`). */
+  claimedBy?: "reply" | "status";
 };
+
+/** Gives a ticket nobody has to the person working on it (settings.assign_on_action, contracts/api.md "Assignment"). */
+export function claim(ws: WsData, t: Ticket, by: "reply" | "status") {
+  if (t.assignee || t.spam || ws.workspace.settings.assign_on_action === false) return;
+  if (db.users.find((u) => u.id === db.meId)?.assign_on_action === false) return;
+  if (ws.teams.some((x) => x.id === t.team_id && x.members.some((m) => m.user_id === db.meId && m.role === "observer"))) return;
+  if (by === "status" && (t.status === "solved" || t.status === "closed") && t.custom?.ai_handoff !== true) {
+    // A conversation only the bot answered stays the bot's.
+    const answers = ws.messages.filter((m) => m.ticket_id === t.id && m.kind === "reply" && m.direction === "outbound" && !m.deleted_at);
+    if (answers.some((m) => m.ai) && !answers.some((m) => m.author.type === "user")) return;
+  }
+  applyPatch(ws, t, { assignee_id: db.meId }, userRef(db.meId), true, { claimedBy: by });
+}
 
 export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: UserRef | null, publishEvents = true, opts: PatchOpts = {}): PatchResult {
   const changes: string[] = [];
@@ -559,7 +574,7 @@ export function applyPatch(ws: WsData, t: Ticket, patch: TicketPatch, actor: Use
     const from = t.assignee;
     t.assignee = userRef(patch.assignee_id);
     changes.push("assignee_id");
-    act("assigned", { from, to: t.assignee });
+    act("assigned", { from, to: t.assignee, ...(opts.claimedBy ? { via: opts.claimedBy } : {}) });
     if (actor && t.assignee?.id === actor.id) start(t, changes);
     if (t.assignee && actor?.id !== t.assignee.id && t.assignee.id === db.meId) {
       notify(ws, "assigned", t, {

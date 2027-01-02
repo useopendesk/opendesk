@@ -93,6 +93,7 @@ function assignment(ws: WsData): Assignment {
     new_ticket_notify_delay: ws.workspace.settings.new_ticket_notify_delay ?? 0,
     new_ticket_quiet_labels: ws.workspace.settings.new_ticket_quiet_labels ?? [],
     followup_keeps_assignee: ws.workspace.settings.followup_keeps_assignee ?? false,
+    assign_on_action: ws.workspace.settings.assign_on_action ?? true,
     alert_quotes_message: ws.workspace.settings.alert_quotes_message ?? false,
     chat_mode: ws.workspace.settings.chat_assign ?? "none",
     chat_skill_id: ws.workspace.settings.chat_assign_skill_id ?? null,
@@ -377,6 +378,10 @@ export function registerPictures() {
     if ("followup_keeps_assignee" in b) {
       if (typeof b.followup_keeps_assignee !== "boolean") throw invalid("followup_keeps_assignee must be true or false");
       ctx.ws.workspace.settings = { ...ctx.ws.workspace.settings, followup_keeps_assignee: b.followup_keeps_assignee };
+    }
+    if ("assign_on_action" in b) {
+      if (typeof b.assign_on_action !== "boolean") throw invalid("assign_on_action must be true or false");
+      ctx.ws.workspace.settings = { ...ctx.ws.workspace.settings, assign_on_action: b.assign_on_action };
     }
     if ("alert_quotes_message" in b) {
       if (typeof b.alert_quotes_message !== "boolean") throw invalid("alert_quotes_message must be true or false");

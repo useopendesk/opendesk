@@ -17,7 +17,7 @@ func TestActivityNamesTheAPIKey(t *testing.T) {
 	keyID := ids.New()
 	e.Exec(`INSERT INTO api_keys (id, workspace_id, name, prefix, key_hash, scopes) VALUES ($1, $2, $3, $4, $5, $6)`,
 		keyID, ws.ID, "Sorting routines", secret[:12], crypto.HashToken(secret), []string{auth.ScopeTicketsRead, auth.ScopeTicketsWrite})
-	tk := createTicket(t, e, ws, map[string]any{"contact": map[string]any{"email": "carla@example.com", "name": "Carla"}})
+	tk := createTicket(t, e, ws, map[string]any{"contact": map[string]any{"email": "carla@example.com", "name": "Carla"}, "assignee_id": ws.Admin.ID.String()})
 	path := "/v1/tickets/" + tk.ID.String()
 
 	e.Do("PATCH", path, hdtest.Auth{Bearer: secret}, map[string]any{"status": "solved", "priority": "high"}).Want(t, 200)

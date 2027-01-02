@@ -64,6 +64,7 @@ struct DemoInboxSettings: Sendable {
     var autoAwayMinutes = 0
     var newTicketNotify = "auto"
     var followUpKeepsAssignee = false
+    var assignOnAction = true
     var caps: [String: Int] = [:]
     var skills: [Skill] = []
 
@@ -612,6 +613,7 @@ extension DemoBackend {
             "auto_away_minutes": number(s.autoAwayMinutes),
             "new_ticket_notify": .string(s.newTicketNotify),
             "followup_keeps_assignee": .bool(s.followUpKeepsAssignee),
+            "assign_on_action": .bool(s.assignOnAction),
         ])
     }
 
@@ -659,6 +661,10 @@ extension DemoBackend {
             if let keep = body["followup_keeps_assignee"] {
                 guard let on = keep.bool else { throw invalid("followup_keeps_assignee must be true or false.") }
                 ws.settings.inbox.followUpKeepsAssignee = on
+            }
+            if let assign = body["assign_on_action"] {
+                guard let on = assign.bool else { throw invalid("assign_on_action must be true or false.") }
+                ws.settings.inbox.assignOnAction = on
             }
             if let rules = body["rules"]?.array {
                 ws.settings.inbox.rules = try rules.map { rule in
