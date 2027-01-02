@@ -789,10 +789,10 @@ export const api = {
     sourceFile: (id: string) => download(`/v1/messages/${id}/source.eml`),
   },
   contacts: {
-    ...crud<T.Contact, Partial<Pick<T.Contact, "name" | "email" | "phone" | "notes" | "external_id" | "blocked" | "custom">> & { company_id?: string | null } & LabelWrites>("/v1/contacts"),
+    ...crud<T.Contact, Partial<Pick<T.Contact, "name" | "email" | "phone" | "phones" | "notes" | "external_id" | "blocked" | "custom">> & { company_id?: string | null } & LabelWrites>("/v1/contacts"),
     search: (q: ContactListQuery) => http.get<T.Page<T.Contact>>("/v1/contacts", { query: listQuery(q) }),
     tickets: (id: string, q?: ListQuery) => http.get<T.Page<T.Ticket>>(`/v1/contacts/${id}/tickets`, { query: q }),
-    /** Merges the contact into another (admin): its tickets, messages and addresses become `into`'s, and it is removed. */
+    /** Merges the contact into another (admin): its tickets, messages, addresses and numbers become `into`'s, and it is removed. */
     merge: (id: string, into: string) => http.post<T.Contact>(`/v1/contacts/${id}/merge`, { into }),
     bulk: (b: DirectoryBulkTarget<ContactBulkQuery> & ({ delete: true } | { patch: DirectoryBulkPatch & { company_id?: string | null } })) =>
       http.post<BulkResult>("/v1/contacts/bulk", b),

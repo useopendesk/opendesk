@@ -386,10 +386,10 @@ func (s *src) ticket(ctx context.Context, it fdTicket) (source.Ticket, error) {
 			ID:    strconv.FormatInt(it.RequesterID, 10),
 			Name:  strings.TrimSpace(r.Name),
 			Email: strings.TrimSpace(r.Email),
-			Phone: strings.TrimSpace(r.Phone),
+			Phone: strings.TrimSpace(r.Phone), Mobile: strings.TrimSpace(r.Mobile),
 		}
 		if p.Phone == "" {
-			p.Phone = strings.TrimSpace(r.Mobile)
+			p.Phone, p.Mobile = p.Mobile, ""
 		}
 		if p.Name != "" || p.Email != "" || p.Phone != "" {
 			t.Requester = p

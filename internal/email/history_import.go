@@ -610,7 +610,7 @@ func (r *historyRun) writeTx(ctx context.Context, tx pgx.Tx, w historyWrite, t *
 			return false, errHistoryPresent
 		}
 		contact := func(addr, name string) (uuid.UUID, error) {
-			id, isNew, err := domain.ImportContactByEmail(ctx, tx, wid, addr, name, "", nil)
+			id, isNew, err := domain.ImportContactByEmail(ctx, tx, wid, addr, name, nil)
 			if isNew {
 				newContacts = append(newContacts, id)
 			}

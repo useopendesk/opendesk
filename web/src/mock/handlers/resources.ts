@@ -30,6 +30,7 @@ import { isTone } from "@/lib/tones";
 import { isOneEmoji } from "@/components/tickets/ViewIcon";
 import { viewIconDef } from "@/components/tickets/viewIcons";
 import { chatReachable, db, userRef, type WsData } from "../db";
+import { phoneMatches, writePhones } from "../contactPhones";
 import { companyForEmail, PUBLIC_MAIL, writeDomains } from "../companyDomains";
 import { publish } from "../gateway";
 import { HttpError, del, forbidden, get, invalid, notFound, paginate, patch, post, required, respond, s, strArr, type Ctx } from "../router";
@@ -168,7 +169,7 @@ export function registerResources() {
     list = recordFilter(ctx, "contact", list);
     const blocked = ctx.query.get("blocked");
     if (blocked) list = list.filter((c) => c.blocked === (blocked === "true"));
-    if (q) list = list.filter((c) => [c.name, c.email ?? "", ...c.emails, c.company?.name ?? "", c.phone, fieldsText(c.fields)].join(" ").toLowerCase().includes(q));
+    if (q) list = list.filter((c) => personMatches(c, q));
     const sort = ctx.query.get("sort") ?? "";
     const byName = (a: Contact, b: Contact) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     const order: Record<string, (a: Contact, b: Contact) => number> = {
@@ -191,9 +192,10 @@ export function registerResources() {
     const name = s(ctx, "name")?.trim() || email?.split("@")[0] || "";
     if (!name) throw invalid("Name or email is required");
     if (email && holder(ctx.ws, email)) throw new HttpError(409, "conflict", "A contact with this email already exists");
-    const c: Contact = { id: uuid(), email, emails: [], name: name.slice(0, 80), phone: s(ctx, "phone") ?? "", avatar_url: null, avatar_source: null, company: null, external_id: s(ctx, "external_id") ?? null, notes: s(ctx, "notes") ?? "", custom: isRecord(ctx.body.custom) ? ctx.body.custom : {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    const c: Contact = { id: uuid(), email, emails: [], name: name.slice(0, 80), phone: "", phones: [], avatar_url: null, avatar_source: null, company: null, external_id: s(ctx, "external_id") ?? null, notes: s(ctx, "notes") ?? "", custom: isRecord(ctx.body.custom) ? ctx.body.custom : {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
     if ("company_id" in ctx.body) setCompany(ctx.ws, c, ctx.body.company_id);
     else c.company = companyForEmail(ctx.ws, email);
+    writePhones(c, ctx.body);
     writeLabels(ctx, "contacts", c);
     writeFields(ctx, "contact", c);
     ctx.ws.contacts.unshift(c);
@@ -209,9 +211,10 @@ export function registerResources() {
       if (held && !(held === c && c.email === email)) throw new HttpError(409, "conflict", "Another contact already uses this email");
       c.email = email;
     }
+    writePhones(c, ctx.body);
     writeLabels(ctx, "contacts", c);
     writeFields(ctx, "contact", c);
-    assign(c, ctx.body, ["name", "phone", "notes", "external_id", "blocked", "custom"]);
+    assign(c, ctx.body, ["name", "notes", "external_id", "blocked", "custom"]);
     if ("company_id" in ctx.body) setCompany(ctx.ws, c, ctx.body.company_id);
     c.updated_at = nowIso();
     syncContactRefs(ctx.ws, c);
@@ -249,7 +252,7 @@ export function registerResources() {
       ctx,
       ctx.ws.contacts,
       (c) =>
-        (!needle || [c.name, c.email ?? "", ...c.emails, c.company?.name ?? "", c.phone, fieldsText(c.fields)].join(" ").toLowerCase().includes(needle)) &&
+        (!needle || personMatches(c, needle)) &&
         (!query.company_id || (query.company_id === "none" ? !c.company : c.company?.id === query.company_id)) &&
         matchFields(ctx.ws, "contact", c.fields, ff) &&
         (!query.tag || c.tags.some((x) => x.name.toLowerCase() === String(query.tag).toLowerCase())) &&
@@ -285,7 +288,7 @@ export function registerResources() {
       ? idList.map((id) => ctx.ws.contacts.find((c) => c.id === id) ?? (() => { throw notFound("Contact"); })())
       : ctx.ws.contacts.filter(
           (c) =>
-            (!needle || [c.name, c.email ?? "", c.company?.name ?? ""].join(" ").toLowerCase().includes(needle)) &&
+            (!needle || personMatches(c, needle)) &&
             (!query?.company_id || (query.company_id === "none" ? !c.company : c.company?.id === query.company_id)) &&
             (!query?.tag || c.tags.some((x) => x.name.toLowerCase() === String(query.tag).toLowerCase())) &&
             (!query?.blocked || c.blocked === (query.blocked === "true")),
@@ -294,8 +297,8 @@ export function registerResources() {
       const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
       return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
     };
-    const head = ["Name", "Email", "Other emails", "Phone", "Company", "External ID", "Notes", "Labels", "Blocked", "Created"];
-    const lines = [head, ...rows.map((c) => [c.name, c.email ?? "", c.emails.join("; "), c.phone, c.company?.name ?? "", c.external_id ?? "", c.notes, c.tags.map((x) => x.name).join("; "), String(c.blocked), c.created_at])];
+    const head = ["Name", "Email", "Other emails", "Phone", "Other phones", "Company", "External ID", "Notes", "Labels", "Blocked", "Created"];
+    const lines = [head, ...rows.map((c) => [c.name, c.email ?? "", c.emails.join("; "), c.phone, c.phones.join("; "), c.company?.name ?? "", c.external_id ?? "", c.notes, c.tags.map((x) => x.name).join("; "), String(c.blocked), c.created_at])];
     return new Response("\uFEFF" + lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n", {
       status: 200,
       headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="people-${nowIso().slice(0, 10)}.csv"`, "cache-control": "no-store" },
@@ -353,7 +356,7 @@ export function registerResources() {
     into.email = primary;
     into.emails.push(...addresses);
     into.name ||= from.name;
-    into.phone ||= from.phone;
+    writePhones(into, { add_phones: [from.phone, ...from.phones].filter(Boolean) });
     into.external_id ??= from.external_id;
     if (!into.company && from.company) into.company = from.company;
     if (from.notes.trim()) into.notes = into.notes.trim() ? `${into.notes.trimEnd()}\n\n${from.notes}` : from.notes;
@@ -1448,7 +1451,7 @@ function writeAddressing(ctx: Ctx, m: Mailbox) {
 }
 
 /** What a CSV row can carry into the directory (contracts/imports.md "Contacts"). */
-export type ImportedPerson = { email?: string; name?: string; phone?: string; company?: string; external_id?: string; notes?: string; labels?: string[] };
+export type ImportedPerson = { email?: string; name?: string; phone?: string; other_phones?: string[]; company?: string; external_id?: string; notes?: string; labels?: string[] };
 
 /**
  * Adds or updates the person one imported row describes, as the server's import does, and says
@@ -1478,7 +1481,8 @@ export function importPerson(
   const ref = company ? { id: company.id, name: company.name, domain: company.domain, avatar_url: company.avatar_url } : null;
   const labels = (row.labels ?? []).map((l) => l.trim()).filter(Boolean);
   if (!found) {
-    const c: Contact = { id: uuid(), email, emails: [], name: (row.name?.trim() || email!.split("@")[0]!).slice(0, 80), phone: row.phone ?? "", avatar_url: null, avatar_source: null, company: ref ?? companyForEmail(ws, email), external_id: ext, notes: row.notes ?? "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    const c: Contact = { id: uuid(), email, emails: [], name: (row.name?.trim() || email!.split("@")[0]!).slice(0, 80), phone: "", phones: [], avatar_url: null, avatar_source: null, company: ref ?? companyForEmail(ws, email), external_id: ext, notes: row.notes ?? "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+    writePhones(c, { phone: row.phone, add_phones: row.other_phones });
     if (labels.length) c.tags = applyLabels(ws, "contacts", c.tags, { add: labels }, { create: true }).next;
     ws.contacts.unshift(c);
     publish(ws, "contact.created", { contact: c });
@@ -1487,7 +1491,7 @@ export function importPerson(
   if (onMatch === "skip") return "skipped";
   const fill = onMatch === "fill";
   if (row.name?.trim() && (!fill || !found.name)) found.name = row.name.trim().slice(0, 80);
-  if (row.phone && (!fill || !found.phone)) found.phone = row.phone;
+  writePhones(found, { ...(row.phone && (!fill || !found.phone) && { phone: row.phone }), add_phones: row.other_phones });
   if (row.notes && (!fill || !found.notes)) found.notes = row.notes;
   if (ext && (!fill || !found.external_id)) found.external_id = ext;
   if (email && (!fill || !found.email)) found.email = email;
@@ -1497,6 +1501,11 @@ export function importPerson(
   syncContactRefs(ws, found);
   publish(ws, "contact.updated", { contact: contactOut(ws, found) });
   return "updated";
+}
+
+/** Whether the People list's search finds the contact. */
+function personMatches(c: Contact, q: string): boolean {
+  return [c.name, c.email ?? "", ...c.emails, c.company?.name ?? "", c.phone, fieldsText(c.fields)].join(" ").toLowerCase().includes(q) || phoneMatches(c, q);
 }
 
 /** The contact an address belongs to, as its primary or one of its extras. */

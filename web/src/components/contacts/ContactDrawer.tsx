@@ -36,6 +36,7 @@ import { useProducts } from "@/lib/products";
 import { useNewTicketFor, useStartChat } from "@/components/tickets/useNewTicket";
 import { CompanyPicker } from "./CompanyPicker";
 import { ContactEmails } from "./ContactEmails";
+import { cleanPhones, ContactPhonesField, phonesOf } from "./ContactPhones";
 import { MergeContactDialog } from "./MergeContactDialog";
 import { PortalAccessSection } from "./PortalAccess";
 import { CompanyGlyph, Detail, fieldLabel, fieldsOf, fieldText, MiniStat, none } from "./bits";
@@ -273,8 +274,18 @@ function Overview({ c, onEdit }: { c: Contact; onEdit?: () => void }) {
     <div className="flex flex-col gap-6 px-5 py-4">
       <RecordFields kind="contact" record={c} />
       <dl className="divide-y divide-line-soft">
-        <Detail label={t("field.phone")} mono>
-          {c.phone ? <PhoneNumber phone={c.phone} /> : <span>{none}</span>}
+        <Detail label={t("field.phone")} mono list={c.phones.length > 0}>
+          {c.phone ? (
+            <span className="flex flex-col gap-1">
+              {phonesOf(c).map((phone) => (
+                <span key={phone}>
+                  <PhoneNumber phone={phone} />
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span>{none}</span>
+          )}
         </Detail>
         <Detail label={t("field.externalId")} mono>
           {c.external_id || none}
@@ -399,7 +410,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
   const [merging, setMerging] = useState(false);
   const [name, setName] = useState(c.name);
   const [email, setEmail] = useState(c.email ?? "");
-  const [phone, setPhone] = useState(c.phone);
+  const [phones, setPhones] = useState(() => phonesOf(c));
   const [notes, setNotes] = useState(c.notes);
   const [company, setCompany] = useState<CompanyRef | null>(c.company);
   const [blocked, setBlocked] = useState(c.blocked);
@@ -408,8 +419,10 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
   // Another address made the primary one (ContactEmails) changes the email field under the form.
   useEffect(() => setEmail(c.email ?? ""), [c.email]);
 
+  const numbers = cleanPhones(phones);
+  const phonesChanged = JSON.stringify(numbers) !== JSON.stringify(phonesOf(c));
   const dirty =
-    name !== c.name || email !== (c.email ?? "") || phone !== c.phone || notes !== c.notes || company?.id !== c.company?.id || blocked !== c.blocked;
+    name !== c.name || email !== (c.email ?? "") || phonesChanged || notes !== c.notes || company?.id !== c.company?.id || blocked !== c.blocked;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
@@ -418,7 +431,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
       api.contacts.update(c.id, {
         name: name.trim(),
         email: email.trim() || null,
-        phone: phone.trim(),
+        ...(phonesChanged && { phone: numbers[0] ?? "", phones: numbers.slice(1) }),
         notes,
         company_id: company?.id ?? null,
         blocked,
@@ -426,7 +439,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: qk.contact(c.id) });
       const snap = snapshot(qc, [qk.contact(c.id), qk.contactLists]);
-      patchContact(qc, { ...c, name: name.trim(), email: email.trim() || null, phone: phone.trim(), notes, company, blocked });
+      patchContact(qc, { ...c, name: name.trim(), email: email.trim() || null, phone: numbers[0] ?? "", phones: numbers.slice(1), notes, company, blocked });
       return { snap };
     },
     onError: (e, _v, ctx) => {
@@ -463,10 +476,8 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
         }}
       >
         <Field label={t("field.name")}>{(p) => <TextInput {...p} data-autofocus autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("field.email")}>{(p) => <TextInput {...p} type="email" className="mono" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
-          <Field label={t("field.phone")}>{(p) => <TextInput {...p} value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
-        </div>
+        <Field label={t("field.email")}>{(p) => <TextInput {...p} type="email" className="mono" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+        <ContactPhonesField contactId={c.id} value={phones} onChange={setPhones} />
         <Field label={t("field.company")}>{({ id }) => <CompanyPicker id={id} value={company} onChange={setCompany} />}</Field>
         <Field label={t("field.notes")} hint={t("field.notesHint")}>
           {(p) => <Textarea {...p} rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />}

@@ -71,7 +71,7 @@ func (f contactFilter) where(ctx context.Context, q db.Querier, p *auth.Principa
 		companyID = &id
 	}
 	text := strings.TrimSpace(f.Q)
-	args := []any{p.WorkspaceID, text, likePrefix(text), companyID}
+	args := []any{p.WorkspaceID, text, likePrefix(text), companyID, domain.PhoneQuery(text)}
 	extra, more, err := recordFilters(ctx, q, p, domain.ContactLabels, domain.FieldEntityContact, "ct", f.Tag, f.Fields, len(args))
 	if err != nil {
 		return "", nil, err
@@ -91,7 +91,8 @@ func (f contactFilter) where(ctx context.Context, q db.Querier, p *auth.Principa
 	}
 	return ` WHERE ct.workspace_id = $1
 		AND ($2 = '' OR ct.search @@ websearch_to_tsquery('simple', $2) OR ct.fields_search @@ websearch_to_tsquery('simple', $2)
-			OR ct.email::text ILIKE $3 OR ct.name ILIKE $3 OR ` + domain.ExtraEmailLikeSQL("lower($3)") + `)
+			OR ct.email::text ILIKE $3 OR ct.name ILIKE $3 OR ` + domain.ExtraEmailLikeSQL("lower($3)") + `
+			OR ($5 <> '' AND ct.id IN (` + domain.PhoneContactsSQL("$1", "$5") + `)))
 		AND ($4::uuid IS NULL OR ct.company_id = $4)` + extra, append(args, more...), nil
 }
 

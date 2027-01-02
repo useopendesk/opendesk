@@ -12,7 +12,7 @@
   "createContact": "Crear contacto",
   "newCompany": "Nueva empresa",
   "createCompany": "Crear empresa",
-  "searchPeople": "Buscar nombre, correo o empresa",
+  "searchPeople": "Buscar nombre, correo, teléfono o empresa",
   "searchCompanies": "Buscar empresas o dominios",
   "filteredBy": "Filtrado por",
   "clearCompany": "Quitar el filtro de empresa",
@@ -90,6 +90,17 @@
     "primaryTitle": "¿Hacer esta la dirección principal?",
     "primaryBody": "{{email}} pasa a ser el correo del contacto y {{old}} queda como otra dirección. El inicio de sesión en el portal de clientes usa entonces {{email}}."
   },
+  "phones": {
+    "label": "Números de teléfono",
+    "hint": "Las llamadas y los mensajes de WhatsApp de cualquiera de estos números llegan a este contacto.",
+    "add": "Añadir número",
+    "primary": "Principal",
+    "makePrimary": "Hacer principal",
+    "remove": "Quitar",
+    "removeLabel": "Quitar {{phone}}",
+    "others": "Otros números",
+    "alsoOn": "También lo tiene {{name}}. Las llamadas van al contacto actualizado más recientemente."
+  },
   "domains": {
     "label": "Dominios",
     "hint": "Los contactos nuevos con una dirección de correo de uno de estos dominios se añaden a la empresa. Los visitantes del chat no, porque en un chat cualquiera puede escribir cualquier dirección.",
@@ -102,7 +113,7 @@
   },
   "merge": {
     "title": "Fusionar {{name}} en otro contacto",
-    "description": "Elige el contacto que se queda. Se quita {{name}} y sus tickets, mensajes y direcciones de correo pasan al que elijas.",
+    "description": "Elige el contacto que se queda. Se quita {{name}} y sus tickets, mensajes, direcciones de correo y números de teléfono pasan al que elijas.",
     "search": "Buscar contactos",
     "merge": "Fusionar",
     "into": "Fusionar en {{name}}",
@@ -115,7 +126,7 @@
     "title": "Todavía no hay contactos",
     "description": "Los contactos se crean cuando los clientes te escriben por correo o chat. También puedes añadir uno tú.",
     "noMatch": "Ningún contacto coincide",
-    "noMatchHint": "Prueba con otro nombre, correo o empresa.",
+    "noMatchHint": "Prueba con otro nombre, correo, teléfono o empresa.",
     "companiesTitle": "Todavía no hay empresas",
     "companiesDescription": "Agrupa los contactos por la empresa en la que trabajan.",
     "noCompanyMatch": "Ninguna empresa coincide",

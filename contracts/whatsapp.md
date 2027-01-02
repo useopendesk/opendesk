@@ -213,8 +213,8 @@ acknowledged and dropped.
 ### Contacts and tickets
 
 A message's `from` is a `wa_id`, the sender's number in international digits. The engine
-matches it to a contact on the contact's phone digits (with or without a `00` prefix, the
-most recently updated wins); a new number creates a contact named after the sender's
+matches it to a contact on the digits of any of the contact's numbers, primary or extra (with or
+without a `00` prefix, the most recently updated wins; contracts/api.md "Contact phones"); a new number creates a contact named after the sender's
 WhatsApp profile name, else the number, and publishes `contact.created`. A blocked contact's
 message opens no ticket and writes no message; the delivery is still stored and
 acknowledged.

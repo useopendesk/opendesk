@@ -24,7 +24,7 @@ func TestDropNUL(t *testing.T) {
 }
 
 func TestScrubTicket(t *testing.T) {
-	requester := &source.Person{ID: "u\x001", Email: "a\x00@b.test", Name: "Ann\x00 Lee", Phone: "+1\x00 555", Company: "Co\x00", Domain: "b\x00.test"}
+	requester := &source.Person{ID: "u\x001", Email: "a\x00@b.test", Name: "Ann\x00 Lee", Phone: "+1\x00 555", Mobile: "+1\x00 556", Company: "Co\x00", Domain: "b\x00.test"}
 	tags := []string{"ok", "bil\x00ling"}
 	to := []string{"x\x00@y.test"}
 	files := []source.Attachment{{ID: "f\x001", Name: "a\x00.txt", ContentType: "text/\x00plain", URL: "https://files.test/\x00a"}}
@@ -39,7 +39,7 @@ func TestScrubTicket(t *testing.T) {
 	orig := tk
 	scrubTicket(&tk)
 
-	clean := source.Person{ID: "u\x001", Email: "a@b.test", Name: "Ann Lee", Phone: "+1 555", Company: "Co", Domain: "b.test"}
+	clean := source.Person{ID: "u\x001", Email: "a@b.test", Name: "Ann Lee", Phone: "+1 555", Mobile: "+1 556", Company: "Co", Domain: "b.test"}
 	want := source.Ticket{
 		ID: "1\x00", Ref: "#1", URL: "https://src.test/1", Subject: "Subject",
 		Requester: &clean, Tags: []string{"ok", "billing"},

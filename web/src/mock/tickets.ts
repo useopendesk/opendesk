@@ -26,6 +26,7 @@ import type {
   UserRef,
 } from "@/lib/api/types";
 import { stateOf, stateStatus } from "@/components/indicators";
+import { phoneMatches } from "./contactPhones";
 import { labelsMatch } from "@/lib/labelFilter";
 import { stateMatches } from "@/lib/ticketCache";
 import { contactRef, db, userRef, type WsData } from "./db";
@@ -225,7 +226,7 @@ export function matches(ws: WsData, t: Ticket, raw: ListFilters, meId: string): 
   if (f.q) {
     const q = f.q.toLowerCase().trim().replace(/^#/, "");
     const hay = [t.subject, t.last_message_preview, t.contact?.name ?? "", t.contact?.email ?? "", String(t.number), t.alias ?? "", fieldsText(t.fields)].join(" ").toLowerCase();
-    if (!hay.includes(q) && !messageText(ws, t).includes(q) && !addressMatch(ws, t, f.q)) return false;
+    if (!hay.includes(q) && !messageText(ws, t).includes(q) && !addressMatch(ws, t, f.q) && !customerPhoneMatch(ws, t, f.q)) return false;
   }
   return true;
 }
@@ -261,6 +262,12 @@ export function addressHit(address: string, q: string): boolean {
 export function contactAddresses(ws: WsData, id: string | undefined): string[] {
   const c = id ? ws.contacts.find((x) => x.id === id) : undefined;
   return c ? [c.email ?? "", ...(c.emails ?? [])].filter(Boolean) : [];
+}
+
+/** One of the ticket's customer's numbers has the query in it. */
+function customerPhoneMatch(ws: WsData, t: Ticket, q: string): boolean {
+  const c = ws.contacts.find((x) => x.id === t.contact?.id);
+  return !!c && phoneMatches(c, q);
 }
 
 /** The ticket's customer, or one of its messages' from, to or cc, has an address the query finds. */

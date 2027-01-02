@@ -487,6 +487,10 @@ func search(ctx context.Context, q db.Querier, p *auth.Principal, query string, 
 			args = append(args, aq)
 			cond += ` OR ` + domain.ContactAddressSQL("ct", "$"+strconv.Itoa(len(args)))
 		}
+		if n := domain.PhoneQuery(query); n != "" {
+			args = append(args, n)
+			cond += ` OR ct.id IN (` + domain.PhoneContactsSQL("$1", "$"+strconv.Itoa(len(args))) + `)`
+		}
 		rows, err := q.Query(ctx, domain.ContactSelect+` WHERE ct.workspace_id = $1 AND (`+cond+`) ORDER BY ct.updated_at DESC, ct.id LIMIT 5`, args...)
 		if err != nil {
 			return res, err

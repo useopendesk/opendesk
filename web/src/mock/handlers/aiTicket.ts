@@ -643,6 +643,7 @@ function contact(ws: WsData, name: string, email: string, language: string, note
     id: uuid(),
     email,
     emails: [],
+    phones: [],
     name,
     phone: "",
     avatar_url: null,

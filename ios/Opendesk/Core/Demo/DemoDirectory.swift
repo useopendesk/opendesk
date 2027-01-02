@@ -41,6 +41,7 @@ struct DemoDirectory: Sendable {
 
     struct Person {
         var phone = ""
+        var phones: [String] = []
         var title = ""
         var plan: String?
         var language = "en"
@@ -51,9 +52,9 @@ struct DemoDirectory: Sendable {
     }
 
     static let people: [String: Person] = [
-        "dana@oakridgehealth.org": Person(phone: "+1 503 555 0142", title: "IT director", plan: "enterprise", tags: ["Decision maker", "VIP"],
+        "dana@oakridgehealth.org": Person(phone: "+1 503 555 0142", phones: ["+1 503 555 0100", "+44 20 7946 0958"], title: "IT director", plan: "enterprise", tags: ["Decision maker", "VIP"],
                                           notes: "Prefers email over calls. Loop in Anders on anything to do with SSO or the audit log.", external: "crm-10482"),
-        "anders@oakridgehealth.org": Person(phone: "+1 503 555 0187", title: "Security engineer", plan: "enterprise", tags: ["Champion"], external: "crm-10497"),
+        "anders@oakridgehealth.org": Person(phone: "+1 503 555 0187", phones: ["+1 503 555 0100"], title: "Security engineer", plan: "enterprise", tags: ["Champion"], external: "crm-10497"),
         "marcus@northwind.com": Person(phone: "+46 8 555 210 44", title: "Head of operations", plan: "business", language: "sv", tags: ["Decision maker"],
                                        notes: "Evaluating a move from three regional inboxes to one. Wants a quote before the end of the quarter.", external: "crm-10233"),
         "stefan@northwind.com": Person(phone: "+49 30 5557 2190", title: "Procurement", plan: "business", language: "de", external: "crm-10234"),
@@ -229,6 +230,7 @@ struct DemoDirectory: Sendable {
                 email: ref.email,
                 name: ref.name,
                 phone: person.phone,
+                phones: person.phones,
                 avatarURL: ref.avatarURL,
                 company: company?.ref,
                 externalID: person.external,
@@ -281,8 +283,8 @@ extension DemoBackend {
             var list = ws.directory.contacts
             if let q = query["q"]?.trimmingCharacters(in: .whitespaces), !q.isEmpty {
                 list = list.filter { contact in
-                    [contact.name, contact.email ?? "", contact.phone, contact.company?.name ?? "", contact.externalID ?? ""]
-                        .contains { $0.localizedCaseInsensitiveContains(q) }
+                    ([contact.name, contact.email ?? "", contact.company?.name ?? "", contact.externalID ?? ""] + contact.allPhones)
+                        .contains { $0.localizedCaseInsensitiveContains(q) } || PhoneNumbers.match(q, in: contact.allPhones)
                 }
             }
             if let company = query["company_id"], !company.isEmpty { list = list.filter { $0.company?.id == company } }
@@ -462,6 +464,26 @@ extension DemoBackend {
         Failure(status: 422, code: "invalid_\(field)", detail: detail)
     }
 
+    /// A contact's numbers as the server keeps them (contracts/api.md "Contact phones").
+    private func writePhones(_ body: [String: JSONValue], to contact: inout Contact) throws {
+        let was = contact.phone
+        var primary = was
+        var others = contact.phones ?? []
+        if let phone = body["phone"]?.string {
+            primary = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+            // One of the others swaps places with the primary.
+            if !primary.isEmpty, !was.isEmpty, PhoneNumbers.key(primary) != PhoneNumbers.key(was) {
+                others = others.map { PhoneNumbers.key($0) == PhoneNumbers.key(primary) ? was : $0 }
+            }
+        }
+        if let phones = body["phones"]?.array { others = phones.compactMap(\.string) }
+        let all = PhoneNumbers.clean([primary] + others)
+        guard all.allSatisfy({ $0.filter(\.isNumber).count >= 3 }) else { throw invalid("phone", "That phone number doesn't look right.") }
+        guard all.count <= 21 else { throw invalid("phones", "A contact can have at most 20 extra phone numbers.") }
+        contact.phone = all.first ?? ""
+        contact.phones = Array(all.dropFirst())
+    }
+
     private func apply(_ body: [String: JSONValue], to contact: inout Contact, in ws: inout DemoWorkspace, creating: Bool) throws {
         if let name = body["name"]?.string { contact.name = name.trimmingCharacters(in: .whitespacesAndNewlines) }
         if let value = body["email"] {
@@ -479,7 +501,7 @@ extension DemoBackend {
             }
         }
         guard !contact.name.isEmpty || contact.email != nil else { throw invalid("contact", "A contact needs a name or an email.") }
-        if let phone = body["phone"]?.string { contact.phone = phone.trimmingCharacters(in: .whitespacesAndNewlines) }
+        try writePhones(body, to: &contact)
         if let notes = body["notes"]?.string { contact.notes = notes }
         if let value = body["external_id"] {
             let external = value.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

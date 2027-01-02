@@ -35,6 +35,7 @@ type Contact struct {
 	Emails       []string       `json:"emails" doc:"Extra addresses, beside email (the primary): mail from them lands on this contact"`
 	Name         string         `json:"name"`
 	Phone        string         `json:"phone"`
+	Phones       []string       `json:"phones" doc:"Extra numbers, beside phone (the primary): calls and WhatsApp messages from them land on this contact"`
 	AvatarURL    Avatar         `json:"avatar_url"`
 	AvatarSource *string        `json:"avatar_source" enum:"upload,gravatar,widget"`
 	Company      *CompanyRef    `json:"company"`

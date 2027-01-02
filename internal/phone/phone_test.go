@@ -825,6 +825,25 @@ func TestContactNumberWithTrunkZeroMatches(t *testing.T) {
 	}
 }
 
+// A call from any of a contact's numbers lands on the contact, not only one from its primary;
+// of two contacts that share a number, the one updated last gets it.
+func TestCallFromAnExtraNumberFindsTheContact(t *testing.T) {
+	h := newHarness(t)
+	jane, shared := uuid.New(), uuid.New()
+	h.e.Exec(`INSERT INTO contacts (id, workspace_id, name, phone, updated_at) VALUES ($1, $2, 'Jane Doe', '+32 2 555 01 00', now() - interval '1 hour')`, jane, h.ws.ID)
+	h.e.Exec(`INSERT INTO contact_phones (workspace_id, contact_id, phone) VALUES ($1, $2, '0032 (0)470 12 34 56')`, h.ws.ID, jane)
+	h.e.Exec(`INSERT INTO contacts (id, workspace_id, name, phone, updated_at) VALUES ($1, $2, 'Her office', '+32 470 12 34 56', now() - interval '2 hours')`, shared, h.ws.ID)
+	h.sendAll(t, h.recorded(t, "answered"))
+	if tk := h.ticketOfCall(t, "1290001"); tk.Contact == nil || tk.Contact.ID != jane {
+		t.Fatalf("the call did not find the contact by its extra number: %+v", tk.Contact)
+	}
+	var contacts int
+	h.e.Scalar(`SELECT count(*) FROM contacts WHERE workspace_id = $1`, &contacts, h.ws.ID)
+	if contacts != 2 {
+		t.Fatalf("contacts %d", contacts)
+	}
+}
+
 // A call's content goes with its ticket: removing the ticket removes the call's row and
 // its entry, as it removes the ticket's messages.
 func TestCallContentGoesWithItsTicket(t *testing.T) {

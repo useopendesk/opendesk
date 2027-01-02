@@ -292,7 +292,8 @@ func applyFilters(b *sqlBuilder, wid uuid.UUID, me *uuid.UUID, f listQuery) erro
 // searchClause is the q filter, ws the workspace's parameter: the ticket's number or alias,
 // its subject and fields, its messages (full words, and word prefixes), its customer's name,
 // email and phone (contacts.search), and, for one address-like word, the addresses of its
-// customer and of its messages' senders and recipients (domain.AddressTicketsSQL).
+// customer and of its messages' senders and recipients (domain.AddressTicketsSQL), or, for a
+// phone number however it is written, any of its customer's numbers (domain.PhoneContactsSQL).
 //
 // Each source is its own lookup of ticket ids, joined by UNION, so Postgres reads the search
 // indexes (GIN on tickets.search, tickets.fields_search, messages.search and contacts.search,
@@ -328,6 +329,9 @@ func searchClause(b *sqlBuilder, ws, q string) string {
 		"SELECT ct.id FROM contacts fc JOIN tickets ct ON ct.workspace_id = fc.workspace_id AND ct.contact_id = fc.id WHERE fc.workspace_id = "+ws+" AND ("+contact+")")
 	if aq := domain.AddressQuery(q); aq != "" {
 		ids = append(ids, domain.AddressTicketsSQL(ws, b.arg(aq)))
+	}
+	if n := domain.PhoneQuery(q); n != "" {
+		ids = append(ids, "SELECT pt.id FROM tickets pt WHERE pt.workspace_id = "+ws+" AND pt.contact_id IN ("+domain.PhoneContactsSQL(ws, b.arg(n))+")")
 	}
 	return "t.id IN (" + strings.Join(ids, " UNION ") + ")"
 }

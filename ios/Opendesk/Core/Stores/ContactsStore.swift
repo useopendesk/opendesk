@@ -228,8 +228,8 @@ final class ContactsStore {
         if let company, contact.company?.id != company.id { return false }
         if let tag, !contact.tags.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame }) { return false }
         if !search.isEmpty {
-            let haystack = [contact.name, contact.email ?? "", contact.company?.name ?? "", contact.phone]
-            if !haystack.contains(where: { $0.localizedCaseInsensitiveContains(search) }) { return false }
+            let haystack = [contact.name, contact.email ?? "", contact.company?.name ?? ""] + contact.allPhones
+            if !haystack.contains(where: { $0.localizedCaseInsensitiveContains(search) }), !PhoneNumbers.match(search, in: contact.allPhones) { return false }
         }
         return true
     }

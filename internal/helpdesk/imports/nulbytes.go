@@ -38,7 +38,8 @@ func dropNULs(list []string) []string {
 
 func scrubPerson(p source.Person) source.Person {
 	p.Email, p.Name = dropNUL(p.Email), dropNUL(p.Name)
-	p.Phone, p.Company, p.Domain = dropNUL(p.Phone), dropNUL(p.Company), dropNUL(p.Domain)
+	p.Phone, p.Mobile = dropNUL(p.Phone), dropNUL(p.Mobile)
+	p.Company, p.Domain = dropNUL(p.Company), dropNUL(p.Domain)
 	return p
 }
 

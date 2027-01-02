@@ -363,6 +363,8 @@ export type Contact = {
   emails: string[];
   name: string;
   phone: string;
+  /** Extra numbers beside the primary `phone`: calls and WhatsApp messages from them land on this contact. */
+  phones: string[];
   avatar_url: string | null;
   avatar_source: AvatarSource | null;
   company: CompanyRef | null;
@@ -4321,6 +4323,7 @@ export type ContactImportMapping = {
   name?: string;
   email?: string;
   phone?: string;
+  other_phones?: string;
   company?: string;
   external_id?: string;
   notes?: string;

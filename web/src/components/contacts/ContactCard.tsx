@@ -4,6 +4,7 @@ import { Mail, Pencil, Phone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/ui/avatar";
 import { CompanyGlyph } from "./bits";
+import { phonesOf } from "./ContactPhones";
 import { PhoneNumber } from "./PhoneNumber";
 import { VerificationBadge } from "./VerificationBadge";
 import { Badge } from "@/components/ui/badge";
@@ -99,12 +100,12 @@ export function ContactCard({ contactId, compact, excludeTicketId }: { contactId
             <CopyButton value={c.email} label={t("contact.copyEmail")} className="size-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" />
           </div>
         )}
-        {c.phone && (
-          <div className="flex items-center gap-2 text-fg-2">
+        {phonesOf(c).map((phone) => (
+          <div key={phone} className="flex items-center gap-2 text-fg-2">
             <Phone className="size-3.5 shrink-0 text-fg-4" />
-            <PhoneNumber phone={c.phone} className="mono truncate text-xs" />
+            <PhoneNumber phone={phone} className="mono truncate text-xs" />
           </div>
-        )}
+        ))}
       </dl>
 
       {c.notes && (

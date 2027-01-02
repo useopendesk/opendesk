@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/google/uuid"
@@ -11,7 +12,7 @@ import (
 )
 
 // MergeContacts folds contact src into dst and removes src: its tickets, messages, calls,
-// uploads, labels and addresses become dst's. src's widget sessions end with it: a browser
+// uploads, labels, addresses and phone numbers become dst's. src's widget sessions end with it: a browser
 // holding one proves only that it was src, so it never reads dst's conversations. dst keeps its own name, phone, company,
 // external id and primary email, taking src's where it has none; notes are joined and custom
 // values and fields merged with dst's winning. It returns the tickets that moved, for the
@@ -96,6 +97,27 @@ func MergeContacts(ctx context.Context, tx pgx.Tx, wid, src, dst uuid.UUID) ([]u
 		}
 	}
 
+	// Numbers: src's primary and extras become dst's, which keeps its own primary, or takes src's
+	// first when it has none.
+	prows, err := tx.Query(ctx, `SELECT phone FROM contact_phones WHERE workspace_id = $1 AND contact_id = $2 ORDER BY created_at, number_key`, wid, src)
+	if err != nil {
+		return nil, err
+	}
+	phones, err := pgx.CollectRows(prows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	if from.phone != "" {
+		phones = append([]string{from.phone}, phones...)
+	}
+	for _, n := range phones {
+		if _, err := AddContactPhone(ctx, tx, wid, dst, n); errors.Is(err, errTooManyPhones) {
+			return nil, httpx.Validation("the merged contact would have more than 20 extra phone numbers")
+		} else if err != nil {
+			return nil, err
+		}
+	}
+
 	// What src did and was part of.
 	moved, err := uuidsFrom(ctx, tx, `UPDATE tickets SET contact_id = $3 WHERE workspace_id = $1 AND contact_id = $2 RETURNING id`, wid, src, dst)
 	if err != nil {
@@ -118,12 +140,9 @@ func MergeContacts(ctx context.Context, tx pgx.Tx, wid, src, dst uuid.UUID) ([]u
 	}
 
 	// dst's own details win; blanks take src's.
-	name, phone, notes, company, external := into.name, into.phone, into.notes, into.companyID, into.externalID
+	name, notes, company, external := into.name, into.notes, into.companyID, into.externalID
 	if name == "" {
 		name = from.name
-	}
-	if phone == "" {
-		phone = from.phone
 	}
 	if company == nil {
 		company = from.companyID
@@ -149,8 +168,8 @@ func MergeContacts(ctx context.Context, tx pgx.Tx, wid, src, dst uuid.UUID) ([]u
 			fields[k] = v
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE contacts SET name = $3, phone = $4, company_id = $5, external_id = $6, notes = $7, custom = $8,
-		fields = $9, email = $10, updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, dst, name, phone, company, external, notes, custom, fields, primary); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE contacts SET name = $3, company_id = $4, external_id = $5, notes = $6, custom = $7,
+		fields = $8, email = $9, updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, dst, name, company, external, notes, custom, fields, primary); err != nil {
 		return nil, err
 	}
 	// Verification (contracts/api.md "Contact verification"): dst takes src's proof when it has

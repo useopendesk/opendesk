@@ -3,6 +3,7 @@
 import type { Attachment, Channel, Message, Priority, ReportsAgents, ReportsOverview, Severity, SuggestionField, Thread, Ticket, TicketPatch, TicketStatus } from "@/lib/api/types";
 import { chatReachable, contactRef, db, me, userRef, type WsData } from "../db";
 import { companyForEmail } from "../companyDomains";
+import { phoneMatches } from "../contactPhones";
 import { publish } from "../gateway";
 import { rawMessage, sourceFile } from "../mailSource";
 import { HttpError, del, forbidden, get, invalid, notFound, noteHtml, paginate, patch, post, required, respond, s, strArr, type Ctx } from "../router";
@@ -362,7 +363,7 @@ export function registerTickets() {
       if (!email) throw invalid("Contact email is required");
       contact = ws.contacts.find((c) => c.email === email);
       if (!contact) {
-        contact = { id: uuid(), email, emails: [], name: name || email.split("@")[0], phone: "", avatar_url: null, avatar_source: null, company: companyForEmail(ws, email), external_id: null, notes: "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
+        contact = { id: uuid(), email, emails: [], phones: [], name: name || email.split("@")[0], phone: "", avatar_url: null, avatar_source: null, company: companyForEmail(ws, email), external_id: null, notes: "", custom: {}, tags: [], fields: {}, blocked: false, ticket_count: 0, created_at: nowIso(), updated_at: nowIso() };
         ws.contacts.unshift(contact);
         publish(ws, "contact.created", { contact });
       }
@@ -804,7 +805,7 @@ export function registerTickets() {
     const found = sortTickets(ws.tickets.filter((t) => matches(ws, t, { q }, db.meId)), "last_message_at", "desc");
     const tickets = [...found.filter((t) => addressMatch(ws, t, q)), ...found.filter((t) => !addressMatch(ws, t, q))].slice(0, 8);
     const contacts = ws.contacts
-      .filter((c) => [c.name, c.email ?? "", ...(c.emails ?? []), c.company?.name ?? ""].join(" ").toLowerCase().includes(q) || (!!addressQuery(q) && contactAddresses(ws, c.id).some((a) => addressHit(a, q))))
+      .filter((c) => [c.name, c.email ?? "", ...(c.emails ?? []), c.company?.name ?? ""].join(" ").toLowerCase().includes(q) || (!!addressQuery(q) && contactAddresses(ws, c.id).some((a) => addressHit(a, q))) || phoneMatches(c, q))
       .slice(0, 5);
     const articles = ws.articles.filter((a) => (a.title + " " + a.excerpt).toLowerCase().includes(q)).slice(0, 5);
     return { tickets, contacts, articles, wiki_pages: searchWiki(ws, q, 5) };

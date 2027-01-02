@@ -372,6 +372,7 @@ var ContactSelect = `SELECT ct.id, ct.email, ct.name, ct.phone, ct.avatar_url, c
 	(SELECT count(*) FROM tickets tk WHERE tk.contact_id = ct.id AND tk.deleted_at IS NULL),
 	ct.fields, ` + TagRefsSQL("contact_tags", "lt.contact_id = ct.id") + `, ` + ChatReachableSQL + `,
 	COALESCE((SELECT json_agg(e.email ORDER BY e.created_at, e.email) FROM contact_emails e WHERE e.workspace_id = ct.workspace_id AND e.contact_id = ct.id), '[]'),
+	COALESCE((SELECT json_agg(f.phone ORDER BY f.created_at, f.number_key) FROM contact_phones f WHERE f.workspace_id = ct.workspace_id AND f.contact_id = ct.id), '[]'),
 	ct.verified_via, ct.verified_email::text, ct.verified_at
 FROM contacts ct LEFT JOIN companies co ON co.id = ct.company_id`
 
@@ -379,16 +380,20 @@ func ScanContact(row pgx.Row) (Contact, error) {
 	var c Contact
 	var coID *uuid.UUID
 	var coName, coDomain, coAvatar *string
-	var tags, emails []byte
+	var tags, emails, phones []byte
 	var proof verifiedProof
 	err := row.Scan(&c.ID, &c.Email, &c.Name, &c.Phone, &c.AvatarURL, &c.AvatarSource, &c.ExternalID, &c.Notes, &c.Custom,
-		&c.Blocked, &c.CreatedAt, &c.UpdatedAt, &coID, &coName, &coDomain, &coAvatar, &c.TicketCount, &c.Fields, &tags, &c.ChatReachable, &emails,
+		&c.Blocked, &c.CreatedAt, &c.UpdatedAt, &coID, &coName, &coDomain, &coAvatar, &c.TicketCount, &c.Fields, &tags, &c.ChatReachable, &emails, &phones,
 		&proof.via, &proof.email, &proof.at)
 	if err != nil {
 		return c, err
 	}
 	c.Emails = []string{}
 	if err := json.Unmarshal(emails, &c.Emails); err != nil {
+		return c, err
+	}
+	c.Phones = []string{}
+	if err := json.Unmarshal(phones, &c.Phones); err != nil {
 		return c, err
 	}
 	if c.Fields == nil {

@@ -329,7 +329,7 @@ To pass on one email as it is, choose **Forward** in the menu of that message (a
 
 Every customer is a **contact**, matched by email address, or by your own user id when the chat widget is [verified](/guides/live-chat/identity-verification/). Contacts can belong to a **company**, carry notes and custom fields, and be blocked. A contact's page lists all of their tickets. Open **Contacts** in the sidebar to browse them.
 
-The **People** list shows each person's phone number, once anyone listed has one. A phone number, there and on a contact's page, is a phone link: a click opens your computer's app for phone links (`tel:`), such as its own phone app or a softphone. With [Aircall](/guides/aircall/) or [Voys](/guides/voys/) connected, set their app as that app to call with it. Search finds people by their number too.
+The **People** list shows each person's phone number, once anyone listed has one. A phone number, there and on a contact's page, is a phone link: a click opens your computer's app for phone links (`tel:`), such as its own phone app or a softphone. With [Aircall](/guides/aircall/) or [Voys](/guides/voys/) connected, set their app as that app to call with it. Search finds people by any of their numbers, in any format: *0470 12 34 56* finds +32 470 12 34 56.
 
 Beside the search, the **People** and **Companies** lists have a **Label** filter, a **Field** filter for your custom fields and a sort menu. A field with options, people or yes and no filters on the values you tick; any other field on whether it **Has a value** or **Is empty**. People can also be filtered to one **Company** (or **No company**) and to those who are **Blocked** or **Not blocked**, and sorted by name, by when they were added or last updated, or by how many tickets they have; companies by name, age, last update or how many people they have. Each filter shows as a chip you can clear. The filters and sort are in the page's address, so you can share a filtered list.
 
@@ -361,9 +361,13 @@ When someone writes from a work and a private address, keep them as one contact:
 
 Open a company under **Contacts**, then **Companies**, choose **Edit** and list all its web domains under **Domains**. The first is the primary, which the logo comes from. New contacts with an email address at one of the domains join the company by themselves. Contacts you already have stay as they are, and chat visitors are not matched, because anyone can type any address in a chat.
 
+### Several phone numbers
+
+A contact can have a mobile, a direct line and an office number. Open the contact, choose **Edit**, and use **Add number** under **Phone numbers**. Calls and WhatsApp messages from any of them go to the contact, and all of them show on the contact and beside their tickets, each a phone link. **Make primary** moves a number to the top: it is the one the People list shows, with the others behind the small **+2** next to it. Two people can share a number, such as an office line. The form then says who else has it, and a call from it goes to whichever of them was updated last.
+
 ### Merge duplicates
 
-When the same person already exists as two contacts, an admin can merge them: open the contact to remove, choose **Edit**, then **Merge into…** and pick the one that stays. Its tickets, messages and email addresses move to the contact you picked and the first one is removed. The contact that stays keeps its own name, phone, company and main address, and takes the other's where it has none. A blocked and a not blocked contact can't be merged, nor two contacts with different external ids. A merge can't be undone.
+When the same person already exists as two contacts, an admin can merge them: open the contact to remove, choose **Edit**, then **Merge into…** and pick the one that stays. Its tickets, messages, email addresses and phone numbers move to the contact you picked and the first one is removed. The contact that stays keeps its own name, phone, company and main address, and takes the other's where it has none. A blocked and a not blocked contact can't be merged, nor two contacts with different external ids. A merge can't be undone.
 
 </Fold>
 

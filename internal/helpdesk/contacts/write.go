@@ -43,6 +43,9 @@ func insertContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Princip
 		row.Notes, row.Custom, row.Blocked, row.Fields); err != nil {
 		return domain.Contact{}, uniqueErr(err)
 	}
+	if err := b.writePhones(ctx, tx, p.WorkspaceID, id, ""); err != nil {
+		return domain.Contact{}, err
+	}
 	if _, err := pictureFromURL(ctx, d, tx, p.WorkspaceID, id, row.PictureURL); err != nil {
 		return domain.Contact{}, err
 	}
@@ -64,7 +67,7 @@ func patchContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principa
 	err := tx.QueryRow(ctx, `SELECT email, name, phone, company_id, external_id, notes, custom, blocked, fields
 		FROM contacts WHERE workspace_id = $1 AND id = $2 FOR UPDATE`, p.WorkspaceID, id).
 		Scan(&row.Email, &row.Name, &row.Phone, &row.CompanyID, &row.ExternalID, &row.Notes, &row.Custom, &row.Blocked, &row.Fields)
-	oldEmail := row.Email
+	oldEmail, oldPhone := row.Email, row.Phone
 	if db.IsNotFound(err) {
 		return domain.Contact{}, httpx.NotFound("Contact")
 	}
@@ -98,6 +101,9 @@ func patchContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principa
 		row.Notes, row.Custom, row.Blocked, row.Fields); err != nil {
 		return domain.Contact{}, uniqueErr(err)
 	}
+	if err := b.writePhones(ctx, tx, p.WorkspaceID, id, oldPhone); err != nil {
+		return domain.Contact{}, err
+	}
 	if prefix, err := pictureFromURL(ctx, d, tx, p.WorkspaceID, id, row.PictureURL); err != nil {
 		return domain.Contact{}, err
 	} else if prefix != "" {
@@ -119,4 +125,13 @@ func patchContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principa
 	}
 	_, err = events.Publish(ctx, tx, events.Event{WorkspaceID: p.WorkspaceID, Type: "contact.updated", Data: map[string]any{"contact": c}})
 	return c, err
+}
+
+// writePhones brings the numbers beside the primary in line with the body, once the contact's
+// row is written. was is the primary before it.
+func (b *contactWriteBody) writePhones(ctx context.Context, tx pgx.Tx, wid, id uuid.UUID, was string) error {
+	if b.Phone == nil && b.Phones == nil && len(b.AddPhones) == 0 && len(b.RemovePhones) == 0 {
+		return nil
+	}
+	return domain.ChangeContactPhones(ctx, tx, wid, id, domain.ContactPhones{Was: was, Others: b.Phones, Add: b.AddPhones, Remove: b.RemovePhones})
 }

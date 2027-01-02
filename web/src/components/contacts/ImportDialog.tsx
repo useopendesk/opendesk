@@ -21,8 +21,8 @@ import { qk } from "@/lib/queries";
 
 const NONE = "__none";
 
-type BuiltIn = "name" | "email" | "phone" | "company" | "external_id" | "notes" | "labels";
-const FIELDS: BuiltIn[] = ["email", "name", "phone", "company", "external_id", "notes", "labels"];
+type BuiltIn = "name" | "email" | "phone" | "other_phones" | "company" | "external_id" | "notes" | "labels";
+const FIELDS: BuiltIn[] = ["email", "name", "phone", "other_phones", "company", "external_id", "notes", "labels"];
 
 /** The mapping a person can start: a name or an email, and the key that finds who is already there. */
 export function mappingProblem(m: ContactImportMapping, match: ContactImportMatch): "identity" | "email" | "external_id" | null {

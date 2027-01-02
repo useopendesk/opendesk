@@ -18,7 +18,10 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var email: String?
     var name: String
+    /// The primary number.
     var phone: String
+    /// Its other numbers, after the primary; nil from an older server, which keeps one.
+    var phones: [String]?
     var avatarURL: String?
     var avatarSource: String?
     var company: CompanyRef?
@@ -32,7 +35,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, name, phone, company, notes, tags, fields, blocked
+        case id, email, name, phone, phones, company, notes, tags, fields, blocked
         case avatarURL = "avatar_url"
         case avatarSource = "avatar_source"
         case externalID = "external_id"
@@ -47,6 +50,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
         email = try c.decodeIfPresent(String.self, forKey: .email)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         phone = try c.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        phones = try c.decodeIfPresent([String].self, forKey: .phones)
         avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL)
         avatarSource = try c.decodeIfPresent(String.self, forKey: .avatarSource)
         company = try c.decodeIfPresent(CompanyRef.self, forKey: .company)
@@ -60,13 +64,14 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt)
     }
 
-    init(id: String, email: String?, name: String, phone: String = "", avatarURL: String? = nil, avatarSource: String? = nil,
+    init(id: String, email: String?, name: String, phone: String = "", phones: [String] = [], avatarURL: String? = nil, avatarSource: String? = nil,
          company: CompanyRef? = nil, externalID: String? = nil, notes: String = "", tags: [TagRef] = [],
          fields: [String: JSONValue] = [:], blocked: Bool = false, ticketCount: Int = 0, createdAt: Date, updatedAt: Date? = nil) {
         self.id = id
         self.email = email
         self.name = name
         self.phone = phone
+        self.phones = phones
         self.avatarURL = avatarURL
         self.avatarSource = avatarSource
         self.company = company
@@ -84,6 +89,9 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
         if !name.isEmpty { return name }
         return email ?? "Unknown"
     }
+
+    /// Every number, the primary first.
+    var allPhones: [String] { (phone.isEmpty ? [] : [phone]) + (phones ?? []) }
 
     var ref: ContactRef { ContactRef(id: id, email: email, name: name, avatarURL: avatarURL) }
 }

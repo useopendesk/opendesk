@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Contact
 
-/// Creates a contact or edits one: name, email, phone, company, external id,
+/// Creates a contact or edits one: name, email, phone numbers, company, external id,
 /// notes and (editing) blocked. Sends only what changed.
 struct ContactEditSheet: View {
     var contact: Contact?
@@ -14,7 +14,7 @@ struct ContactEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var email = ""
-    @State private var phone = ""
+    @State private var phones = [DirectoryPhoneRow()]
     @State private var company: CompanyRef?
     @State private var externalID = ""
     @State private var notes = ""
@@ -29,11 +29,13 @@ struct ContactEditSheet: View {
 
     private var isNew: Bool { contact == nil }
 
+    private var cleanPhones: [String] { PhoneNumbers.clean(phones.map(\.text)) }
+
     private var dirty: Bool {
         guard let contact else {
-            return !name.isEmpty || !email.isEmpty || !phone.isEmpty || !notes.isEmpty || !externalID.isEmpty || company?.id != defaultCompany?.id
+            return !name.isEmpty || !email.isEmpty || !cleanPhones.isEmpty || !notes.isEmpty || !externalID.isEmpty || company?.id != defaultCompany?.id
         }
-        return name != contact.name || email != (contact.email ?? "") || phone != contact.phone || company?.id != contact.company?.id
+        return name != contact.name || email != (contact.email ?? "") || cleanPhones != PhoneNumbers.clean(contact.allPhones) || company?.id != contact.company?.id
             || externalID != (contact.externalID ?? "") || notes != contact.notes || blocked != contact.blocked
     }
 
@@ -43,7 +45,7 @@ struct ContactEditSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     ODTextField(label: "Name", text: $name, prompt: "Ada Lovelace", contentType: .name)
                     ODTextField(label: "Email", text: $email, prompt: "ada@example.com", contentType: .emailAddress, keyboard: .emailAddress)
-                    ODTextField(label: "Phone", text: $phone, prompt: "+44 20 7946 0000", contentType: .telephoneNumber, keyboard: .phonePad)
+                    DirectoryPhonesField(rows: $phones, contactID: contact?.id, takesMore: isNew || contact?.phones != nil)
                     companyField
                     ODTextField(label: "External id", text: $externalID, prompt: "Your system's id for them", keyboard: .asciiCapable)
                     notesField
@@ -151,7 +153,7 @@ struct ContactEditSheet: View {
         if let contact {
             name = contact.name
             email = contact.email ?? ""
-            phone = contact.phone
+            if !contact.allPhones.isEmpty { phones = contact.allPhones.map { DirectoryPhoneRow(text: $0) } }
             company = contact.company
             externalID = contact.externalID ?? ""
             notes = contact.notes
@@ -183,7 +185,11 @@ struct ContactEditSheet: View {
         var body = DirectoryPatch()
         if isNew || name != contact?.name { body.text("name", name) }
         if isNew ? !cleanEmail.isEmpty : email != (contact?.email ?? "") { body.text("email", email, clearsWhenEmpty: true) }
-        if isNew ? !phone.isEmpty : phone != contact?.phone { body.text("phone", phone) }
+        // The first number is the primary; the others are sent as a list, only when it changed.
+        let numbers = cleanPhones
+        let others = Array(numbers.dropFirst())
+        if (numbers.first ?? "") != (contact?.phone ?? "") { body.text("phone", numbers.first ?? "") }
+        if others != (contact?.phones ?? []) { body["phones"] = .array(others.map(JSONValue.string)) }
         if company?.id != (isNew ? nil : contact?.company?.id) { body["company_id"] = company.map { .string($0.id) } ?? .null }
         if isNew ? !externalID.isEmpty : externalID != (contact?.externalID ?? "") { body.text("external_id", externalID, clearsWhenEmpty: true) }
         if isNew ? !notes.isEmpty : notes != contact?.notes { body["notes"] = .string(notes) }

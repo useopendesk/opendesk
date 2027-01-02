@@ -23,7 +23,7 @@ import { useSelection } from "@/components/contacts/useSelection";
 import { isFiltered, NO_COMPANY, peopleFilter } from "@/lib/directorySort";
 import { DirectoryNav } from "@/components/contacts/DirectoryNav";
 import { ContactDrawer } from "@/components/contacts/ContactDrawer";
-import { PhoneNumber } from "@/components/contacts/PhoneNumber";
+import { ContactPhones } from "@/components/contacts/ContactPhones";
 import { CompanyPicker } from "@/components/contacts/CompanyPicker";
 import { CompanyGlyph, Labels, labelsOf } from "@/components/contacts/bits";
 import { useDebounced, useSentinel } from "@/components/contacts/hooks";
@@ -205,8 +205,8 @@ export default function ContactsPage() {
                     <span className={`mono truncate text-xs text-fg-2 ${md}`} data-ph-mask>
                       {c.email ?? <span className="text-fg-4">–</span>}
                     </span>
-                    <span className={`mono truncate text-xs text-fg-2 ${mdPhone(hasPhones)}`}>
-                      {c.phone ? <PhoneNumber phone={c.phone} inLink /> : <span className="text-fg-4">–</span>}
+                    <span className={`mono min-w-0 text-xs text-fg-2 ${mdPhone(hasPhones)}`}>
+                      <ContactPhones c={c} />
                     </span>
                     <span className={`min-w-0 ${md}`}>
                       {c.company ? (

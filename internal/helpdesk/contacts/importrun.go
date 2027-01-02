@@ -279,6 +279,17 @@ func importCell(s string) string {
 	return strings.TrimSpace(csvUncell(strings.TrimSpace(s)))
 }
 
+// cellList is the values of a cell that holds several, separated by commas, semicolons or bars.
+func cellList(s string) []string {
+	var out []string
+	for _, v := range strings.FieldsFunc(s, func(c rune) bool { return c == ',' || c == ';' || c == '|' }) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // row adds or updates the person one row describes and says which it did.
 func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principal, rec []string, cols map[string]int, defs domain.FieldDefs) (string, error) {
 	m := r.Mapping
@@ -299,11 +310,8 @@ func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Pr
 	if ext != "" {
 		body.ExternalID = Nullable[string]{Set: true, Value: ext}
 	}
-	for _, l := range strings.FieldsFunc(r.cell(rec, cols, m.Labels), func(c rune) bool { return c == ',' || c == ';' || c == '|' }) {
-		if l = strings.TrimSpace(l); l != "" {
-			body.AddTags = append(body.AddTags, l)
-		}
-	}
+	body.AddPhones = cellList(r.cell(rec, cols, m.OtherPhones))
+	body.AddTags = cellList(r.cell(rec, cols, m.Labels))
 	if len(body.AddTags) > 50 {
 		body.AddTags = body.AddTags[:50]
 	}
@@ -363,7 +371,7 @@ func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Pr
 }
 
 // fillOnly drops what the person already has from a patch, so a file fills the gaps and
-// never changes what the team wrote. Labels are added either way.
+// never changes what the team wrote. Labels and other phone numbers are added either way.
 func fillOnly(b *contactWriteBody, c domain.Contact) {
 	if c.Email != nil {
 		b.Email = Nullable[string]{}

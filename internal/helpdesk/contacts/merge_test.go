@@ -15,9 +15,10 @@ import (
 
 type merged struct {
 	withEmails
-	Phone string `json:"phone"`
-	Notes string `json:"notes"`
-	Tags  []struct {
+	Phone  string   `json:"phone"`
+	Phones []string `json:"phones"`
+	Notes  string   `json:"notes"`
+	Tags   []struct {
 		Name string `json:"name"`
 	} `json:"tags"`
 	TicketCount int `json:"ticket_count"`

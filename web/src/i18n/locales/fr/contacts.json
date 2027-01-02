@@ -12,7 +12,7 @@
   "createContact": "Créer un contact",
   "newCompany": "Nouvelle entreprise",
   "createCompany": "Créer une entreprise",
-  "searchPeople": "Rechercher un nom, un e-mail ou une entreprise",
+  "searchPeople": "Rechercher un nom, un e-mail, un numéro ou une entreprise",
   "searchCompanies": "Rechercher des entreprises ou des domaines",
   "filteredBy": "Filtré par",
   "clearCompany": "Effacer le filtre d’entreprise",
@@ -90,6 +90,17 @@
     "primaryTitle": "Définir comme adresse principale ?",
     "primaryBody": "{{email}} devient l’e-mail du contact et {{old}} reste comme autre adresse. La connexion au portail client utilisera alors {{email}}."
   },
+  "phones": {
+    "label": "Numéros de téléphone",
+    "hint": "Les appels et les messages WhatsApp de chacun de ces numéros sont rattachés à ce contact.",
+    "add": "Ajouter un numéro",
+    "primary": "Principal",
+    "makePrimary": "Définir comme principal",
+    "remove": "Retirer",
+    "removeLabel": "Retirer {{phone}}",
+    "others": "Autres numéros",
+    "alsoOn": "Aussi chez {{name}}. Les appels vont au contact modifié en dernier."
+  },
   "domains": {
     "label": "Domaines",
     "hint": "Les nouveaux contacts dont l’adresse e-mail utilise l’un de ces domaines sont rattachés à l’entreprise. Pas les visiteurs du chat, car n’importe qui peut y saisir n’importe quelle adresse.",
@@ -102,7 +113,7 @@
   },
   "merge": {
     "title": "Fusionner {{name}} avec un autre contact",
-    "description": "Choisissez le contact qui reste. {{name}} est supprimé, et ses tickets, messages et adresses e-mail passent au contact choisi.",
+    "description": "Choisissez le contact qui reste. {{name}} est supprimé, et ses tickets, messages, adresses e-mail et numéros de téléphone passent au contact choisi.",
     "search": "Rechercher des contacts",
     "merge": "Fusionner",
     "into": "Fusionner avec {{name}}",
@@ -115,7 +126,7 @@
     "title": "Aucun contact pour le moment",
     "description": "Les contacts sont créés lorsque les clients vous écrivent par e-mail ou par chat. Vous pouvez aussi les ajouter vous-même.",
     "noMatch": "Aucun contact correspondant",
-    "noMatchHint": "Essayez un autre nom, e-mail ou nom d’entreprise.",
+    "noMatchHint": "Essayez un autre nom, e-mail, numéro de téléphone ou nom d’entreprise.",
     "companiesTitle": "Aucune entreprise pour le moment",
     "companiesDescription": "Regroupez les contacts par organisation.",
     "noCompanyMatch": "Aucune entreprise correspondante",
@@ -406,6 +417,10 @@
         "label": "Téléphone",
         "hint": "50 caractères au plus"
       },
+      "other_phones": {
+        "label": "Autres téléphones",
+        "hint": "Séparés par des virgules, points-virgules ou barres"
+      },
       "company": {
         "label": "Société",
         "hint": "Par nom ; les nouvelles sont créées"
@@ -431,7 +446,7 @@
     "fill": "Remplir ce qui est vide",
     "overwrite": "Mettre à jour avec le fichier",
     "skipHint": "Leurs informations restent telles quelles.",
-    "fillHint": "Seuls les champs vides sont remplis ; les étiquettes sont ajoutées.",
+    "fillHint": "Seuls les champs vides sont remplis ; les étiquettes et les autres téléphones sont ajoutés.",
     "overwriteHint": "Chaque valeur du fichier remplace l’actuelle ; les cellules vides ne changent rien.",
     "problem": {
       "identity": "Choisissez une colonne pour le nom ou l’e-mail.",

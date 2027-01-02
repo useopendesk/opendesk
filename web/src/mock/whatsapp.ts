@@ -66,6 +66,7 @@ function customer(ws: WsData, name: string, phone: string): Contact {
     id: uuid(),
     email: null,
     emails: [],
+    phones: [],
     name,
     phone,
     avatar_url: null,

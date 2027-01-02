@@ -40,7 +40,8 @@ type Contact = {
   email: string | null;
   emails: string[];            // extra addresses beside the primary email
   name: string;
-  phone: string;
+  phone: string;               // the primary number, "" for none
+  phones: string[];            // extra numbers beside the primary
   avatar_url: string;
   company: { id: string; name: string; domain: string } | null;
   external_id: string | null;
@@ -100,6 +101,30 @@ A person who writes from more than one address stays one contact. Besides the pr
 
 Each answers with the contact. Blocking a contact blocks every address. Customer-portal sign-in uses the primary address only, so making another address the primary ends the contact's portal sessions.
 
+## Several phone numbers
+
+A person can have a mobile, a direct line and an office number. `phone` is the primary and `phones` holds the others, up to 20. Calls and WhatsApp messages from any of them land on the contact, and a search finds it by any of them, however the number is written: `+32 470 12 34 56`, `0032470123456` and `0470 12 34 56` all match. Two contacts may share a number; a call from it goes to whichever was updated last.
+
+They are fields of the contact, so you set them when you create or update it:
+
+| Write | What happens |
+| --- | --- |
+| `"add_phones": ["+32 2 555 01 00"]` | adds the numbers the contact doesn't have yet |
+| `"remove_phones": ["+32 2 555 01 00"]` | takes them off, the primary too |
+| `"phone": "+32 2 555 01 00"`, one of the others | swaps it with the primary |
+| `"phone": "+32 9 555 01 00"`, a new one | replaces the primary and keeps the others |
+| `"phone": ""` | clears the primary; the first of the others takes its place |
+| `"phones": ["+32 2 555 01 00"]` | replaces the whole list beside the primary |
+
+To keep one number in step with your own system, use `add_phones` and `remove_phones`: they leave the numbers your team typed alone. A contact keeps a number once, whatever its spelling. Fewer than 3 digits, more than 50 characters or more than 20 extra numbers is `422`.
+
+```sh
+curl -X PATCH https://api.opendesk.sh/v1/contacts/0192f0c4-... \
+  -H "Authorization: Bearer od_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "add_phones": ["+32 2 555 01 00"] }'
+```
+
 ## Several domains
 
 A company can have more than one web domain. `domains` is the whole list with the primary first, and `domain` is the primary, which the logo and the `{{ company.domain }}` variable come from. A search finds the company by any of them. A domain belongs to one company, so setting one another company has is `409`.
@@ -117,9 +142,9 @@ A new contact with an email address and no company joins the company that has ex
 
 ## Merge two contacts
 
-`POST /v1/contacts/{id}/merge` with `{ "into": "<contact id>" }` merges the contact in the path into another one (admin role). The contact in the path is removed, and its tickets, messages, calls, labels and email addresses move to the one that stays; its addresses become extra addresses there, and its chat widget sessions end. The contact that stays keeps its own name, phone, company, external id and primary email, takes the other's where it has none, joins the notes, and merges `custom` and `fields` with its own values winning. It answers with the contact that stays.
+`POST /v1/contacts/{id}/merge` with `{ "into": "<contact id>" }` merges the contact in the path into another one (admin role). The contact in the path is removed, and its tickets, messages, calls, labels, email addresses and phone numbers move to the one that stays; its addresses and numbers become extra ones there, and its chat widget sessions end. The contact that stays keeps its own name, phone, company, external id and primary email, takes the other's where it has none, joins the notes, and merges `custom` and `fields` with its own values winning. It answers with the contact that stays.
 
-A blocked and a not blocked contact (`422`), two contacts with different `external_id` values (`409`), and a result with more than 20 extra addresses (`422`) are refused. A merge cannot be undone.
+A blocked and a not blocked contact (`422`), two contacts with different `external_id` values (`409`), and a result with more than 20 extra addresses or 20 extra phone numbers (`422`) are refused. A merge cannot be undone.
 
 Writes to contacts and companies take `tags` (replaces), `add_tags`, `remove_tags` and `fields` (merged, `null` clears), with the same rules as tickets. See [Labels and custom fields](/api/resources/labels-fields/).
 

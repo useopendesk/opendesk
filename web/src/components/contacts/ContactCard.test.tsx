@@ -29,6 +29,7 @@ const contact: Contact = {
   id: "c1",
   email: "alex@example.test",
   emails: [],
+  phones: [],
   name: "Alex",
   phone: "",
   avatar_url: null,

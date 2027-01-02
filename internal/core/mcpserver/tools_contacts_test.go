@@ -106,6 +106,22 @@ func TestContactAndCompanySync(t *testing.T) {
 		up.Contact.Company == nil || up.Contact.Notes != "Signed the quote." {
 		t.Fatalf("update_contact: %+v", up)
 	}
+	// Numbers are added and removed one by one, and a contact is read with all of them.
+	var nums struct {
+		Contact struct {
+			Phone  string   `json:"phone"`
+			Phones []string `json:"other_phones"`
+		} `json:"contact"`
+	}
+	call(t, s, "update_contact", map[string]any{"contact": "crm-p-7", "add_phones": []string{"+31 20 000 0001", "+31 20 000 0002", "+31 20 000 0003"}}, nil)
+	call(t, s, "update_contact", map[string]any{"contact": "crm-p-7", "remove_phones": []string{"0031200000002"}}, nil)
+	call(t, s, "get_contact", map[string]any{"contact": "crm-p-7"}, &nums)
+	if nums.Contact.Phone != "+31 20 000 0001" || !slices.Equal(nums.Contact.Phones, []string{"+31 20 000 0003"}) {
+		t.Fatalf("numbers: %+v", nums)
+	}
+	if res := call(t, s, "create_contact", map[string]any{"name": "X", "remove_phones": []string{"1234"}}, nil); !res.IsError {
+		t.Fatalf("create_contact took remove_phones: %s", text(res))
+	}
 	up = contactOut{}
 	call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "company": "none"}, &up)
 	if up.Contact.Company != nil {

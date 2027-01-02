@@ -2,6 +2,7 @@ package contacts_test
 
 import (
 	"encoding/csv"
+	"slices"
 	"strings"
 	"testing"
 
@@ -208,5 +209,61 @@ func TestContactExportImportRoundTrip(t *testing.T) {
 		if phone != want[0] || notes != want[1] {
 			t.Fatalf("%s came back as %q %q", email, phone, notes)
 		}
+	}
+}
+
+// A file brings more numbers than one: they are added beside the ones a person has, also when
+// only gaps are filled, and an export brings them back.
+func TestContactImportOtherPhones(t *testing.T) {
+	e := hdtest.New(t, contacts.Register)
+	ws := e.NewWorkspace()
+	a := ws.Agent.As(ws)
+	e.Exec(`INSERT INTO contacts (id, workspace_id, name, email, phone) VALUES ($1, $2, 'Ann', 'ann@example.com', '+1 555 0100')`, ids.New(), ws.ID)
+
+	file := "Name,Email,Phone,Mobile\n" +
+		"Ann,ann@example.com,+1 555 0199,\"001 555 0100; +1 555 0101 | +1 555 0102\"\n" +
+		"Bob,bob@example.com,,+1 555 0200\n" +
+		"Cy,cy@example.com,+1 555 0300,none\n"
+	var up struct {
+		Suggested map[string]any `json:"suggested"`
+	}
+	e.Upload("/v1/contacts/import/upload", a, "people.csv", []byte(file)).Want(t, 201).JSON(t, &up)
+	if up.Suggested["phone"] != "Phone" || up.Suggested["other_phones"] != "Mobile" {
+		t.Fatalf("suggested %v", up.Suggested)
+	}
+	x := runImport(t, e, ws, a, file, "fill", up.Suggested)
+	if x.Created != 1 || x.Updated != 1 || x.Failed != 1 || x.Errors[0].Line != 4 {
+		t.Fatalf("run %+v", x)
+	}
+	var found page[withPhones]
+	get := func(email string) withPhones {
+		e.Do("GET", "/v1/contacts?q="+email, a, nil).Want(t, 200).JSON(t, &found)
+		if len(found.Data) != 1 {
+			t.Fatalf("%s: %+v", email, found.Data)
+		}
+		return found.Data[0]
+	}
+	// Ann keeps her primary, which the file has as an extra; the rest is added in the file's order.
+	if c := get("ann@example.com"); c.Phone != "+1 555 0100" || !slices.Equal(c.Phones, []string{"+1 555 0101", "+1 555 0102"}) {
+		t.Fatalf("Ann: %+v", c)
+	}
+	if c := get("bob@example.com"); c.Phone != "+1 555 0200" || len(c.Phones) != 0 {
+		t.Fatalf("Bob: %+v", c)
+	}
+
+	r := e.Do("POST", "/v1/contacts/export", a, map[string]any{"query": map[string]any{"q": "ann@example.com"}}).Want(t, 200)
+	if !strings.Contains(string(r.Body), "Phone,Other phones,") || !strings.Contains(string(r.Body), "+1 555 0101; +1 555 0102") {
+		t.Fatalf("export:\n%s", r.Body)
+	}
+	// Its own headers map themselves, and importing it changes nothing.
+	e.Upload("/v1/contacts/import/upload", a, "people.csv", r.Body).Want(t, 201).JSON(t, &up)
+	if up.Suggested["other_phones"] != "Other phones" {
+		t.Fatalf("suggested for an export %v", up.Suggested)
+	}
+	if x := runImport(t, e, ws, a, string(r.Body), "overwrite", up.Suggested); x.Updated != 1 || x.Failed != 0 {
+		t.Fatalf("round trip %+v", x)
+	}
+	if c := get("ann@example.com"); c.Phone != "+1 555 0100" || !slices.Equal(c.Phones, []string{"+1 555 0101", "+1 555 0102"}) {
+		t.Fatalf("Ann after the round trip: %+v", c)
 	}
 }

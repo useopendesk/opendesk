@@ -163,8 +163,8 @@ A tool is offered only when the key, or the OAuth connection together with your 
 | `upload_attachment` | `tickets:write` | Uploads a file from an https URL (up to 25 MB) or as base64 (up to 6 MB) and returns its `attachment_id`, for `attachment_ids` on the three tools above. | Yes |
 | `search_contacts` | `contacts:read` | Finds contacts by name, email, phone or field value, or by company, label or `external_id`. | No |
 | `get_contact` | `contacts:read` | Reads a contact by id, email or `external_id`, with their latest tickets when the key also has `tickets:read`. | No |
-| `create_contact` | `contacts:write` | Creates a contact with email, name, phone, company, `external_id`, labels, notes and custom fields. | Yes |
-| `update_contact` | `contacts:write` | Changes only what you pass. Labels are added and removed by name, fields are merged. | Yes |
+| `create_contact` | `contacts:write` | Creates a contact with email, name, phone numbers, company, `external_id`, labels, notes and custom fields. | Yes |
+| `update_contact` | `contacts:write` | Changes only what you pass. Labels and extra phone numbers are added and removed one by one, fields are merged. | Yes |
 | `search_companies` | `contacts:read` | Finds companies by name, any of their domains or field value, or by label or `external_id`. | No |
 | `get_company` | `contacts:read` | Reads a company by id, `external_id`, any of its domains or name, with its people. | No |
 | `create_company` | `contacts:write` | Creates a company with name, domains, `external_id`, labels, notes and custom fields. | Yes |

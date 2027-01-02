@@ -229,9 +229,7 @@ struct ContactDetailView: View {
             DirectoryQuickAction(title: "Email", symbol: "envelope", enabled: contact.email != nil) {
                 if let email = contact.email { DirectoryActions.open("mailto:" + email) }
             }
-            DirectoryQuickAction(title: "Call", symbol: "phone", enabled: DirectoryActions.telURL(contact.phone) != nil) {
-                if let tel = DirectoryActions.telURL(contact.phone) { DirectoryActions.open(tel) }
-            }
+            DirectoryCallAction(phones: contact.allPhones)
             DirectoryQuickAction(title: "Copy email", symbol: "doc.on.doc", enabled: contact.email != nil) {
                 if let email = contact.email { DirectoryActions.copy(email, what: "Email", toasts: env.toasts) }
             }
@@ -271,12 +269,7 @@ struct ContactDetailView: View {
                 }
                 .contextMenu { if let email = contact.email { copyButton(email, what: "Email") } }
                 Hairline(inset: 46)
-                DirectoryInfoRow(label: "Phone", symbol: "phone", action: DirectoryActions.telURL(contact.phone).map { tel in { DirectoryActions.open(tel) } }) {
-                    if contact.phone.isEmpty { DirectoryNone() } else {
-                        Text(contact.phone).font(ODFont.sans(14.5)).monospacedDigit().foregroundStyle(Theme.fg).lineLimit(1)
-                    }
-                }
-                .contextMenu { if !contact.phone.isEmpty { copyButton(contact.phone, what: "Phone number") } }
+                phones(contact)
                 Hairline(inset: 46)
                 DirectoryInfoRow(
                     label: "Company",
@@ -307,6 +300,25 @@ struct ContactDetailView: View {
                     Text(contact.createdAt.formatted(date: .long, time: .omitted)).font(ODFont.sans(14.5)).foregroundStyle(Theme.fg2).lineLimit(1)
                 }
             }
+        }
+    }
+
+    /// Every number on a row of its own, under one label. A tap calls it.
+    @ViewBuilder
+    private func phones(_ contact: Contact) -> some View {
+        let phones = contact.allPhones
+        if phones.isEmpty {
+            DirectoryInfoRow(label: "Phone", symbol: "phone") { DirectoryNone() }
+        }
+        ForEach(Array(phones.enumerated()), id: \.element) { index, phone in
+            if index > 0 { Hairline(inset: 142) }
+            DirectoryInfoRow(
+                label: "Phone", symbol: "phone", continues: index > 0,
+                action: DirectoryActions.telURL(phone).map { tel in { DirectoryActions.open(tel) } }
+            ) {
+                Text(phone).font(ODFont.sans(14.5)).monospacedDigit().foregroundStyle(Theme.fg).lineLimit(1)
+            }
+            .contextMenu { copyButton(phone, what: "Phone number") }
         }
     }
 

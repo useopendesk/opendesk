@@ -678,7 +678,7 @@ extension DemoBackend {
                 tool("reply_to_ticket", "Reply to a ticket", "Sends a reply to the customer from the ticket's mailbox. Drafts first when asked to.", ["tickets:write"], readOnly: false),
                 tool("add_note", "Add an internal note", "Adds a note only the team sees. Mentions notify teammates.", ["tickets:write"], readOnly: false),
                 tool("update_ticket", "Update a ticket", "Changes status, priority, assignee, team or labels.", ["tickets:write"], readOnly: false),
-                tool("search_contacts", "Search contacts", "Finds contacts by name, email or company.", ["contacts:read"], readOnly: true),
+                tool("search_contacts", "Search contacts", "Finds contacts by name, email, phone or company.", ["contacts:read"], readOnly: true),
                 tool("search_articles", "Search help articles", "Searches the knowledge base, published and drafts. Returns titles and excerpts.", ["kb:read"], readOnly: true),
                 tool("draft_article", "Draft a help article", "Writes a draft article in a collection. It is never published by the tool.", ["kb:write"], readOnly: false),
                 tool("search_wiki", "Search the wiki", "Searches the team's internal wiki pages.", ["wiki:read"], readOnly: true),

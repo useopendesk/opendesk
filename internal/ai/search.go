@@ -140,12 +140,17 @@ func (s *Service) Search(ctx context.Context, p *auth.Principal, q string) (*AIS
 			WHERE 1 - dist >= $6 `+filter+` ORDER BY dist LIMIT $7`, wid, kind, qvec, s.embedder.Model(), dims, minSimRank, candidates)
 		return collectIDs(rows, err)
 	}
-	aq := domain.AddressQuery(q)
+	aq, phone := domain.AddressQuery(q), domain.PhoneQuery(q)
 	if allowed(auth.ScopeTicketsRead) && tsq != "" {
 		// A ticket's own words, its messages' and its customer's (name, email, phone).
 		match := `t.search @@ ` + tsq + `
 			OR t.id IN (SELECT m.ticket_id FROM messages m WHERE m.workspace_id = $1 AND m.deleted_at IS NULL AND m.search @@ ` + tsq + `)
 			OR t.contact_id IN (SELECT c.id FROM contacts c WHERE c.workspace_id = $1 AND c.search @@ ` + tsq + `)`
+		targs := []any{wid, args[0], args[1]}
+		if phone != "" {
+			targs = append(targs, phone)
+			match += ` OR t.contact_id IN (` + domain.PhoneContactsSQL("$1", "$4") + `)`
+		}
 		// One address-like word: the tickets of that address, by their customer's addresses and
 		// their messages' from, to and cc, newest first.
 		var byAddress []uuid.UUID
@@ -159,7 +164,7 @@ func (s *Service) Search(ctx context.Context, p *auth.Principal, q string) (*AIS
 		}
 		fts, err := collectIDs(pool.Query(ctx, `SELECT t.id FROM tickets t WHERE t.workspace_id = $1 AND t.deleted_at IS NULL AND NOT t.spam
 			AND (`+match+`)
-			ORDER BY ts_rank(t.search, `+tsq+`) DESC, t.last_message_at DESC LIMIT `+strconv.Itoa(candidates), wid, args[0], args[1]))
+			ORDER BY ts_rank(t.search, `+tsq+`) DESC, t.last_message_at DESC LIMIT `+strconv.Itoa(candidates), targs...))
 		if err != nil {
 			return nil, err
 		}
@@ -238,6 +243,10 @@ func (s *Service) Search(ctx context.Context, p *auth.Principal, q string) (*AIS
 		if aq != "" {
 			cargs = append(cargs, aq)
 			cond += ` OR ` + domain.ContactAddressSQL("ct", "$"+strconv.Itoa(len(cargs)))
+		}
+		if phone != "" {
+			cargs = append(cargs, phone)
+			cond += ` OR ct.id IN (` + domain.PhoneContactsSQL("$1", "$"+strconv.Itoa(len(cargs))) + `)`
 		}
 		rows, err := pool.Query(ctx, domain.ContactSelect+` WHERE ct.workspace_id = $1 AND (`+cond+`) ORDER BY ct.updated_at DESC, ct.id LIMIT 5`, cargs...)
 		if err != nil {

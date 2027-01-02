@@ -12,7 +12,7 @@
   "createContact": "Vytvořit kontakt",
   "newCompany": "Nová firma",
   "createCompany": "Vytvořit firmu",
-  "searchPeople": "Hledat jméno, e-mail nebo firmu",
+  "searchPeople": "Hledat jméno, e-mail, telefon nebo firmu",
   "searchCompanies": "Hledat firmy nebo domény",
   "filteredBy": "Filtrováno podle",
   "clearCompany": "Zrušit filtr firmy",
@@ -92,6 +92,17 @@
     "primaryTitle": "Nastavit tuto adresu jako hlavní?",
     "primaryBody": "Adresa {{email}} se stane e-mailem kontaktu a {{old}} zůstane jako další adresa. Pro přihlášení do zákaznického portálu se pak používá {{email}}."
   },
+  "phones": {
+    "label": "Telefonní čísla",
+    "hint": "Hovory a zprávy WhatsApp z kteréhokoli z těchto čísel se přiřadí k tomuto kontaktu.",
+    "add": "Přidat číslo",
+    "primary": "Hlavní",
+    "makePrimary": "Nastavit jako hlavní",
+    "remove": "Odebrat",
+    "removeLabel": "Odebrat {{phone}}",
+    "others": "Další čísla",
+    "alsoOn": "Má ho také {{name}}. Hovory se přiřadí ke kontaktu, který byl upraven naposledy."
+  },
   "domains": {
     "label": "Domény",
     "hint": "Nové kontakty s e-mailovou adresou v některé z těchto domén se přiřadí k firmě. Návštěvníci chatu ne, protože v chatu může kdokoli zadat jakoukoli adresu.",
@@ -104,7 +115,7 @@
   },
   "merge": {
     "title": "Sloučit kontakt {{name}} s jiným kontaktem",
-    "description": "Vyberte kontakt, který zůstane zachován. Kontakt {{name}} se odstraní a jeho tikety, zprávy a e-mailové adresy se přesunou k vybranému kontaktu.",
+    "description": "Vyberte kontakt, který zůstane zachován. Kontakt {{name}} se odstraní a jeho tikety, zprávy, e-mailové adresy a telefonní čísla se přesunou k vybranému kontaktu.",
     "search": "Hledat kontakty",
     "merge": "Sloučit",
     "into": "Sloučit do kontaktu {{name}}",
@@ -117,7 +128,7 @@
     "title": "Zatím žádné kontakty",
     "description": "Kontakty vznikají, když vám zákazníci napíšou e-mail nebo zprávu v chatu. Můžete je také přidat ručně.",
     "noMatch": "Žádné odpovídající kontakty",
-    "noMatchHint": "Zkuste jiné jméno, e-mail nebo firmu.",
+    "noMatchHint": "Zkuste jiné jméno, e-mail, telefon nebo firmu.",
     "companiesTitle": "Zatím žádné firmy",
     "companiesDescription": "Seskupte kontakty podle organizace, pro kterou pracují.",
     "noCompanyMatch": "Žádné odpovídající firmy",

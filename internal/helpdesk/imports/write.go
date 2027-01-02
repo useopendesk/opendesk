@@ -1216,7 +1216,7 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 	var id uuid.UUID
 	var created bool
 	if email != "" {
-		if id, created, err = domain.ImportContactByEmail(ctx, tx, w.x.WorkspaceID, email, name, p.Phone, company); err != nil {
+		if id, created, err = domain.ImportContactByEmail(ctx, tx, w.x.WorkspaceID, email, name, company); err != nil {
 			return nil, err
 		}
 	} else {
@@ -1224,10 +1224,13 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 			name = "Customer"
 		}
 		id, created = ids.New(), true
-		if _, err := tx.Exec(ctx, `INSERT INTO contacts (id, workspace_id, name, phone) VALUES ($1, $2, $3, $4)`,
-			id, w.x.WorkspaceID, name, hd.Truncate(strings.TrimSpace(p.Phone), 40)); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO contacts (id, workspace_id, name) VALUES ($1, $2, $3)`,
+			id, w.x.WorkspaceID, name); err != nil {
 			return nil, err
 		}
+	}
+	if err := domain.ImportContactPhones(ctx, tx, w.x.WorkspaceID, id, p.Phone, p.Mobile); err != nil {
+		return nil, err
 	}
 	if company != nil {
 		if _, err := tx.Exec(ctx, `UPDATE contacts SET company_id = $3 WHERE workspace_id = $1 AND id = $2 AND company_id IS NULL`,

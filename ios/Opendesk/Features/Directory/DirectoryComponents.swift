@@ -197,6 +197,8 @@ extension DirectorySectionHeader where Trailing == EmptyView {
 struct DirectoryInfoRow<Value: View>: View {
     let label: String
     var symbol: String?
+    /// One more value of the row above: its label is said once.
+    var continues = false
     var action: (() -> Void)?
     var showsChevron = false
     @ViewBuilder var value: () -> Value
@@ -217,12 +219,14 @@ struct DirectoryInfoRow<Value: View>: View {
                     .font(.system(size: 13.5))
                     .foregroundStyle(Theme.fg3)
                     .frame(width: 20)
+                    .opacity(continues ? 0 : 1)
             }
             Text(label)
                 .font(ODFont.sans(14))
                 .foregroundStyle(Theme.fg3)
                 .lineLimit(1)
                 .frame(width: symbol == nil ? 112 : 96, alignment: .leading)
+                .opacity(continues ? 0 : 1)
             value()
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showsChevron { Chevron() }
@@ -250,25 +254,61 @@ struct DirectoryQuickAction: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(enabled ? Theme.fg : Theme.fg4)
-                    .frame(height: 20)
-                Text(title)
-                    .font(ODFont.sans(11.5, weight: .medium))
-                    .foregroundStyle(enabled ? Theme.fg2 : Theme.fg4)
-                    .lineLimit(1)
+        Button(action: action) { DirectoryQuickActionLabel(title: title, symbol: symbol, enabled: enabled) }
+            .buttonStyle(TapScaleStyle(scale: 0.95))
+            .disabled(!enabled)
+    }
+}
+
+/// Calls a contact: at once with one number, after picking one with several.
+struct DirectoryCallAction: View {
+    let phones: [String]
+
+    var body: some View {
+        let numbers = DirectoryActions.dialable(phones)
+        if numbers.count > 1 {
+            Menu { DirectoryCallButtons(numbers: numbers) } label: { DirectoryQuickActionLabel(title: "Call", symbol: "phone") }
+                .buttonStyle(TapScaleStyle(scale: 0.95))
+        } else {
+            DirectoryQuickAction(title: "Call", symbol: "phone", enabled: !numbers.isEmpty) {
+                if let number = numbers.first { DirectoryActions.call(number) }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 62)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(TapScaleStyle(scale: 0.95))
-        .disabled(!enabled)
+    }
+}
+
+/// A menu's buttons, one a number.
+struct DirectoryCallButtons: View {
+    let numbers: [String]
+
+    var body: some View {
+        ForEach(numbers, id: \.self) { number in
+            Button(number) { DirectoryActions.call(number) }
+        }
+    }
+}
+
+private struct DirectoryQuickActionLabel: View {
+    let title: String
+    let symbol: String
+    var enabled = true
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(enabled ? Theme.fg : Theme.fg4)
+                .frame(height: 20)
+            Text(title)
+                .font(ODFont.sans(11.5, weight: .medium))
+                .foregroundStyle(enabled ? Theme.fg2 : Theme.fg4)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 62)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+        .contentShape(Rectangle())
     }
 }
 
@@ -421,6 +461,15 @@ enum DirectoryActions {
         }
         guard (3 ... 15).contains(digits.count) else { return nil }
         return "tel:" + (plus ? "+" : "") + digits
+    }
+
+    /// The numbers that can be called, in their order.
+    static func dialable(_ phones: [String]) -> [String] {
+        phones.filter { telURL($0) != nil }
+    }
+
+    static func call(_ phone: String) {
+        if let tel = telURL(phone) { open(tel) }
     }
 
     /// The website of a domain as a link (`https://domain`).

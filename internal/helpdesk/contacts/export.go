@@ -39,7 +39,7 @@ type contactExportOut struct {
 
 // exportColumns are the fixed columns of an export, in order. An import reads the same
 // headers back, so an export can be edited and imported again.
-var exportColumns = []string{"Name", "Email", "Other emails", "Phone", "Company", "External ID", "Notes", "Labels", "Blocked", "Created"}
+var exportColumns = []string{"Name", "Email", "Other emails", "Phone", "Other phones", "Company", "External ID", "Notes", "Labels", "Blocked", "Created"}
 
 // csvFormulaStarts are the first characters that make a spreadsheet run a cell as a formula.
 const csvFormulaStarts = "=+-@\t\r"
@@ -118,7 +118,7 @@ func writeContactsCSV(list []domain.Contact, defs domain.FieldDefs) []byte {
 		for _, t := range c.Tags {
 			tags = append(tags, t.Name)
 		}
-		rec := []string{c.Name, email, strings.Join(c.Emails, "; "), c.Phone, company, ext, c.Notes,
+		rec := []string{c.Name, email, strings.Join(c.Emails, "; "), c.Phone, strings.Join(c.Phones, "; "), company, ext, c.Notes,
 			strings.Join(tags, "; "), strconv.FormatBool(c.Blocked), c.CreatedAt.UTC().Format(time.RFC3339)}
 		for _, k := range keys {
 			rec = append(rec, fieldText(c.Fields[k]))

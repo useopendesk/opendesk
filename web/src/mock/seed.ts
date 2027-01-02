@@ -798,6 +798,7 @@ function seedMargin(): WsData {
       emails: i === 0 && company ? [`${local}@gmail.com`] : [],
       name,
       phone: chance(0.4) ? `+49 30 ${int(1000000, 9999999)}` : "",
+      phones: [],
       // Roughly a third have a picture: the verified chat widget's for most, an agent's upload for
       // some. Gravatar pictures is off in this workspace, so none come from Gravatar.
       avatar_url: i % 3 === 0 ? portrait(email) : null,
@@ -814,6 +815,11 @@ function seedMargin(): WsData {
       updated_at: ago(int(1, 20) * DAY),
     };
   });
+  // Dana answers on several numbers; Kofi and Marcus share their office's line.
+  const [dana, kofi, marcus] = ws.contacts as [Contact, Contact, Contact];
+  Object.assign(dana, { phone: "+1 415 555 0142", phones: ["+1 415 555 0100", "+44 20 7946 0958"] });
+  Object.assign(kofi, { phone: "+233 30 555 0117", phones: ["+1 628 555 0160"] });
+  Object.assign(marcus, { phone: "+1 628 555 0160" });
 
   const mention = (html: string) => html.replace(/@@(\w+)/g, (_m, k: string) => uid(k as TeamKey));
 
@@ -1088,6 +1094,7 @@ function seedMargin(): WsData {
       id: uuid(),
       email: "billing@margin.app",
       emails: [],
+      phones: [],
       name: "Margin Billing",
       phone: "",
       avatar_url: null,
@@ -1686,6 +1693,7 @@ function seedLumen(): WsData {
     id: uuid(),
     email: `${name.split(" ")[0].toLowerCase()}@example.com`,
     emails: [],
+    phones: [],
     name,
     phone: "",
     avatar_url: null,
@@ -1792,6 +1800,7 @@ function seedHarbor(): WsData {
     id: uuid(),
     email: `${name.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}@example.com`,
     emails: [],
+    phones: [],
     name,
     phone: "",
     avatar_url: null,
@@ -1857,6 +1866,7 @@ function seedPressroom(): WsData {
     id: uuid(),
     email: `${name.split(" ")[0].toLowerCase()}@newsroom.example`,
     emails: [],
+    phones: [],
     name,
     phone: "",
     avatar_url: null,

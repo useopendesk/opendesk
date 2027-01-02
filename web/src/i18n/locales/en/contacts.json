@@ -12,7 +12,7 @@
   "createContact": "Create contact",
   "newCompany": "New company",
   "createCompany": "Create company",
-  "searchPeople": "Search name, email or company",
+  "searchPeople": "Search name, email, phone or company",
   "searchCompanies": "Search companies or domains",
   "filteredBy": "Filtered by",
   "clearCompany": "Clear company filter",
@@ -88,6 +88,17 @@
     "primaryTitle": "Make this the primary address?",
     "primaryBody": "{{email}} becomes the contact’s email, and {{old}} stays as another address. Signing in to the customer portal then uses {{email}}."
   },
+  "phones": {
+    "label": "Phone numbers",
+    "hint": "Calls and WhatsApp messages from any of these numbers go to this contact.",
+    "add": "Add number",
+    "primary": "Primary",
+    "makePrimary": "Make primary",
+    "remove": "Remove",
+    "removeLabel": "Remove {{phone}}",
+    "others": "Other numbers",
+    "alsoOn": "Also on {{name}}. Calls from it go to whoever was updated last."
+  },
   "domains": {
     "label": "Domains",
     "hint": "New contacts with an email address at one of these domains join the company. Chat visitors don’t, because anyone can type any address in a chat.",
@@ -100,7 +111,7 @@
   },
   "merge": {
     "title": "Merge {{name}} into another contact",
-    "description": "Pick the contact that stays. {{name}} is removed, and their tickets, messages and email addresses move to the one you pick.",
+    "description": "Pick the contact that stays. {{name}} is removed, and their tickets, messages, email addresses and phone numbers move to the one you pick.",
     "search": "Search contacts",
     "merge": "Merge",
     "into": "Merge into {{name}}",
@@ -113,7 +124,7 @@
     "title": "No contacts yet",
     "description": "Contacts are created when customers email or chat with you. You can also add one yourself.",
     "noMatch": "No contacts match",
-    "noMatchHint": "Try a different name, email or company.",
+    "noMatchHint": "Try a different name, email, phone number or company.",
     "companiesTitle": "No companies yet",
     "companiesDescription": "Group contacts by the organisation they work for.",
     "noCompanyMatch": "No companies match",
@@ -385,6 +396,10 @@
         "label": "Phone",
         "hint": "At most 50 characters"
       },
+      "other_phones": {
+        "label": "Other phones",
+        "hint": "Separated by commas, semicolons or bars"
+      },
       "company": {
         "label": "Company",
         "hint": "By name; new ones are created"
@@ -410,7 +425,7 @@
     "fill": "Fill in what's empty",
     "overwrite": "Update with the file",
     "skipHint": "Their details stay as they are.",
-    "fillHint": "Only empty fields are set; labels are added.",
+    "fillHint": "Only empty fields are set; labels and other phones are added.",
     "overwriteHint": "Every value in the file replaces theirs; empty cells change nothing.",
     "problem": {
       "identity": "Pick a column for the name or the email.",

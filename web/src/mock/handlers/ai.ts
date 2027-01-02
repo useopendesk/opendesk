@@ -6,6 +6,7 @@ import type { AIConfig, AIModels, AISettings, AssistantAutoTool, DecisionEngine,
 import { ASSISTANT_AUTO_TOOLS } from "@/lib/api/types";
 import { db, userRef, type WsData } from "../db";
 import { addressHit, addressMatch, addressQuery, contactAddresses } from "../tickets";
+import { phoneMatches } from "../contactPhones";
 import { canSeeTicket } from "../teams";
 import { configCosts, effectiveModels, offeredModels, offersModel, reserve, spend } from "../aiBalance";
 import { aiKeyOf, decisionsOnOwnKey } from "../aiKey";
@@ -163,7 +164,7 @@ export function semanticSearch(ws: WsData, query: string): SearchResults {
   const tickets = [...byAddress, ...related].slice(0, 6);
   const lower = query.toLowerCase();
   const contacts = ws.contacts
-    .filter((c) => [c.name, ...contactAddresses(ws, c.id)].join(" ").toLowerCase().includes(lower) || (!!addressQuery(query) && contactAddresses(ws, c.id).some((a) => addressHit(a, query))))
+    .filter((c) => [c.name, ...contactAddresses(ws, c.id)].join(" ").toLowerCase().includes(lower) || (!!addressQuery(query) && contactAddresses(ws, c.id).some((a) => addressHit(a, query))) || phoneMatches(c, query))
     .slice(0, 5);
   const articles = ws.articles
     .map((a) => ({ a, s: score(query, a.title, `${a.excerpt} ${stripHtml(a.body_html)}`) }))

@@ -313,17 +313,17 @@ struct TicketDetailsSheet: View {
                             Hairline(inset: 14)
                             fact("building.2", company.name, detail: company.domain.isEmpty ? nil : company.domain)
                         }
-                        if !full.phone.isEmpty {
+                        ForEach(full.allPhones, id: \.self) { phone in
                             Hairline(inset: 14)
                             // A number that can be dialled calls through the default calling app.
-                            if let tel = DirectoryActions.telURL(full.phone) {
+                            if let tel = DirectoryActions.telURL(phone) {
                                 Button { DirectoryActions.open(tel) } label: {
-                                    fact("phone", full.phone, action: true)
+                                    fact("phone", phone, action: true)
                                 }
                                 .buttonStyle(RowPressStyle())
-                                .accessibilityLabel("Call \(full.phone)")
+                                .accessibilityLabel("Call \(phone)")
                             } else {
-                                fact("phone", full.phone)
+                                fact("phone", phone)
                             }
                         }
                         if !full.tags.isEmpty {

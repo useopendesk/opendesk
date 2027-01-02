@@ -367,6 +367,7 @@ func TestTickets(t *testing.T) {
 	tk(5)["source"] = 10
 	tk(6)["spam"] = true
 	tk(7)["deleted"] = true
+	tk(8)["requester"] = map[string]any{"id": 10, "name": "Two Numbers", "phone": "+1 555 0100", "mobile": "+1 555 0101"}
 	for _, id := range []int{1, 2, 3, 120} {
 		tk(id)["company_id"] = 77
 	}
@@ -419,6 +420,9 @@ func TestTickets(t *testing.T) {
 	r := two.Requester
 	if r == nil || *r != (source.Person{ID: "9", Name: "Wile E", Email: "wile@acme-corp.test", Phone: "+1 555", Company: "Globex", Domain: "globex.test"}) {
 		t.Errorf("requester %+v", r)
+	}
+	if r := ids["8"].Requester; r.Phone != "+1 555 0100" || r.Mobile != "+1 555 0101" {
+		t.Errorf("numbers of requester 8 %+v", r)
 	}
 	if ids["8"].Requester.Company != "" || ids["9"].Requester.Company != "" {
 		t.Errorf("company on 8 or 9")

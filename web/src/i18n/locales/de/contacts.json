@@ -12,7 +12,7 @@
   "createContact": "Kontakt erstellen",
   "newCompany": "Neues Unternehmen",
   "createCompany": "Unternehmen erstellen",
-  "searchPeople": "Name, E-Mail oder Unternehmen suchen",
+  "searchPeople": "Name, E-Mail, Telefon oder Unternehmen suchen",
   "searchCompanies": "Unternehmen oder Domains suchen",
   "filteredBy": "Gefiltert nach",
   "clearCompany": "Unternehmensfilter entfernen",
@@ -88,6 +88,17 @@
     "primaryTitle": "Als Hauptadresse festlegen?",
     "primaryBody": "{{email}} wird zur E-Mail-Adresse des Kontakts, {{old}} bleibt als weitere Adresse erhalten. Die Anmeldung im Kundenportal läuft dann über {{email}}."
   },
+  "phones": {
+    "label": "Telefonnummern",
+    "hint": "Anrufe und WhatsApp-Nachrichten von jeder dieser Nummern werden diesem Kontakt zugeordnet.",
+    "add": "Nummer hinzufügen",
+    "primary": "Hauptnummer",
+    "makePrimary": "Zur Hauptnummer machen",
+    "remove": "Entfernen",
+    "removeLabel": "{{phone}} entfernen",
+    "others": "Weitere Nummern",
+    "alsoOn": "Auch bei {{name}}. Anrufe gehen an den zuletzt geänderten Kontakt."
+  },
   "domains": {
     "label": "Domains",
     "hint": "Neue Kontakte mit einer E-Mail-Adresse einer dieser Domains werden dem Unternehmen zugeordnet. Chat-Besucher nicht, denn im Chat kann jeder eine beliebige Adresse angeben.",
@@ -100,7 +111,7 @@
   },
   "merge": {
     "title": "{{name}} mit einem anderen Kontakt zusammenführen",
-    "description": "Wähle den Kontakt, der bleibt. {{name}} wird entfernt, und Tickets, Nachrichten und E-Mail-Adressen wandern zum gewählten Kontakt.",
+    "description": "Wähle den Kontakt, der bleibt. {{name}} wird entfernt, und Tickets, Nachrichten, E-Mail-Adressen und Telefonnummern wandern zum gewählten Kontakt.",
     "search": "Kontakte suchen",
     "merge": "Zusammenführen",
     "into": "Mit {{name}} zusammenführen",
@@ -113,7 +124,7 @@
     "title": "Noch keine Kontakte",
     "description": "Kontakte entstehen, wenn Kunden dir schreiben oder mit dir chatten. Du kannst auch selbst einen hinzufügen.",
     "noMatch": "Keine passenden Kontakte",
-    "noMatchHint": "Versuch einen anderen Namen, eine andere E-Mail oder ein anderes Unternehmen.",
+    "noMatchHint": "Versuch einen anderen Namen, eine andere E-Mail, eine andere Telefonnummer oder ein anderes Unternehmen.",
     "companiesTitle": "Noch keine Unternehmen",
     "companiesDescription": "Gruppiere Kontakte nach der Organisation, für die sie arbeiten.",
     "noCompanyMatch": "Keine passenden Unternehmen",
@@ -385,6 +396,10 @@
         "label": "Telefon",
         "hint": "Höchstens 50 Zeichen"
       },
+      "other_phones": {
+        "label": "Weitere Telefonnummern",
+        "hint": "Durch Komma, Semikolon oder Strich getrennt"
+      },
       "company": {
         "label": "Firma",
         "hint": "Nach Name; neue werden angelegt"
@@ -410,7 +425,7 @@
     "fill": "Leeres auffüllen",
     "overwrite": "Mit der Datei aktualisieren",
     "skipHint": "Ihre Angaben bleiben, wie sie sind.",
-    "fillHint": "Nur leere Felder werden gesetzt; Labels werden hinzugefügt.",
+    "fillHint": "Nur leere Felder werden gesetzt; Labels und weitere Telefonnummern werden hinzugefügt.",
     "overwriteHint": "Jeder Wert aus der Datei ersetzt den bisherigen; leere Zellen ändern nichts.",
     "problem": {
       "identity": "Wähle eine Spalte für den Namen oder die E-Mail.",

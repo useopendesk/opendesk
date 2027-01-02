@@ -46,9 +46,10 @@ export function CompanyGlyph({ name, src, size = "md" }: { name: string; src?: s
 }
 
 /** Label / value pair in a drawer's detail list. */
-export function Detail({ label, children, mono }: { label: ReactNode; children: ReactNode; mono?: boolean }) {
+/** `list`: the value is several lines, and the label sits beside the first. */
+export function Detail({ label, children, mono, list }: { label: ReactNode; children: ReactNode; mono?: boolean; list?: boolean }) {
   return (
-    <div className="grid min-h-9 grid-cols-[132px_minmax(0,1fr)] items-center gap-3 py-1.5">
+    <div className={`grid min-h-9 grid-cols-[132px_minmax(0,1fr)] gap-3 py-1.5 ${list ? "items-baseline" : "items-center"}`}>
       <dt className="truncate text-[12.5px] text-fg-3">{label}</dt>
       <dd className={mono ? "mono min-w-0 truncate text-xs text-fg" : "min-w-0 text-[13px] text-fg"}>{children}</dd>
     </div>

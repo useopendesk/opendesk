@@ -33,6 +33,7 @@ type Person struct {
 	Email   string
 	Name    string
 	Phone   string
+	Mobile  string // a second number, when the source keeps one beside Phone
 	Company string // company or organization name
 	Domain  string // the company's domain, when the source has one
 }

@@ -12,7 +12,7 @@
   "createContact": "创建联系人",
   "newCompany": "新建公司",
   "createCompany": "创建公司",
-  "searchPeople": "搜索姓名、邮箱或公司",
+  "searchPeople": "搜索姓名、邮箱、电话或公司",
   "searchCompanies": "搜索公司或域名",
   "filteredBy": "筛选条件",
   "clearCompany": "清除公司筛选",
@@ -86,6 +86,17 @@
     "primaryTitle": "设为主地址？",
     "primaryBody": "{{email}} 将成为该联系人的邮箱，{{old}} 保留为其他地址。之后登录客户门户将使用 {{email}}。"
   },
+  "phones": {
+    "label": "电话号码",
+    "hint": "来自这些号码的来电和 WhatsApp 消息都会归到该联系人。",
+    "add": "添加号码",
+    "primary": "主号码",
+    "makePrimary": "设为主号码",
+    "remove": "移除",
+    "removeLabel": "移除 {{phone}}",
+    "others": "其他号码",
+    "alsoOn": "同样属于 {{name}}。来电会归到最近更新的联系人。"
+  },
   "domains": {
     "label": "域名",
     "hint": "使用这些域名邮箱地址的新联系人会归入该公司。聊天访客除外，因为任何人都可以在聊天中输入任意地址。",
@@ -98,7 +109,7 @@
   },
   "merge": {
     "title": "把 {{name}} 合并到其他联系人",
-    "description": "选择要保留的联系人。{{name}} 将被移除，其工单、消息和邮箱地址会移到你选中的联系人。",
+    "description": "选择要保留的联系人。{{name}} 将被移除，其工单、消息、邮箱地址和电话号码会移到你选中的联系人。",
     "search": "搜索联系人",
     "merge": "合并",
     "into": "合并到 {{name}}",
@@ -111,7 +122,7 @@
     "title": "还没有联系人",
     "description": "客户给你发邮件或聊天时会自动创建联系人。你也可以手动添加。",
     "noMatch": "没有匹配的联系人",
-    "noMatchHint": "试试其他姓名、邮箱或公司。",
+    "noMatchHint": "试试其他姓名、邮箱、电话或公司。",
     "companiesTitle": "还没有公司",
     "companiesDescription": "按联系人所在的公司分组。",
     "noCompanyMatch": "没有匹配的公司",

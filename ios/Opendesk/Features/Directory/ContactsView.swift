@@ -26,7 +26,7 @@ struct ContactsListView: View {
                 title: "Contacts",
                 subtitle: subtitle,
                 query: $query,
-                searchPrompt: "Search name, email or company",
+                searchPrompt: "Name, email, phone or company",
                 searchFocused: $searchFocused,
                 menuLabel: "Folders and views",
                 onMenu: { showScopes = true }
@@ -205,8 +205,11 @@ struct ContactsListView: View {
                 Button { DirectoryActions.open("mailto:" + email) } label: { Label("Send email", systemImage: "envelope") }
                 Button { DirectoryActions.copy(email, what: "Email", toasts: env.toasts) } label: { Label("Copy email", systemImage: "doc.on.doc") }
             }
-            if let tel = DirectoryActions.telURL(contact.phone) {
-                Button { DirectoryActions.open(tel) } label: { Label("Call", systemImage: "phone") }
+            let numbers = DirectoryActions.dialable(contact.allPhones)
+            if numbers.count > 1 {
+                Menu { DirectoryCallButtons(numbers: numbers) } label: { Label("Call", systemImage: "phone") }
+            } else if let number = numbers.first {
+                Button { DirectoryActions.call(number) } label: { Label("Call", systemImage: "phone") }
             }
             if let company = contact.company {
                 Button { env.router.pick(.company(company.id)) } label: { Label("Open \(company.name)", systemImage: "building.2") }
@@ -227,7 +230,7 @@ struct ContactsListView: View {
     @ViewBuilder
     private var emptyState: some View {
         if !store.search.isEmpty {
-            EmptyState(symbol: "magnifyingglass", title: "No results for \u{201C}\(store.search)\u{201D}", message: "Check the spelling or search by email or company.")
+            EmptyState(symbol: "magnifyingglass", title: "No results for \u{201C}\(store.search)\u{201D}", message: "Check the spelling or search by email, phone or company.")
         } else if store.tag != nil || store.company != nil {
             EmptyState(symbol: "line.3.horizontal.decrease", title: "No contacts match", message: "Try removing a filter.", actionTitle: "Clear filters") {
                 store.tag = nil

@@ -33,16 +33,9 @@ func UpsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, 
 }
 
 // ImportContactByEmail is UpsertContactByEmail for imported history: a new contact is
-// not announced (contracts/imports.md) and belongs to company when the source names one, and a
-// phone is filled in when it has none.
-func ImportContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name, phone string, company *uuid.UUID) (uuid.UUID, bool, error) {
-	id, created, err := upsertContactByEmail(ctx, tx, wid, email, name, company, false)
-	if err != nil || strings.TrimSpace(phone) == "" {
-		return id, created, err
-	}
-	_, err = tx.Exec(ctx, `UPDATE contacts SET phone = $3 WHERE workspace_id = $1 AND id = $2 AND phone = ''`,
-		wid, id, truncateRunes(strings.TrimSpace(phone), 40))
-	return id, created, err
+// not announced (contracts/imports.md) and belongs to company when the source names one.
+func ImportContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name string, company *uuid.UUID) (uuid.UUID, bool, error) {
+	return upsertContactByEmail(ctx, tx, wid, email, name, company, false)
 }
 
 func upsertContactByEmail(ctx context.Context, tx pgx.Tx, wid uuid.UUID, email, name string, company *uuid.UUID, announce bool) (uuid.UUID, bool, error) {
@@ -104,10 +97,11 @@ type PhoneContact struct {
 	Blocked bool
 }
 
-// ContactByPhone finds the contact a phone number belongs to, or creates one named name
-// (else the number), and announces it (contracts/phone.md "Contacts"). number is E.164
-// ("+3247...") or national digits; contacts match on the number's digits, written with or
-// without a 00 prefix. Callers of one number are serialized for the transaction, so two
+// ContactByPhone finds the contact a phone number belongs to, as its primary or an extra one,
+// or creates one named name (else the number), and announces it (contracts/phone.md
+// "Contacts"). number is E.164 ("+3247...") or national digits; contacts match on the number's
+// digits, written with or without a 00 prefix. Of several contacts that share it, the one
+// updated last is taken. Callers of one number are serialized for the transaction, so two
 // calls from a new number make one contact.
 func ContactByPhone(ctx context.Context, tx pgx.Tx, wid uuid.UUID, number, name string) (PhoneContact, error) {
 	digits := strings.TrimPrefix(number, "+")
@@ -118,9 +112,11 @@ func ContactByPhone(ctx context.Context, tx pgx.Tx, wid uuid.UUID, number, name 
 		return PhoneContact{}, err
 	}
 	var found PhoneContact
-	err := tx.QueryRow(ctx, `SELECT id, blocked FROM contacts WHERE workspace_id = $1 AND phone <> ''
-		AND `+PhoneDigitsSQL+` = ANY($2) ORDER BY updated_at DESC, id LIMIT 1`,
-		wid, []string{digits, "00" + digits}).Scan(&found.ID, &found.Blocked)
+	err := tx.QueryRow(ctx, `SELECT id, blocked FROM contacts WHERE id IN (
+			SELECT id FROM contacts WHERE workspace_id = $1 AND phone <> '' AND `+PhoneDigitsSQL+` = ANY($2)
+			UNION ALL SELECT contact_id FROM contact_phones WHERE workspace_id = $1 AND number_key = $3)
+		ORDER BY updated_at DESC, id LIMIT 1`,
+		wid, []string{digits, "00" + digits}, digits).Scan(&found.ID, &found.Blocked)
 	if err == nil {
 		return found, nil
 	}

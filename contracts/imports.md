@@ -233,7 +233,8 @@ the encoding, a line that cannot be read, more than 500,000 rows, no rows under 
   `attachments.imported` and count against the workspace's limit while they are kept. Article HTML is
   sanitized as it is; its images stay where the source hosts them.
 - Requesters become contacts, found by email (an existing contact is matched and only gets a name
-  or phone it lacks) or created with their name and phone; companies are found by any of their domains or by name,
+  or the phone numbers it lacks) or created with their name and phone numbers (Freshdesk's phone and mobile both
+  come along, contracts/api.md "Contact phones"); companies are found by any of their domains or by name,
   or created, without a domain when it is a public email provider's. A new contact whose source names no
   company joins the one that has their address's domain (contracts/api.md "Company domains").
 - NUL bytes (U+0000) are dropped from every text a ticket or article saves (subjects, bodies, names,
@@ -381,18 +382,18 @@ are the ones of a person added by hand.
 | GET | `/v1/contacts/imports/{id}` | → `ContactImport` |
 | POST | `/v1/contacts/imports/{id}/cancel` | → `ContactImport`. Stops at the next chunk; what is added stays |
 
-`mapping` names the column of each field: `email`, `name`, `phone`, `company`, `external_id`,
+`mapping` names the column of each field: `email`, `name`, `phone`, `other_phones`, `company`, `external_id`,
 `notes`, `labels`, and `fields` (a custom field's key to its column). A name or an email is
 needed. `company` is found by name, case-insensitively, and created when there is none; a new contact
 whose row names none joins the company that has their address's domain (contracts/api.md "Company
-domains"); `labels`
-split on commas, semicolons or bars and are created where the person may create labels
+domains"); `other_phones` and `labels`
+split on commas, semicolons or bars, and labels are created where the person may create labels
 (`hd.CanCreateLabels`). Custom field cells are read by the field's type (numbers, yes or no,
 select options by label or id); a cell that does not fit fails its row.
 
 `match_on` is `email` (a primary or an extra address, case-insensitively) or `external_id`, and
 needs its column mapped. `on_match` says what happens to someone already there: `skip` leaves them
-alone, `fill` sets only what they have empty (labels are always added), `overwrite` sets every
+alone, `fill` sets only what they have empty (labels and other phone numbers are always added), `overwrite` sets every
 value the file has (an empty cell changes nothing). A row without the value it is matched by has
 nothing to match and is added.
 
@@ -413,7 +414,7 @@ write does. Audit: `contact.import_started`, `contact.import_done`, `contact.imp
 `POST /v1/contacts/export` takes `{ids}` (up to 1000) or `{query}` (the People list's filters; at
 most 50,000 people) and answers `text/csv` as an attachment with a byte order mark so a spreadsheet
 reads it as UTF-8, `Cache-Control: no-store`. Columns: `Name`, `Email`, `Other emails`, `Phone`,
-`Company`, `External ID`, `Notes`, `Labels`, `Blocked`, `Created`, then one for each custom field by
+`Other phones`, `Company`, `External ID`, `Notes`, `Labels`, `Blocked`, `Created`, then one for each custom field by
 its name. A cell that would start a formula (`=`, `+`, `-`, `@`, tab or return) is written with a
 leading `'`, and an import takes that one `'` off again, so an export imports as it was. Needs `contacts:read` and an agent role; 30 per workspace per hour; audited as
 `contact.exported` with the count.

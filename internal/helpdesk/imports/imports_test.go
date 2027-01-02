@@ -1696,3 +1696,33 @@ func TestImportFindsCompaniesByAnyDomain(t *testing.T) {
 		}
 	}
 }
+
+// Every number the source has for a customer comes along: a new contact gets both, one that is
+// there already gets what it lacks and keeps its own first.
+func TestImportBringsEveryPhone(t *testing.T) {
+	e := newEnv(t)
+	e.Exec(`INSERT INTO contacts (workspace_id, email, name, phone) VALUES ($1, 'old@customer.test', 'Old', '+1 555 0300')`, e.ws.ID)
+	people := []*source.Person{
+		{ID: "p1", Email: "new@customer.test", Name: "New", Phone: "+1 555 0100", Mobile: "+1 555 0101"},
+		{ID: "p2", Email: "old@customer.test", Name: "Old", Phone: "001 555 0300", Mobile: "+1 555 0301"},
+		{ID: "p3", Name: "No address", Phone: "+1 555 0200", Mobile: "ask for Sam"},
+	}
+	e.f.articles, e.f.tickets = nil, nil
+	for i, p := range people {
+		id := strconv.Itoa(300 + i)
+		e.f.tickets = append(e.f.tickets, source.Ticket{ID: id, Ref: "#" + id, Subject: "Hi", Status: "open", Requester: p, CreatedAt: base, UpdatedAt: base, Loaded: true,
+			Messages: []source.Message{{ID: id + "-1", Author: *p, Text: "Hi", CreatedAt: base}}})
+	}
+	x := e.start(t, e.zendeskBody())
+	if done := e.drive(t, x.ID); done.Status != StatusCompleted || done.Counts.Failed != 0 || done.Counts.Tickets != len(people) {
+		t.Fatalf("status %s counts %+v problems %+v", done.Status, done.Counts, done.Problems)
+	}
+	for name, want := range map[string]string{"New": "+1 555 0100, +1 555 0101", "Old": "+1 555 0300, +1 555 0301", "No address": "+1 555 0200"} {
+		var got string
+		e.Scalar(`SELECT concat_ws(', ', c.phone, (SELECT string_agg(x.phone, ', ' ORDER BY x.created_at) FROM contact_phones x WHERE x.contact_id = c.id))
+			FROM contacts c WHERE c.workspace_id = $1 AND c.name = $2`, &got, e.ws.ID, name)
+		if got != want {
+			t.Errorf("%s has %q, want %q", name, got, want)
+		}
+	}
+}
