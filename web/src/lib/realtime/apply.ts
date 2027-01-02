@@ -505,6 +505,8 @@ function applyInScope(qc: QueryClient, env: Envelope, ctx: ApplyContext): void {
   if (resource === "company") {
     void qc.invalidateQueries({ queryKey: qk.companyLists });
     if (verb !== "deleted") qc.setQueryData(qk.company((d.company as { id: string }).id), d.company);
+    // Its people are out of it: a contact still showing it would send it back when saved.
+    else void qc.invalidateQueries({ queryKey: qk.of("contacts") });
     return;
   }
 

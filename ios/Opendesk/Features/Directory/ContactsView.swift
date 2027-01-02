@@ -211,7 +211,12 @@ struct ContactsListView: View {
             } else if let number = numbers.first {
                 Button { DirectoryActions.call(number) } label: { Label("Call", systemImage: "phone") }
             }
-            if let company = contact.company {
+            let companies = contact.allCompanies
+            if companies.count > 1 {
+                Menu {
+                    ForEach(companies) { company in Button(company.name) { env.router.pick(.company(company.id)) } }
+                } label: { Label("Open company", systemImage: "building.2") }
+            } else if let company = companies.first {
                 Button { env.router.pick(.company(company.id)) } label: { Label("Open \(company.name)", systemImage: "building.2") }
             }
             if env.session.canWrite {
@@ -300,7 +305,9 @@ struct ContactRow: View {
     var showsDate = false
 
     private var subtitle: String {
-        [contact.company?.name, contact.email].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let companies = contact.allCompanies
+        let company = companies.first.map { companies.count > 1 ? "\($0.name) +\(companies.count - 1)" : $0.name }
+        return [company, contact.email].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {

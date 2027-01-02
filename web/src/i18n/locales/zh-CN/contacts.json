@@ -86,6 +86,17 @@
     "primaryTitle": "设为主地址？",
     "primaryBody": "{{email}} 将成为该联系人的邮箱，{{old}} 保留为其他地址。之后登录客户门户将使用 {{email}}。"
   },
+  "companies": {
+    "label": "公司",
+    "hint": "工单、模板和报告使用主公司。该联系人会显示在每家公司下。",
+    "hintNone": "选择工单、模板和报告应使用的公司。该联系人会显示在每家公司下。",
+    "add": "添加公司",
+    "primary": "主公司",
+    "makePrimary": "设为主公司",
+    "remove": "移除",
+    "removeLabel": "移除 {{company}}",
+    "others": "其他公司"
+  },
   "phones": {
     "label": "电话号码",
     "hint": "来自这些号码的来电和 WhatsApp 消息都会归到该联系人。",
@@ -253,12 +264,12 @@
     },
     "deleteBody": {
       "contacts_other": "这 {{count}} 个联系人将被永久删除。他们的工单会保留，但没有客户。此操作无法撤销。",
-      "companies_other": "这 {{count}} 个公司将被永久删除。其联系人会保留，但没有公司。此操作无法撤销。"
+      "companies_other": "这 {{count}} 个公司将被永久删除。其联系人会保留。此操作无法撤销。"
     },
     "deleteAllTitle": "删除所有匹配项",
     "deleteAllBody": {
       "contacts": "所有符合搜索和筛选条件的联系人将被永久删除，最多 1000 人。他们的工单会保留，但没有客户。此操作无法撤销。",
-      "companies": "所有符合搜索和筛选条件的公司将被永久删除，最多 1000 个。其联系人会保留，但没有公司。此操作无法撤销。"
+      "companies": "所有符合搜索和筛选条件的公司将被永久删除，最多 1000 个。其联系人会保留。此操作无法撤销。"
     },
     "setField": "设置字段",
     "setFieldTitle": "设置字段",

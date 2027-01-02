@@ -71,6 +71,7 @@ const aliases: Record<keyof Omit<ContactImportMapping, "fields">, string[]> = {
   phone: ["phone", "phone number", "mobile", "telephone"],
   other_phones: ["other phones", "other phone", "mobile", "mobile phone", "cell", "work phone", "home phone"],
   company: ["company", "organization", "organisation", "account"],
+  other_companies: ["other companies", "other company", "companies"],
   external_id: ["external id", "customer id", "user id", "id"],
   notes: ["notes", "note", "comments"],
   labels: ["labels", "tags", "label", "tag"],
@@ -115,6 +116,8 @@ function tick(ws: WsData, run: Run) {
     return i >= 0 ? cellValue(rec[i] ?? "") : "";
   };
   const list = (cell: string) => cell.split(/[,;|]/).map((v) => v.trim()).filter(Boolean);
+  // A company's name can hold a comma.
+  const names = (cell: string) => cell.split(/[;|]/).map((v) => v.trim()).filter(Boolean);
   const end = Math.min(x.processed + CHUNK, x.total);
   for (let i = x.processed; i < end; i++) {
     const rec = upload.data[i]!;
@@ -122,7 +125,7 @@ function tick(ws: WsData, run: Run) {
       const labels = list(col(rec, mapping.labels));
       const r = importPerson(
         ws,
-        { email: col(rec, mapping.email), name: col(rec, mapping.name), phone: col(rec, mapping.phone), other_phones: list(col(rec, mapping.other_phones)), company: col(rec, mapping.company), external_id: col(rec, mapping.external_id), notes: col(rec, mapping.notes), labels },
+        { email: col(rec, mapping.email), name: col(rec, mapping.name), phone: col(rec, mapping.phone), other_phones: list(col(rec, mapping.other_phones)), company: col(rec, mapping.company), other_companies: names(col(rec, mapping.other_companies)), external_id: col(rec, mapping.external_id), notes: col(rec, mapping.notes), labels },
         x.match_on,
         x.on_match,
       );
@@ -164,7 +167,7 @@ export function registerContactImports() {
     const upload = s.uploads.find((u) => u.upload_id === b.upload_id);
     if (!upload) throw new HttpError(404, "not_found", "The uploaded file is gone. Upload it again.");
     const m = b.mapping ?? {};
-    for (const c of [m.name, m.email, m.phone, m.other_phones, m.company, m.external_id, m.notes, m.labels]) {
+    for (const c of [m.name, m.email, m.phone, m.other_phones, m.company, m.other_companies, m.external_id, m.notes, m.labels]) {
       if (c && !upload.header.includes(c)) throw invalid(`The file has no column called ${c}.`);
     }
     if (!m.email && !m.name) throw invalid("Map at least a name or an email column.");

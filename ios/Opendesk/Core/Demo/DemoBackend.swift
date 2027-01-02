@@ -514,8 +514,8 @@ actor DemoBackend {
         if let channels = list("channel_not"), channels.contains(ticket.channel.rawValue) { return false }
         if let contacts = list("contact_not"), contacts.contains(ticket.contact?.id ?? "") { return false }
         if let companies = list("company_not") {
-            let company = ws.directory.contacts.first { $0.id == ticket.contact?.id }?.company?.id
-            if let company, companies.contains(company) { return false }
+            let contact = ws.directory.contacts.first { $0.id == ticket.contact?.id }
+            if let contact, companies.contains(where: { contact.isIn(company: $0) }) { return false }
         }
         let names = Set(ticket.tags.map { $0.name.lowercased() })
         if let tags = list("tag"), names.isDisjoint(with: tags.map { $0.lowercased() }) { return false }

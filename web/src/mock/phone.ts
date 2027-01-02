@@ -84,6 +84,7 @@ export function seedPhone(ws: WsData, agent: UserRef) {
     email: null,
     emails: [],
     phones: [],
+    companies: [],
     name: "Lena Hoffmann",
     phone: "+32 470 00 00 00",
     avatar_url: null,

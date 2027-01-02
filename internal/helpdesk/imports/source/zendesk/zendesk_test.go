@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -339,7 +340,7 @@ func TestTickets(t *testing.T) {
 		t.Errorf("ticket 11 = %+v", t11)
 	}
 	wantReq := source.Person{ID: "701", Name: "Cara Customer", Email: "cara@example.com", Phone: "+15550100", Company: "Cara Corp", Domain: "cara.example"}
-	if t11.Requester == nil || *t11.Requester != wantReq {
+	if t11.Requester == nil || !reflect.DeepEqual(*t11.Requester, wantReq) {
 		t.Errorf("requester = %+v", t11.Requester)
 	}
 	if !t11.CreatedAt.Equal(time.Date(2025, 6, 2, 0, 0, 0, 0, time.UTC)) {

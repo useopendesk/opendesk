@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -418,7 +419,7 @@ func TestTickets(t *testing.T) {
 		t.Errorf("ticket 3 solved at %v", ids["3"].SolvedAt)
 	}
 	r := two.Requester
-	if r == nil || *r != (source.Person{ID: "9", Name: "Wile E", Email: "wile@acme-corp.test", Phone: "+1 555", Company: "Globex", Domain: "globex.test"}) {
+	if r == nil || !reflect.DeepEqual(*r, source.Person{ID: "9", Name: "Wile E", Email: "wile@acme-corp.test", Phone: "+1 555", Company: "Globex", Domain: "globex.test"}) {
 		t.Errorf("requester %+v", r)
 	}
 	if r := ids["8"].Requester; r.Phone != "+1 555 0100" || r.Mobile != "+1 555 0101" {

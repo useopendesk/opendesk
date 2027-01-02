@@ -28,10 +28,12 @@ type bulkResult struct {
 }
 
 type contactBulkPatch struct {
-	AddTags    []string         `json:"add_tags,omitempty" maxItems:"50" doc:"Adds these labels, by name"`
-	RemoveTags []string         `json:"remove_tags,omitempty" maxItems:"50" doc:"Removes these labels, by name"`
-	CompanyID  Nullable[string] `json:"company_id,omitempty" doc:"Company id; null clears it"`
-	Fields     map[string]any   `json:"fields,omitempty" doc:"Custom field values by key, merged; null clears a field"`
+	AddTags         []string         `json:"add_tags,omitempty" maxItems:"50" doc:"Adds these labels, by name"`
+	RemoveTags      []string         `json:"remove_tags,omitempty" maxItems:"50" doc:"Removes these labels, by name"`
+	CompanyID       Nullable[string] `json:"company_id,omitempty" doc:"The primary company, by id; null clears it"`
+	AddCompanies    []string         `json:"add_company_ids,omitempty" maxItems:"21" doc:"Adds these companies, by id. The first company of a contact becomes its primary"`
+	RemoveCompanies []string         `json:"remove_company_ids,omitempty" maxItems:"21" doc:"Takes the contacts out of these companies, the primary too"`
+	Fields          map[string]any   `json:"fields,omitempty" doc:"Custom field values by key, merged; null clears a field"`
 }
 
 type contactBulkBody struct {
@@ -194,7 +196,8 @@ func registerBulk(d *deps.Deps, api huma.API) {
 				return nil, httpx.Wrap(err)
 			}
 			b := in.Body
-			empty := b.Patch != nil && len(b.Patch.AddTags) == 0 && len(b.Patch.RemoveTags) == 0 && !b.Patch.CompanyID.Set && len(b.Patch.Fields) == 0
+			empty := b.Patch != nil && len(b.Patch.AddTags) == 0 && len(b.Patch.RemoveTags) == 0 && !b.Patch.CompanyID.Set &&
+				len(b.Patch.AddCompanies) == 0 && len(b.Patch.RemoveCompanies) == 0 && len(b.Patch.Fields) == 0
 			if err := bulkShape(len(b.IDs), b.Query != nil, b.Patch != nil, b.Delete, empty); err != nil {
 				return nil, err
 			}
@@ -234,6 +237,13 @@ func registerBulk(d *deps.Deps, api huma.API) {
 					}
 					company = &id
 				}
+				companies := domain.ContactCompanies{KeepNone: b.Patch.CompanyID.Set}
+				if companies.Add, err = companyRefs(ctx, tx, p.WorkspaceID, b.Patch.AddCompanies, "add_company_ids"); err != nil {
+					return err
+				}
+				if companies.Remove, err = companyRefs(ctx, tx, p.WorkspaceID, b.Patch.RemoveCompanies, "remove_company_ids"); err != nil {
+					return err
+				}
 				fields, err := newFieldsPatch(ctx, tx, p.WorkspaceID, "contacts", domain.FieldEntityContact, b.Patch.Fields)
 				if err != nil {
 					return err
@@ -246,6 +256,9 @@ func registerBulk(d *deps.Deps, api huma.API) {
 						if _, err := tx.Exec(ctx, `UPDATE contacts SET company_id = $3 WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, id, company); err != nil {
 							return err
 						}
+					}
+					if err := domain.ChangeContactCompanies(ctx, tx, p.WorkspaceID, id, companies); err != nil {
+						return err
 					}
 					if err := fields.apply(ctx, tx, p.WorkspaceID, id); err != nil {
 						return err

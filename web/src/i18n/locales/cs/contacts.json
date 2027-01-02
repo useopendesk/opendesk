@@ -92,6 +92,17 @@
     "primaryTitle": "Nastavit tuto adresu jako hlavní?",
     "primaryBody": "Adresa {{email}} se stane e-mailem kontaktu a {{old}} zůstane jako další adresa. Pro přihlášení do zákaznického portálu se pak používá {{email}}."
   },
+  "companies": {
+    "label": "Firmy",
+    "hint": "Tikety, šablony a přehledy používají hlavní firmu. Kontakt se zobrazuje u každé z nich.",
+    "hintNone": "Vyberte firmu, kterou mají používat tikety, šablony a přehledy. Kontakt se zobrazuje u každé z nich.",
+    "add": "Přidat firmu",
+    "primary": "Hlavní",
+    "makePrimary": "Nastavit jako hlavní",
+    "remove": "Odebrat",
+    "removeLabel": "Odebrat {{company}}",
+    "others": "Další firmy"
+  },
   "phones": {
     "label": "Telefonní čísla",
     "hint": "Hovory a zprávy WhatsApp z kteréhokoli z těchto čísel se přiřadí k tomuto kontaktu.",
@@ -277,15 +288,15 @@
       "contacts_few": "Trvale se smažou {{count}} osoby. Jejich tikety zůstanou zachovány bez zákazníka. Tuto akci nelze vrátit zpět.",
       "contacts_many": "Trvale se smaže {{count}} osoby. Jejich tikety zůstanou zachovány bez zákazníka. Tuto akci nelze vrátit zpět.",
       "contacts_other": "Trvale se smaže {{count}} osob. Jejich tikety zůstanou zachovány bez zákazníka. Tuto akci nelze vrátit zpět.",
-      "companies_one": "Tato firma bude trvale smazána. Její osoby zůstanou zachovány bez firmy. Tuto akci nelze vrátit zpět.",
-      "companies_few": "Trvale se smažou {{count}} firmy. Jejich osoby zůstanou zachovány bez firmy. Tuto akci nelze vrátit zpět.",
-      "companies_many": "Trvale se smaže {{count}} firmy. Jejich osoby zůstanou zachovány bez firmy. Tuto akci nelze vrátit zpět.",
-      "companies_other": "Trvale se smaže {{count}} firem. Jejich osoby zůstanou zachovány bez firmy. Tuto akci nelze vrátit zpět."
+      "companies_one": "Tato firma bude trvale smazána. Její osoby zůstanou zachovány. Tuto akci nelze vrátit zpět.",
+      "companies_few": "Trvale se smažou {{count}} firmy. Jejich osoby zůstanou zachovány. Tuto akci nelze vrátit zpět.",
+      "companies_many": "Trvale se smaže {{count}} firmy. Jejich osoby zůstanou zachovány. Tuto akci nelze vrátit zpět.",
+      "companies_other": "Trvale se smaže {{count}} firem. Jejich osoby zůstanou zachovány. Tuto akci nelze vrátit zpět."
     },
     "deleteAllTitle": "Smazat všechny odpovídající",
     "deleteAllBody": {
       "contacts": "Všechny osoby odpovídající hledání a filtrům budou trvale smazány, nejvýše 1000 osob. Jejich tikety zůstanou zachovány bez zákazníka. Tuto akci nelze vrátit zpět.",
-      "companies": "Všechny firmy odpovídající hledání a filtrům budou trvale smazány, nejvýše 1000 firem. Jejich osoby zůstanou zachovány bez firmy. Tuto akci nelze vrátit zpět."
+      "companies": "Všechny firmy odpovídající hledání a filtrům budou trvale smazány, nejvýše 1000 firem. Jejich osoby zůstanou zachovány. Tuto akci nelze vrátit zpět."
     },
     "setField": "Nastavit pole",
     "setFieldTitle": "Nastavit pole",

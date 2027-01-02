@@ -31,7 +31,7 @@ func (f *fieldParams) Resolve(ctx huma.Context) []error {
 type contactListIn struct {
 	httpx.ListParams
 	Q          string `query:"q" maxLength:"200" doc:"Search name, email, phone and custom field values"`
-	CompanyID  string `query:"company_id" doc:"Only contacts of this company; none for those without one"`
+	CompanyID  string `query:"company_id" doc:"Only contacts of this company, as their primary one or another; none for those without one"`
 	Tag        string `query:"tag" maxLength:"50" doc:"Label name"`
 	Blocked    string `query:"blocked" enum:"true,false," doc:"Only blocked contacts, or only those who are not"`
 	ExternalID string `query:"external_id" maxLength:"200" doc:"Only the contact with this external id, matched exactly"`
@@ -77,7 +77,7 @@ func (f contactFilter) where(ctx context.Context, q db.Querier, p *auth.Principa
 		return "", nil, err
 	}
 	if noCompany {
-		extra += " AND ct.company_id IS NULL"
+		extra += " AND NOT " + domain.ContactInCompanySQL("ct", "IS NOT NULL")
 	}
 	switch f.Blocked {
 	case "true":
@@ -93,7 +93,7 @@ func (f contactFilter) where(ctx context.Context, q db.Querier, p *auth.Principa
 		AND ($2 = '' OR ct.search @@ websearch_to_tsquery('simple', $2) OR ct.fields_search @@ websearch_to_tsquery('simple', $2)
 			OR ct.email::text ILIKE $3 OR ct.name ILIKE $3 OR ` + domain.ExtraEmailLikeSQL("lower($3)") + `
 			OR ($5 <> '' AND ct.id IN (` + domain.PhoneContactsSQL("$1", "$5") + `)))
-		AND ($4::uuid IS NULL OR ct.company_id = $4)` + extra, append(args, more...), nil
+		AND ($4::uuid IS NULL OR ` + domain.ContactInCompanySQL("ct", "= $4") + `)` + extra, append(args, more...), nil
 }
 
 // companyFilter is the Companies list's filters, as contactFilter.

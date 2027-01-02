@@ -169,7 +169,7 @@ final class CompanyDetailStore {
             case "contact.created", "contact.updated":
                 guard let contact = envelope.member("contact", as: Contact.self) else { return }
                 let here = people.contains { $0.id == contact.id }
-                if contact.company?.id == id || here { schedulePeople() }
+                if contact.isIn(company: id) || here { schedulePeople() }
             case "contact.deleted":
                 if let gone = envelope.string("contact_id"), people.contains(where: { $0.id == gone }) { schedulePeople() }
             case "ticket.created", "ticket.updated":

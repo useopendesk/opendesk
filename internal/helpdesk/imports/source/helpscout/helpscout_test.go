@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -314,7 +315,7 @@ func TestTickets(t *testing.T) {
 		!tk.Loaded || tk.CSAT != 5 || tk.SolvedAt != nil {
 		t.Errorf("ticket = %+v", tk)
 	}
-	if tk.Requester == nil || *tk.Requester != (source.Person{ID: "238604", Email: "rob@example.com", Name: "Rob Robertovic"}) {
+	if tk.Requester == nil || !reflect.DeepEqual(*tk.Requester, source.Person{ID: "238604", Email: "rob@example.com", Name: "Rob Robertovic"}) {
 		t.Errorf("requester = %+v", tk.Requester)
 	}
 	if fmt.Sprint(tk.Tags) != "[vip]" || !tk.CreatedAt.Equal(time.Date(2024, 3, 1, 10, 0, 0, 0, time.UTC)) ||

@@ -23,9 +23,10 @@ import { useSelection } from "@/components/contacts/useSelection";
 import { isFiltered, NO_COMPANY, peopleFilter } from "@/lib/directorySort";
 import { DirectoryNav } from "@/components/contacts/DirectoryNav";
 import { ContactDrawer } from "@/components/contacts/ContactDrawer";
+import { companiesOf, ContactCompanies } from "@/components/contacts/ContactCompanies";
 import { ContactPhones } from "@/components/contacts/ContactPhones";
 import { CompanyPicker } from "@/components/contacts/CompanyPicker";
-import { CompanyGlyph, Labels, labelsOf } from "@/components/contacts/bits";
+import { Labels, labelsOf } from "@/components/contacts/bits";
 import { useDebounced, useSentinel } from "@/components/contacts/hooks";
 import { AnimatedNumber, PresenceList, PresenceRow } from "@/components/motion";
 import { api } from "@/lib/api/endpoints";
@@ -83,7 +84,7 @@ export default function ContactsPage() {
   const filtered = isFiltered(search);
   const open = (id: string | undefined) => navigate({ to: "/contacts/{-$contactId}", params: { contactId: id }, search });
 
-  const companies = new Set(rows.map((c) => c.company?.id).filter(Boolean)).size;
+  const companies = new Set(rows.flatMap((c) => companiesOf(c).map((co) => co.id))).size;
   const tickets = rows.reduce((a, c) => a + c.ticket_count, 0);
   const blocked = rows.filter((c) => c.blocked).length;
   const more = list.hasNextPage ? "+" : "";
@@ -209,14 +210,7 @@ export default function ContactsPage() {
                       <ContactPhones c={c} />
                     </span>
                     <span className={`min-w-0 ${md}`}>
-                      {c.company ? (
-                        <span className="flex min-w-0 items-center gap-2">
-                          <CompanyGlyph name={c.company.name} src={c.company.avatar_url} size="xs" />
-                          <span className="truncate text-fg-2">{c.company.name}</span>
-                        </span>
-                      ) : (
-                        <span className="text-fg-4">–</span>
-                      )}
+                      <ContactCompanies c={c} />
                     </span>
                     <span className={`min-w-0 ${xlLabels(hasLabels)}`}>
                       <Labels labels={labelsOf(c)} />

@@ -19,6 +19,7 @@ import { useSelection } from "@/components/contacts/useSelection";
 import { companyFilter, isFiltered } from "@/lib/directorySort";
 import { DirectoryNav } from "@/components/contacts/DirectoryNav";
 import { CompanyDrawer } from "@/components/contacts/CompanyDrawer";
+import { companiesOf } from "@/components/contacts/ContactCompanies";
 import { CompanyDomains } from "@/components/contacts/CompanyDomains";
 import { CompanyGlyph, Labels, labelsOf, none } from "@/components/contacts/bits";
 import { useDebounced, useSentinel } from "@/components/contacts/hooks";
@@ -73,7 +74,7 @@ export default function CompaniesPage() {
   const complete = !!peopleRows && !people.hasNextPage;
   const byCompany = useMemo(() => {
     const m = new Map<string, Contact[]>();
-    for (const c of peopleRows ?? []) if (c.company) m.set(c.company.id, [...(m.get(c.company.id) ?? []), c]);
+    for (const c of peopleRows ?? []) for (const co of companiesOf(c)) m.set(co.id, [...(m.get(co.id) ?? []), c]);
     return m;
   }, [peopleRows]);
   const ticketsFor = (id: string) => (byCompany.get(id) ?? []).reduce((a, c) => a + c.ticket_count, 0);

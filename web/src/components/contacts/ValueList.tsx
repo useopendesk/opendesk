@@ -1,5 +1,5 @@
 // A record's values of which the first is the primary and the others sit beside it: a company's
-// domains, a contact's phone numbers. In a list row the others open from a quiet +2; in a form
+// domains, a contact's phone numbers (and companies, in a list row). In a list row the others open from a quiet +2; in a form
 // they are rows, saved with the rest of it.
 
 import { Plus, X } from "lucide-react";
@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { Popover } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 
 /** The quiet +2 beside a primary value: it opens the others, and never the row it is in. */
-export function MoreValues({ label, values, render }: { label: string; values: string[]; render?: (value: string) => ReactNode }) {
+export function MoreValues({ label, values, render, plain }: { label: string; values: string[]; render?: (value: string) => ReactNode; /** Names, not numbers or domains. */ plain?: boolean }) {
   if (values.length === 0) return null;
   return (
     <span
@@ -35,7 +36,7 @@ export function MoreValues({ label, values, render }: { label: string; values: s
         <div className="label-caps px-2 pb-1 pt-0.5">{label}</div>
         <ul className="max-h-60 overflow-y-auto">
           {values.map((v) => (
-            <li key={v} className="mono break-all px-2 py-1 text-xs text-fg-2">
+            <li key={v} className={cn("px-2 py-1 text-xs text-fg-2", !plain && "mono break-all")}>
               {render ? render(v) : v}
             </li>
           ))}

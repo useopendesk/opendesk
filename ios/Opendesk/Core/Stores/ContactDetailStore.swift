@@ -150,9 +150,9 @@ final class ContactDetailStore {
             case "contact.deleted":
                 if envelope.string("contact_id") == id { deleted = true }
             case "company.updated":
-                if let company = envelope.member("company", as: Company.self), contact?.company?.id == company.id { contact?.company = company.ref }
+                if let company = envelope.member("company", as: Company.self) { contact?.update(company: company.ref) }
             case "company.deleted":
-                if let gone = envelope.string("company_id"), contact?.company?.id == gone { contact?.company = nil }
+                if let gone = envelope.string("company_id") { contact?.leave(company: gone) }
             case "ticket.created", "ticket.updated":
                 guard let ticket = envelope.member("ticket", as: Ticket.self) else { return }
                 if let index = tickets.firstIndex(where: { $0.id == ticket.id }) {

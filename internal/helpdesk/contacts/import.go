@@ -56,20 +56,21 @@ const maxRowErrors = 50
 
 // ContactImportMapping names the CSV column that fills each contact field ("" leaves it unset).
 type ContactImportMapping struct {
-	Name        string `json:"name,omitempty" maxLength:"200"`
-	Email       string `json:"email,omitempty" maxLength:"200"`
-	Phone       string `json:"phone,omitempty" maxLength:"200"`
-	OtherPhones string `json:"other_phones,omitempty" maxLength:"200" doc:"More numbers, separated by commas, semicolons or bars; they are added beside the ones a person has"`
-	Company     string `json:"company,omitempty" maxLength:"200" doc:"A company's name; one that does not exist yet is created"`
-	ExternalID  string `json:"external_id,omitempty" maxLength:"200"`
-	Notes       string `json:"notes,omitempty" maxLength:"200"`
-	Labels      string `json:"labels,omitempty" maxLength:"200" doc:"Labels separated by commas, semicolons or bars; ones that do not exist yet are created where the person may"`
+	Name           string `json:"name,omitempty" maxLength:"200"`
+	Email          string `json:"email,omitempty" maxLength:"200"`
+	Phone          string `json:"phone,omitempty" maxLength:"200"`
+	OtherPhones    string `json:"other_phones,omitempty" maxLength:"200" doc:"More numbers, separated by commas, semicolons or bars; they are added beside the ones a person has"`
+	Company        string `json:"company,omitempty" maxLength:"200" doc:"A company's name; one that does not exist yet is created"`
+	OtherCompanies string `json:"other_companies,omitempty" maxLength:"200" doc:"More companies, by name, separated by semicolons or bars; they are added beside the ones a person has, and ones that do not exist yet are created"`
+	ExternalID     string `json:"external_id,omitempty" maxLength:"200"`
+	Notes          string `json:"notes,omitempty" maxLength:"200"`
+	Labels         string `json:"labels,omitempty" maxLength:"200" doc:"Labels separated by commas, semicolons or bars; ones that do not exist yet are created where the person may"`
 	// Fields maps a custom field's key to its column.
 	Fields map[string]string `json:"fields,omitempty" maxProperties:"50"`
 }
 
 func (m ContactImportMapping) columns() []string {
-	out := []string{m.Name, m.Email, m.Phone, m.OtherPhones, m.Company, m.ExternalID, m.Notes, m.Labels}
+	out := []string{m.Name, m.Email, m.Phone, m.OtherPhones, m.Company, m.OtherCompanies, m.ExternalID, m.Notes, m.Labels}
 	for _, c := range m.Fields {
 		out = append(out, c)
 	}
@@ -151,6 +152,7 @@ var importAliases = []struct {
 	{"phone", []string{"phone", "phone number", "telephone", "mobile", "mobile phone", "tel", "cell"}},
 	{"other_phones", []string{"other phones", "other phone", "mobile", "mobile phone", "cell", "cell phone", "second phone", "secondary phone", "phone 2", "work phone", "home phone"}},
 	{"company", []string{"company", "company name", "organization", "organisation", "org", "account"}},
+	{"other_companies", []string{"other companies", "other company", "additional companies", "secondary companies", "second company", "companies", "other organizations", "other organisations", "organizations", "organisations"}},
 	{"external_id", []string{"external id", "externalid", "customer id", "contact id", "user id", "id", "reference"}},
 	{"notes", []string{"notes", "note", "comments", "about", "description"}},
 	{"labels", []string{"labels", "tags", "label", "tag", "groups", "segments"}},
@@ -187,6 +189,8 @@ func suggestImportMapping(header []string, defs domain.FieldDefs) ContactImportM
 			m.OtherPhones = c
 		case "company":
 			m.Company = c
+		case "other_companies":
+			m.OtherCompanies = c
 		case "external_id":
 			m.ExternalID = c
 		case "notes":

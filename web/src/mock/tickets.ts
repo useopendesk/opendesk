@@ -25,6 +25,7 @@ import type {
   TicketStatus,
   UserRef,
 } from "@/lib/api/types";
+import { companiesOf } from "./contactCompanies";
 import { stateOf, stateStatus } from "@/components/indicators";
 import { phoneMatches } from "./contactPhones";
 import { labelsMatch } from "@/lib/labelFilter";
@@ -218,8 +219,8 @@ export function matches(ws: WsData, t: Ticket, raw: ListFilters, meId: string): 
   if (f.contact_id && t.contact?.id !== f.contact_id) return false;
   if (f.contact_not && t.contact && f.contact_not.split(",").includes(t.contact.id)) return false;
   if (f.company_not && t.contact) {
-    const company = ws.contacts.find((c) => c.id === t.contact?.id)?.company?.id;
-    if (company && f.company_not.split(",").includes(company)) return false;
+    const contact = ws.contacts.find((c) => c.id === t.contact?.id);
+    if (contact && f.company_not.split(",").some((id) => companiesOf(contact).some((co) => co.id === id))) return false;
   }
   if (!labelsMatch(f, t.tags)) return false;
   if (!matchFields(ws, "ticket", t.fields, [...(f.fields ?? []), ...(f.fieldFilters ?? [])])) return false;

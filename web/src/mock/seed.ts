@@ -5,6 +5,7 @@ import { samplePdf } from "./samplePdf";
 import { normalizeAliases, setGmailSendAs } from "./aliases";
 import { applyDecisions, severityFor } from "./decisions";
 import type {
+  CompanyRef,
   ChangelogEntry,
   ApiKey,
   Brand,
@@ -30,6 +31,7 @@ import type {
   WebhookDelivery,
   WidgetSettings,
 } from "@/lib/api/types";
+import { companyRef } from "./contactCompanies";
 import {
   AGENT_REPLIES,
   ARTICLES,
@@ -800,6 +802,7 @@ function seedMargin(): WsData {
       name,
       phone: chance(0.4) ? `+49 30 ${int(1000000, 9999999)}` : "",
       phones: [],
+      companies: [],
       // Roughly a third have a picture: the verified chat widget's for most, an agent's upload for
       // some. Gravatar pictures is off in this workspace, so none come from Gravatar.
       avatar_url: i % 3 === 0 ? portrait(email) : null,
@@ -821,6 +824,9 @@ function seedMargin(): WsData {
   Object.assign(dana, { phone: "+1 415 555 0142", phones: ["+1 415 555 0100", "+44 20 7946 0958"] });
   Object.assign(kofi, { phone: "+233 30 555 0117", phones: ["+1 628 555 0160"] });
   Object.assign(marcus, { phone: "+1 628 555 0160" });
+  // Kofi does the books for two more companies.
+  const beside = (i: number): CompanyRef => companyRef(ws.companies[i]!);
+  kofi.companies = [beside(2), beside(5)];
 
   const mention = (html: string) => html.replace(/@@(\w+)/g, (_m, k: string) => uid(k as TeamKey));
 
@@ -1096,6 +1102,7 @@ function seedMargin(): WsData {
       email: "billing@margin.app",
       emails: [],
       phones: [],
+      companies: [],
       name: "Margin Billing",
       phone: "",
       avatar_url: null,
@@ -1695,6 +1702,7 @@ function seedLumen(): WsData {
     email: `${name.split(" ")[0].toLowerCase()}@example.com`,
     emails: [],
     phones: [],
+    companies: [],
     name,
     phone: "",
     avatar_url: null,
@@ -1803,6 +1811,7 @@ function seedHarbor(): WsData {
     email: `${name.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}@example.com`,
     emails: [],
     phones: [],
+    companies: [],
     name,
     phone: "",
     avatar_url: null,
@@ -1869,6 +1878,7 @@ function seedPressroom(): WsData {
     email: `${name.split(" ")[0].toLowerCase()}@newsroom.example`,
     emails: [],
     phones: [],
+    companies: [],
     name,
     phone: "",
     avatar_url: null,

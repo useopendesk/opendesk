@@ -3,6 +3,7 @@
 // progress shows, and stopping it. Tickets are made by the mock's own POST /v1/tickets.
 
 import type { Contact, ContactMessage, NoticePreview } from "@/lib/api/types";
+import { companiesOf, inCompany } from "../contactCompanies";
 import { db, type WsData } from "../db";
 import { publish } from "../gateway";
 import { HttpError, dispatch, get, invalid, notFound, post, respond, type Ctx } from "../router";
@@ -34,8 +35,8 @@ function named(ws: WsData, body: Record<string, unknown>): Contact[] {
   const needle = String(query.q ?? "").toLowerCase().trim();
   const hit = ws.contacts.filter(
     (c) =>
-      (!needle || [c.name, c.email ?? "", c.company?.name ?? "", c.phone].join(" ").toLowerCase().includes(needle)) &&
-      (!query.company_id || (query.company_id === "none" ? !c.company : c.company?.id === query.company_id)) &&
+      (!needle || [c.name, c.email ?? "", ...companiesOf(c).map((co) => co.name), c.phone].join(" ").toLowerCase().includes(needle)) &&
+      inCompany(c, query.company_id) &&
       (!query.tag || c.tags.some((x) => x.name.toLowerCase() === String(query.tag).toLowerCase())) &&
       (!query.blocked || c.blocked === (query.blocked === "true")),
   );

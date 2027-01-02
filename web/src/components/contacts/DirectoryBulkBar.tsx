@@ -1,5 +1,5 @@
 // The bar over a selection on the People and Companies lists: add or remove a label, set or
-// clear a custom field, set a company (People), invite to the customer portal (People), export (People) and delete. A selection of rows goes by id, in requests of 100; "everyone who
+// clear a custom field, set or add a company (People), invite to the customer portal (People), export (People) and delete. A selection of rows goes by id, in requests of 100; "everyone who
 // matches" goes by the list's own filters, which the server applies to at most 1000 records.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +29,7 @@ import type { Selection } from "./useSelection";
 
 const CHUNK = 100;
 
-type Patch = DirectoryBulkPatch & { company_id?: string | null };
+type Patch = DirectoryBulkPatch & { company_id?: string | null; add_company_ids?: string[] };
 
 /** `matching` is how many records the filters match, when the list has loaded them all. */
 type Common = { selection: Selection; canSelectMore: boolean; matching?: number };
@@ -149,7 +149,12 @@ export function DirectoryBulkBar(props: Props) {
             <Button variant="ghost" size="sm" icon={<ListFilter className="size-3.5" />} onClick={() => setSettingField(true)}>
               {t("bulk.setField")}
             </Button>
-            {scope === "contacts" && <CompanyAction onPick={(company_id) => apply.mutate({ patch: { company_id } })} />}
+            {scope === "contacts" && (
+              <>
+                <CompanyAction clearable label={t("bulk.setCompany")} onPick={(company_id) => apply.mutate({ patch: { company_id } })} />
+                <CompanyAction label={t("companies.add")} onPick={(id) => id && apply.mutate({ patch: { add_company_ids: [id] } })} />
+              </>
+            )}
             {scope === "contacts" && !selection.allMatching && <InviteAction ids={selection.ids} onDone={selection.clear} />}
             {scope === "contacts" && (
               <>
@@ -282,8 +287,8 @@ function SetFieldDialog({
   );
 }
 
-/** Sets one company on everyone selected, or clears it. */
-function CompanyAction({ onPick }: { onPick: (id: string | null) => void }) {
+/** Picks one company for everyone selected: their primary one (or none), or one more beside those they have. */
+function CompanyAction({ label, clearable, onPick }: { label: string; clearable?: boolean; onPick: (id: string | null) => void }) {
   const { t } = useTranslation("contacts");
   const [query, setQuery] = useState("");
   const term = useDebounced(query, 200);
@@ -293,17 +298,17 @@ function CompanyAction({ onPick }: { onPick: (id: string | null) => void }) {
     <Picker
       side="top"
       width={300}
-      placeholder={t("bulk.setCompany")}
+      placeholder={label}
       value={null}
       onQueryChange={setQuery}
       items={[
-        { value: "__none", label: t("bulk.noCompany"), icon: <span className="size-3.5" /> },
+        ...(clearable ? [{ value: "__none", label: t("bulk.noCompany"), icon: <span className="size-3.5" /> }] : []),
         ...rows.map((c) => ({ value: c.id, label: c.name, hint: c.domain, icon: <CompanyGlyph name={c.name} src={c.avatar_url} size="xs" /> })),
       ]}
       onSelect={(v) => onPick(v === "__none" ? null : v)}
       trigger={
         <Button variant="ghost" size="sm" icon={<Building2 className="size-3.5" />}>
-          {t("bulk.setCompany")}
+          {label}
         </Button>
       }
     />

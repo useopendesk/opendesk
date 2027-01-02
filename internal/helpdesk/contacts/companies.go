@@ -43,7 +43,7 @@ type Company struct {
 }
 
 var companySelect = `SELECT co.id, co.name, co.domain, co.external_id, co.avatar_url, co.avatar_source, co.notes, co.custom,
-	(SELECT count(*) FROM contacts c WHERE c.workspace_id = co.workspace_id AND c.company_id = co.id), co.created_at, co.updated_at,
+	` + domain.CompanyPeopleSQL + `, co.created_at, co.updated_at,
 	co.fields, ` + domain.TagRefsSQL("company_tags", "lt.company_id = co.id") + `, ` + domain.CompanyDomainsSQL + `
 FROM companies co`
 
@@ -208,14 +208,14 @@ var companySorts = func() map[string]listSort[Company] {
 	name := nameSort("co.name", func(c Company) string { return c.Name })
 	created := timeSort("co.created_at", func(c Company) time.Time { return c.CreatedAt })
 	updated := timeSort("co.updated_at", func(c Company) time.Time { return c.UpdatedAt })
-	people := countSort("(SELECT count(*) FROM contacts c WHERE c.workspace_id = co.workspace_id AND c.company_id = co.id)", func(c Company) int { return c.ContactCount })
+	people := countSort(domain.CompanyPeopleSQL, func(c Company) int { return c.ContactCount })
 	return map[string]listSort[Company]{"name": name, "-name": name, "created": created, "-created": created,
 		"updated": updated, "-updated": updated, "contacts": people, "-contacts": people}
 }()
 
 // deleteCompany deletes a company of the caller's workspace, audits and announces it: the one
 // way a company is deleted, alone or in bulk (meta is the audit entry's). Its people stay,
-// without a company.
+// in the other companies they have: those whose primary it was are left without one.
 func deleteCompany(ctx context.Context, tx pgx.Tx, p *auth.Principal, id uuid.UUID, meta map[string]any) error {
 	tag, err := tx.Exec(ctx, `DELETE FROM companies WHERE workspace_id = $1 AND id = $2`, p.WorkspaceID, id)
 	if err != nil {

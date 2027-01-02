@@ -168,7 +168,7 @@ struct ContactDetailView: View {
             if !title.isEmpty {
                 Text(title).foregroundStyle(Theme.fg2)
             }
-            if let company = contact.company {
+            if let company = contact.allCompanies.first {
                 if !title.isEmpty { Text("at").foregroundStyle(Theme.fg3) }
                 Button { env.router.push(.company(company.id)) } label: {
                     HStack(spacing: 5) {
@@ -271,21 +271,7 @@ struct ContactDetailView: View {
                 Hairline(inset: 46)
                 phones(contact)
                 Hairline(inset: 46)
-                DirectoryInfoRow(
-                    label: "Company",
-                    symbol: "building.2",
-                    action: contact.company.map { company in { env.router.push(.company(company.id)) } },
-                    showsChevron: contact.company != nil
-                ) {
-                    if let company = contact.company {
-                        HStack(spacing: 7) {
-                            DirectoryAvatar(name: company.name, url: company.avatarURL, seed: company.id, size: 20, square: true)
-                            Text(company.name).font(ODFont.sans(14.5, weight: .medium)).foregroundStyle(Theme.fg).lineLimit(1)
-                        }
-                    } else {
-                        DirectoryNone()
-                    }
-                }
+                companies(contact)
                 Hairline(inset: 46)
                 DirectoryInfoRow(label: "External id", symbol: "number") {
                     if let external = contact.externalID, !external.isEmpty {
@@ -319,6 +305,27 @@ struct ContactDetailView: View {
                 Text(phone).font(ODFont.sans(14.5)).monospacedDigit().foregroundStyle(Theme.fg).lineLimit(1)
             }
             .contextMenu { copyButton(phone, what: "Phone number") }
+        }
+    }
+
+    /// One row a company, the primary first.
+    @ViewBuilder
+    private func companies(_ contact: Contact) -> some View {
+        let companies = contact.allCompanies
+        if companies.isEmpty {
+            DirectoryInfoRow(label: "Company", symbol: "building.2") { DirectoryNone() }
+        }
+        ForEach(Array(companies.enumerated()), id: \.element.id) { index, company in
+            if index > 0 { Hairline(inset: 142) }
+            DirectoryInfoRow(
+                label: companies.count > 1 ? "Companies" : "Company", symbol: "building.2", continues: index > 0,
+                action: { env.router.push(.company(company.id)) }, showsChevron: true
+            ) {
+                HStack(spacing: 7) {
+                    DirectoryAvatar(name: company.name, url: company.avatarURL, seed: company.id, size: 20, square: true)
+                    Text(company.name).font(ODFont.sans(14.5, weight: .medium)).foregroundStyle(Theme.fg).lineLimit(1)
+                }
+            }
         }
     }
 

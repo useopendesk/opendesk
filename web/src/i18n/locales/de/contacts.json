@@ -88,6 +88,17 @@
     "primaryTitle": "Als Hauptadresse festlegen?",
     "primaryBody": "{{email}} wird zur E-Mail-Adresse des Kontakts, {{old}} bleibt als weitere Adresse erhalten. Die Anmeldung im Kundenportal läuft dann über {{email}}."
   },
+  "companies": {
+    "label": "Unternehmen",
+    "hint": "Tickets, Vorlagen und Berichte verwenden das Hauptunternehmen. Der Kontakt erscheint bei jedem von ihnen.",
+    "hintNone": "Wähle das Unternehmen, das Tickets, Vorlagen und Berichte verwenden sollen. Der Kontakt erscheint bei jedem von ihnen.",
+    "add": "Unternehmen hinzufügen",
+    "primary": "Hauptunternehmen",
+    "makePrimary": "Zum Hauptunternehmen machen",
+    "remove": "Entfernen",
+    "removeLabel": "{{company}} entfernen",
+    "others": "Weitere Unternehmen"
+  },
   "phones": {
     "label": "Telefonnummern",
     "hint": "Anrufe und WhatsApp-Nachrichten von jeder dieser Nummern werden diesem Kontakt zugeordnet.",
@@ -261,13 +272,13 @@
     "deleteBody": {
       "contacts_one": "Diese Person wird endgültig gelöscht. Ihre Tickets bleiben ohne Kunden erhalten. Das lässt sich nicht rückgängig machen.",
       "contacts_other": "Diese {{count}} Personen werden endgültig gelöscht. Ihre Tickets bleiben ohne Kunden erhalten. Das lässt sich nicht rückgängig machen.",
-      "companies_one": "Dieses Unternehmen wird endgültig gelöscht. Seine Personen bleiben ohne Unternehmen erhalten. Das lässt sich nicht rückgängig machen.",
-      "companies_other": "Diese {{count}} Unternehmen werden endgültig gelöscht. Ihre Personen bleiben ohne Unternehmen erhalten. Das lässt sich nicht rückgängig machen."
+      "companies_one": "Dieses Unternehmen wird endgültig gelöscht. Seine Personen bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+      "companies_other": "Diese {{count}} Unternehmen werden endgültig gelöscht. Ihre Personen bleiben erhalten. Das lässt sich nicht rückgängig machen."
     },
     "deleteAllTitle": "Alle Treffer löschen",
     "deleteAllBody": {
       "contacts": "Alle Personen, die zur Suche und den Filtern passen, werden endgültig gelöscht, höchstens 1000. Ihre Tickets bleiben ohne Kunden erhalten. Das lässt sich nicht rückgängig machen.",
-      "companies": "Alle Unternehmen, die zur Suche und den Filtern passen, werden endgültig gelöscht, höchstens 1000. Ihre Personen bleiben ohne Unternehmen erhalten. Das lässt sich nicht rückgängig machen."
+      "companies": "Alle Unternehmen, die zur Suche und den Filtern passen, werden endgültig gelöscht, höchstens 1000. Ihre Personen bleiben erhalten. Das lässt sich nicht rückgängig machen."
     },
     "setField": "Feld festlegen",
     "setFieldTitle": "Ein Feld festlegen",
@@ -403,6 +414,10 @@
       "company": {
         "label": "Firma",
         "hint": "Nach Name; neue werden angelegt"
+      },
+      "other_companies": {
+        "label": "Weitere Firmen",
+        "hint": "Durch Semikolon oder Strich getrennt; neue werden angelegt"
       },
       "external_id": {
         "label": "Externe ID",

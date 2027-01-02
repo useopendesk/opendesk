@@ -90,6 +90,17 @@
     "primaryTitle": "¿Hacer esta la dirección principal?",
     "primaryBody": "{{email}} pasa a ser el correo del contacto y {{old}} queda como otra dirección. El inicio de sesión en el portal de clientes usa entonces {{email}}."
   },
+  "companies": {
+    "label": "Empresas",
+    "hint": "Sus tickets, las plantillas y los informes usan la empresa principal. El contacto aparece en cada una de ellas.",
+    "hintNone": "Elige la que deben usar sus tickets, las plantillas y los informes. El contacto aparece en cada una de ellas.",
+    "add": "Añadir empresa",
+    "primary": "Principal",
+    "makePrimary": "Hacer principal",
+    "remove": "Quitar",
+    "removeLabel": "Quitar {{company}}",
+    "others": "Otras empresas"
+  },
   "phones": {
     "label": "Números de teléfono",
     "hint": "Las llamadas y los mensajes de WhatsApp de cualquiera de estos números llegan a este contacto.",
@@ -269,14 +280,14 @@
       "contacts_one": "Esta persona se elimina para siempre. Sus tickets se quedan, sin cliente. Esto no se puede deshacer.",
       "contacts_other": "Estas {{count}} personas se eliminan para siempre. Sus tickets se quedan, sin cliente. Esto no se puede deshacer.",
       "contacts_many": "Estas {{count}} de personas se eliminan para siempre. Sus tickets se quedan, sin cliente. Esto no se puede deshacer.",
-      "companies_one": "Esta empresa se elimina para siempre. Sus personas se quedan, sin empresa. Esto no se puede deshacer.",
-      "companies_other": "Estas {{count}} empresas se eliminan para siempre. Sus personas se quedan, sin empresa. Esto no se puede deshacer.",
-      "companies_many": "Estas {{count}} de empresas se eliminan para siempre. Sus personas se quedan, sin empresa. Esto no se puede deshacer."
+      "companies_one": "Esta empresa se elimina para siempre. Sus personas se quedan. Esto no se puede deshacer.",
+      "companies_other": "Estas {{count}} empresas se eliminan para siempre. Sus personas se quedan. Esto no se puede deshacer.",
+      "companies_many": "Estas {{count}} de empresas se eliminan para siempre. Sus personas se quedan. Esto no se puede deshacer."
     },
     "deleteAllTitle": "Eliminar a todos los que coinciden",
     "deleteAllBody": {
       "contacts": "Se elimina para siempre a todos los que coinciden con la búsqueda y los filtros, hasta 1000 personas. Sus tickets se quedan, sin cliente. Esto no se puede deshacer.",
-      "companies": "Se elimina para siempre cada empresa que coincide con la búsqueda y los filtros, hasta 1000. Sus personas se quedan, sin empresa. Esto no se puede deshacer."
+      "companies": "Se elimina para siempre cada empresa que coincide con la búsqueda y los filtros, hasta 1000. Sus personas se quedan. Esto no se puede deshacer."
     },
     "setField": "Asignar campo",
     "setFieldTitle": "Asignar un campo",

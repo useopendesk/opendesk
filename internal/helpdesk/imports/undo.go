@@ -44,7 +44,8 @@ var undoSteps = []struct {
 		AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.contact_id = c.id)
 		AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.author_contact_id = c.id)`},
 	{"company", `DELETE FROM companies c WHERE c.workspace_id = $1 AND c.id = ANY($2)
-		AND NOT EXISTS (SELECT 1 FROM contacts x WHERE x.company_id = c.id)`},
+		AND NOT EXISTS (SELECT 1 FROM contacts x WHERE x.company_id = c.id)
+		AND NOT EXISTS (SELECT 1 FROM contact_companies x WHERE x.company_id = c.id)`},
 	{"tag", `DELETE FROM tags g WHERE g.workspace_id = $1 AND g.id = ANY($2)
 		AND NOT EXISTS (SELECT 1 FROM ticket_tags x WHERE x.tag_id = g.id)
 		AND NOT EXISTS (SELECT 1 FROM contact_tags x WHERE x.tag_id = g.id)

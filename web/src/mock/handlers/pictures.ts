@@ -19,6 +19,7 @@ import type {
   WorkspaceImageSlot,
 } from "@/lib/api/types";
 import { fileToUrl } from "../avatars";
+import { syncCompany } from "../contactCompanies";
 import { db, me, type WsData } from "../db";
 import { publish } from "../gateway";
 import { HttpError, del, forbidden, get, invalid, notFound, patch, post, put, respond, strArr, type Ctx } from "../router";
@@ -80,7 +81,7 @@ function syncContactRefs(ws: WsData, c: Contact) {
   for (const t of ws.tickets) if (t.contact?.id === c.id) t.contact = { ...t.contact, avatar_url: c.avatar_url };
 }
 function syncCompanyRefs(ws: WsData, co: Company) {
-  for (const c of ws.contacts) if (c.company?.id === co.id) c.company = { ...c.company, avatar_url: co.avatar_url };
+  syncCompany(ws, co);
 }
 
 function assignment(ws: WsData): Assignment {

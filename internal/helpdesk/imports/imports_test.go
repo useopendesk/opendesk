@@ -1726,3 +1726,46 @@ func TestImportBringsEveryPhone(t *testing.T) {
 		}
 	}
 }
+
+// Every company the source has a customer in comes along, and a later ticket for another company
+// of theirs adds it. Running the import again brings back none the team took off.
+func TestImportBringsEveryCompany(t *testing.T) {
+	e := newEnv(t)
+	e.Exec(`WITH c AS (INSERT INTO companies (workspace_id, name) VALUES ($1, 'Ours') RETURNING id)
+		INSERT INTO contacts (workspace_id, email, name, company_id) SELECT $1, 'old@customer.test', 'Old', id FROM c`, e.ws.ID)
+	several := source.Person{ID: "p1", Email: "new@customer.test", Name: "New", Company: "One", Others: []source.Company{{Name: "Two", Domain: "two.test"}, {Name: " one "}, {Name: ""}}}
+	later := source.Person{ID: "p1", Email: "new@customer.test", Name: "New", Company: "Three"}
+	people := []*source.Person{&several, &later, {ID: "p2", Email: "old@customer.test", Name: "Old", Company: "Two"}, {ID: "p3", Name: "No address", Company: "One", Others: []source.Company{{Name: "Ours"}}}}
+	e.f.articles, e.f.tickets = nil, nil
+	for i, p := range people {
+		id := strconv.Itoa(300 + i)
+		e.f.tickets = append(e.f.tickets, source.Ticket{ID: id, Ref: "#" + id, Subject: "Hi", Status: "open", Requester: p, CreatedAt: base, UpdatedAt: base, Loaded: true,
+			Messages: []source.Message{{ID: id + "-1", Author: *p, Text: "Hi", CreatedAt: base}}})
+	}
+	want := func(list map[string]string) {
+		t.Helper()
+		for name, want := range list {
+			var got string
+			e.Scalar(`SELECT concat_ws(', ', co.name, (SELECT string_agg(xo.name, ', ' ORDER BY x.created_at) FROM contact_companies x JOIN companies xo ON xo.id = x.company_id WHERE x.contact_id = c.id))
+				FROM contacts c LEFT JOIN companies co ON co.id = c.company_id WHERE c.workspace_id = $1 AND c.name = $2`, &got, e.ws.ID, name)
+			if got != want {
+				t.Errorf("%s is in %q, want %q", name, got, want)
+			}
+		}
+	}
+	x := e.start(t, e.zendeskBody())
+	if done := e.drive(t, x.ID); done.Status != StatusCompleted || done.Counts.Failed != 0 || done.Counts.Tickets != len(people) || done.Counts.Companies != 3 {
+		t.Fatalf("status %s counts %+v problems %+v", done.Status, done.Counts, done.Problems)
+	}
+	want(map[string]string{"New": "One, Two, Three", "Old": "Ours, Two", "No address": "One, Ours"})
+
+	e.Exec(`DELETE FROM contact_companies WHERE workspace_id = $1`, e.ws.ID)
+	for i := range e.f.tickets {
+		e.f.tickets[i].Status, e.f.tickets[i].UpdatedAt = "pending", base.Add(time.Hour)
+	}
+	x = e.start(t, e.zendeskBody())
+	if done := e.drive(t, x.ID); done.Status != StatusCompleted || done.Counts.Failed != 0 {
+		t.Fatalf("second run: status %s counts %+v problems %+v", done.Status, done.Counts, done.Problems)
+	}
+	want(map[string]string{"New": "One", "Old": "Ours", "No address": "One"})
+}
