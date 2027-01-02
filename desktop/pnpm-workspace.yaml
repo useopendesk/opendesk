@@ -11,4 +11,5 @@ overrides:
   # Patched releases of electron-builder's build-time tools, which its own ranges do not
   # reach yet: tar 8 keeps the extract({file, cwd, strip}) electron-builder calls.
   cross-spawn: ^7.1.1
+  js-yaml: ^4.3.3
   tar: ^8.0.2
