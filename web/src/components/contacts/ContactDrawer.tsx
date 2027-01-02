@@ -27,19 +27,19 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { PresenceList, PresenceRow } from "@/components/motion";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { CompanyRef, Contact } from "@/lib/api/types";
+import type { Contact } from "@/lib/api/types";
 import { fullDate, relShort, shortDate } from "@/lib/format";
 import { useContactAvatar } from "@/lib/pictures";
 import { q, qk } from "@/lib/queries";
 import { atLeast, useRole } from "@/lib/session";
 import { useProducts } from "@/lib/products";
 import { useNewTicketFor, useStartChat } from "@/components/tickets/useNewTicket";
-import { CompanyPicker } from "./CompanyPicker";
+import { ContactCompaniesField, ContactCompanyLinks, type Companies } from "./ContactCompanies";
 import { ContactEmails } from "./ContactEmails";
 import { cleanPhones, ContactPhonesField, phonesOf } from "./ContactPhones";
 import { MergeContactDialog } from "./MergeContactDialog";
 import { PortalAccessSection } from "./PortalAccess";
-import { CompanyGlyph, Detail, fieldLabel, fieldsOf, fieldText, MiniStat, none } from "./bits";
+import { Detail, fieldLabel, fieldsOf, fieldText, MiniStat, none } from "./bits";
 import { RecordFields, RecordLabels, useRecordFields } from "./LabelsAndFields";
 import { dropContact, patchContact, restore, snapshot } from "./cache";
 
@@ -151,17 +151,7 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                     <CopyButton value={extra} label={t("drawer.copyEmail")} className="size-5" />
                   </span>
                 ))}
-                {c.company && (
-                  <Link
-                    to="/companies/{-$companyId}"
-                    params={{ companyId: c.company.id }}
-                    search={{ q: undefined }}
-                    className="flex items-center gap-1.5 rounded-sm text-fg-2 hover:text-fg"
-                  >
-                    <CompanyGlyph name={c.company.name} src={c.company.avatar_url} size="xs" />
-                    {c.company.name}
-                  </Link>
-                )}
+                <ContactCompanyLinks c={c} className="text-fg-2" />
               </div>
               <div className="mt-2.5">
                 <RecordLabels kind="contact" record={c} />
@@ -412,7 +402,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
   const [email, setEmail] = useState(c.email ?? "");
   const [phones, setPhones] = useState(() => phonesOf(c));
   const [notes, setNotes] = useState(c.notes);
-  const [company, setCompany] = useState<CompanyRef | null>(c.company);
+  const [companies, setCompanies] = useState<Companies>(() => ({ primary: c.company, others: c.companies }));
   const [blocked, setBlocked] = useState(c.blocked);
   const [error, setError] = useState<string | null>(null);
 
@@ -421,8 +411,10 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
 
   const numbers = cleanPhones(phones);
   const phonesChanged = JSON.stringify(numbers) !== JSON.stringify(phonesOf(c));
-  const dirty =
-    name !== c.name || email !== (c.email ?? "") || phonesChanged || notes !== c.notes || company?.id !== c.company?.id || blocked !== c.blocked;
+  const ids = (list: { id: string }[]) => list.map((co) => co.id);
+  const companiesChanged =
+    companies.primary?.id !== c.company?.id || ids(companies.others).join() !== ids(c.companies).join();
+  const dirty = name !== c.name || email !== (c.email ?? "") || phonesChanged || notes !== c.notes || companiesChanged || blocked !== c.blocked;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
@@ -433,13 +425,13 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
         email: email.trim() || null,
         ...(phonesChanged && { phone: numbers[0] ?? "", phones: numbers.slice(1) }),
         notes,
-        company_id: company?.id ?? null,
+        ...(companiesChanged && { company_id: companies.primary?.id ?? null, company_ids: ids(companies.others) }),
         blocked,
       }),
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: qk.contact(c.id) });
       const snap = snapshot(qc, [qk.contact(c.id), qk.contactLists]);
-      patchContact(qc, { ...c, name: name.trim(), email: email.trim() || null, phone: numbers[0] ?? "", phones: numbers.slice(1), notes, company, blocked });
+      patchContact(qc, { ...c, name: name.trim(), email: email.trim() || null, phone: numbers[0] ?? "", phones: numbers.slice(1), notes, company: companies.primary, companies: companies.others, blocked });
       return { snap };
     },
     onError: (e, _v, ctx) => {
@@ -478,7 +470,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
         <Field label={t("field.name")}>{(p) => <TextInput {...p} data-autofocus autoFocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label={t("field.email")}>{(p) => <TextInput {...p} type="email" className="mono" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
         <ContactPhonesField contactId={c.id} value={phones} onChange={setPhones} />
-        <Field label={t("field.company")}>{({ id }) => <CompanyPicker id={id} value={company} onChange={setCompany} />}</Field>
+        <ContactCompaniesField value={companies} onChange={setCompanies} />
         <Field label={t("field.notes")} hint={t("field.notesHint")}>
           {(p) => <Textarea {...p} rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />}
         </Field>
@@ -494,7 +486,7 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
             {error}
           </p>
         )}
-        <div className="flex items-center gap-2 border-t border-line-soft pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-4">
           <Button
             variant="danger"
             icon={<Trash2 className="size-3.5" />}
@@ -513,12 +505,14 @@ function EditContact({ c, onDirty, onDeleted, onDone }: { c: Contact; onDirty: (
               {t("drawer.merge")}
             </Button>
           )}
-          <Button variant="ghost" className="ms-auto" onClick={onDone}>
-            {t("cancel")}
-          </Button>
-          <Button variant="primary" type="submit" loading={save.isPending} disabled={!dirty}>
-            {t("drawer.save")}
-          </Button>
+          <div className="ms-auto flex items-center gap-2">
+            <Button variant="ghost" onClick={onDone}>
+              {t("cancel")}
+            </Button>
+            <Button variant="primary" type="submit" loading={save.isPending} disabled={!dirty}>
+              {t("drawer.save")}
+            </Button>
+          </div>
         </div>
       </form>
       <MergeContactDialog contact={c} open={merging} onOpenChange={setMerging} onMerged={onDeleted} />

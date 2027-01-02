@@ -34,8 +34,11 @@ func contactTools() []*tool {
 		"phone": strN("Primary phone number, replacing the current one; use add_phones to add a number beside it. One of the contact's other numbers swaps "+
 			"places with it. An empty string clears it, and the first of the others takes its place.", 0, 50),
 		"add_phones": arr("More phone numbers of this person, added beside the ones they have.", strN("", 3, 50), domain.MaxContactPhones+1),
-		"company": str(`The company: its id, external_id, one of its domains or its exact name (find or create it with search_companies and create_company first). "none" removes the contact from their company. ` +
+		"company": str(`The primary company, replacing the current one; use add_companies to add a company beside it. Its id, external_id, one of its domains or its exact name ` +
+			`(find or create it with search_companies and create_company first). One of the contact's other companies swaps places with it. "none" clears it and keeps the others. ` +
 			`A new contact created without it joins the company that has their email address's domain.`),
+		"add_companies": arr("More companies this person belongs to, each by its id, external_id, one of its domains or its exact name, added beside the ones they have. "+
+			"The first company of a contact without any becomes their primary one.", strN("", 1, 254), domain.MaxContactCompanies+1),
 		"external_id": strN("Your own system's id for this person, unique in the workspace; use it to find them again when you sync. An empty string clears it.", 0, 200),
 		"notes":       strN("Notes about the contact, replacing the current notes. An empty string clears them.", 0, 10000),
 		"fields":      fieldsArg("Custom field values, by key; the others keep theirs. null clears a field.", domain.FieldEntityContact),
@@ -69,14 +72,14 @@ func contactTools() []*tool {
 		},
 		{
 			Name: "get_contact", Title: "Get a contact", Scopes: read, ReadOnly: true, Idempotent: true,
-			Description: "Read one contact by id, email or external_id: details, other addresses and phone numbers, company, labels, custom fields and notes, " +
+			Description: "Read one contact by id, email or external_id: details, other addresses and phone numbers, primary and other companies, labels, custom fields and notes, " +
 				"plus their latest tickets when the connection can read tickets.",
 			Schema: obj(map[string]any{"contact": str(contactArg)}, "contact"),
 			Run:    getContact,
 		},
 		{
 			Name: "create_contact", Title: "Create a contact", Scopes: write,
-			Description: "Create a customer (contact) with an email address, a name or both, and optionally a phone number, company, external_id, " +
+			Description: "Create a customer (contact) with an email address, a name or both, and optionally a phone number, companies, external_id, " +
 				"labels, notes and custom fields (keys from list_custom_fields with entity contact). An email or external_id another contact has " +
 				"is refused with that contact as existing, unless if_exists is update. Nothing is sent to the contact.",
 			Schema: obj(merge(contactProps, map[string]any{"labels": labels, "if_exists": enum(ifExistsArg, "error", "update")})),
@@ -84,10 +87,12 @@ func contactTools() []*tool {
 		},
 		{
 			Name: "update_contact", Title: "Update a contact", Scopes: write, Destructive: true, Idempotent: true,
-			Description: "Change a contact's email, name, phone, company, external_id, labels, notes or custom fields. Only the arguments you pass change: " +
-				"labels and phone numbers are added and removed one by one and fields are merged, so nothing you leave out is lost. Returns the updated contact.",
+			Description: "Change a contact's email, name, phone, companies, external_id, labels, notes or custom fields. Only the arguments you pass change: " +
+				"labels, phone numbers and companies are added and removed one by one and fields are merged, so nothing you leave out is lost. Returns the updated contact.",
 			Schema: obj(merge(contactProps, map[string]any{"contact": str(contactArg),
-				"remove_phones": arr("Phone numbers to remove, however they are written.", strN("", 1, 50), domain.MaxContactPhones+1), "add_labels": labels, "remove_labels": unlabels}), "contact"),
+				"remove_phones":    arr("Phone numbers to remove, however they are written.", strN("", 1, 50), domain.MaxContactPhones+1),
+				"remove_companies": arr("Companies to take the contact out of, the primary too, each by its id, external_id, one of its domains or its exact name.", strN("", 1, 254), domain.MaxContactCompanies+1),
+				"add_labels":       labels, "remove_labels": unlabels}), "contact"),
 			Run: updateContact,
 		},
 		{
@@ -140,17 +145,14 @@ func merge(a, b map[string]any) map[string]any {
 // --- API shapes and outputs ------------------------------------------------------------
 
 type apiContact struct {
-	ID      string   `json:"id"`
-	Email   *string  `json:"email"`
-	Emails  []string `json:"emails"`
-	Name    string   `json:"name"`
-	Phone   string   `json:"phone"`
-	Phones  []string `json:"phones"`
-	Company *struct {
-		ID     string `json:"id"`
-		Name   string `json:"name"`
-		Domain string `json:"domain"`
-	} `json:"company"`
+	ID          string         `json:"id"`
+	Email       *string        `json:"email"`
+	Emails      []string       `json:"emails"`
+	Name        string         `json:"name"`
+	Phone       string         `json:"phone"`
+	Phones      []string       `json:"phones"`
+	Company     *companyRef    `json:"company"`
+	Companies   []companyRef   `json:"companies"`
 	ExternalID  *string        `json:"external_id"`
 	Notes       string         `json:"notes"`
 	Tags        []tagRef       `json:"tags"`
@@ -158,6 +160,16 @@ type apiContact struct {
 	Blocked     bool           `json:"blocked"`
 	TicketCount int            `json:"ticket_count"`
 	CreatedAt   time.Time      `json:"created_at"`
+}
+
+type companyRef struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Domain string `json:"domain"`
+}
+
+func (r companyRef) out() outCompany {
+	return outCompany{ID: r.ID, Name: r.Name, Domain: r.Domain}
 }
 
 type apiCompany struct {
@@ -194,6 +206,7 @@ type outContact struct {
 	Phone       string         `json:"phone,omitempty"`
 	Phones      []string       `json:"other_phones,omitempty"`
 	Company     *outCompany    `json:"company,omitempty"`
+	Companies   []outCompany   `json:"other_companies,omitempty"`
 	ExternalID  string         `json:"external_id,omitempty"`
 	Labels      []string       `json:"labels,omitempty"`
 	Fields      map[string]any `json:"fields,omitempty"`
@@ -218,7 +231,11 @@ func compactContact(c apiContact, full bool) outContact {
 		o.Email = *c.Email
 	}
 	if c.Company != nil {
-		o.Company = &outCompany{ID: c.Company.ID, Name: c.Company.Name, Domain: c.Company.Domain}
+		co := c.Company.out()
+		o.Company = &co
+	}
+	for _, co := range c.Companies {
+		o.Companies = append(o.Companies, co.out())
 	}
 	if c.ExternalID != nil {
 		o.ExternalID = *c.ExternalID
@@ -405,20 +422,22 @@ func contactByExternalID(ctx context.Context, c *caller, ext string) (apiContact
 }
 
 type contactArgs struct {
-	Email        *string        `json:"email"`
-	Name         string         `json:"name"`
-	Phone        *string        `json:"phone"`
-	AddPhones    []string       `json:"add_phones"`
-	RemovePhones []string       `json:"remove_phones"`
-	Company      string         `json:"company"`
-	ExternalID   *string        `json:"external_id"`
-	Notes        *string        `json:"notes"`
-	Fields       map[string]any `json:"fields"`
-	Labels       []string       `json:"labels"`
-	AddLabels    []string       `json:"add_labels"`
-	RemoveLabels []string       `json:"remove_labels"`
-	IfExists     string         `json:"if_exists"`
-	Contact      string         `json:"contact"`
+	Email           *string        `json:"email"`
+	Name            string         `json:"name"`
+	Phone           *string        `json:"phone"`
+	AddPhones       []string       `json:"add_phones"`
+	RemovePhones    []string       `json:"remove_phones"`
+	Company         string         `json:"company"`
+	AddCompanies    []string       `json:"add_companies"`
+	RemoveCompanies []string       `json:"remove_companies"`
+	ExternalID      *string        `json:"external_id"`
+	Notes           *string        `json:"notes"`
+	Fields          map[string]any `json:"fields"`
+	Labels          []string       `json:"labels"`
+	AddLabels       []string       `json:"add_labels"`
+	RemoveLabels    []string       `json:"remove_labels"`
+	IfExists        string         `json:"if_exists"`
+	Contact         string         `json:"contact"`
 }
 
 // body is the API write body of a contact tool's arguments. Labels always go as
@@ -455,6 +474,19 @@ func (a contactArgs) body(ctx context.Context, c *caller) (map[string]any, error
 				return nil, err
 			}
 			b["company_id"] = co.ID
+		}
+	}
+	for key, refs := range map[string][]string{"add_company_ids": a.AddCompanies, "remove_company_ids": a.RemoveCompanies} {
+		var companies []string
+		for _, ref := range refs {
+			co, err := findCompany(ctx, c, ref)
+			if err != nil {
+				return nil, err
+			}
+			companies = append(companies, co.ID)
+		}
+		if len(companies) > 0 {
+			b[key] = companies
 		}
 	}
 	if len(a.Fields) > 0 {
@@ -494,8 +526,8 @@ func createContact(ctx context.Context, c *caller, raw json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	if a.Contact != "" || len(a.AddLabels) > 0 || len(a.RemoveLabels) > 0 || len(a.RemovePhones) > 0 {
-		return nil, invalid("create_contact takes labels; contact, add_labels, remove_labels and remove_phones are update_contact's")
+	if a.Contact != "" || len(a.AddLabels) > 0 || len(a.RemoveLabels) > 0 || len(a.RemovePhones) > 0 || len(a.RemoveCompanies) > 0 {
+		return nil, invalid("create_contact takes labels; contact, add_labels, remove_labels, remove_phones and remove_companies are update_contact's")
 	}
 	if err := oneOf(a.IfExists, "if_exists", "error", "update"); err != nil {
 		return nil, err

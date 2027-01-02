@@ -2,6 +2,7 @@ package contacts
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 	"github.com/useopendesk/opendesk/internal/deps"
 	"github.com/useopendesk/opendesk/internal/domain"
 	"github.com/useopendesk/opendesk/internal/events"
+	"github.com/useopendesk/opendesk/internal/helpdesk/hd"
 	"github.com/useopendesk/opendesk/internal/httpx"
 	"github.com/useopendesk/opendesk/internal/ids"
 	"github.com/useopendesk/opendesk/internal/images"
@@ -44,6 +46,9 @@ func insertContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Princip
 		return domain.Contact{}, uniqueErr(err)
 	}
 	if err := b.writePhones(ctx, tx, p.WorkspaceID, id, ""); err != nil {
+		return domain.Contact{}, err
+	}
+	if err := b.writeCompanies(ctx, tx, p.WorkspaceID, id); err != nil {
 		return domain.Contact{}, err
 	}
 	if _, err := pictureFromURL(ctx, d, tx, p.WorkspaceID, id, row.PictureURL); err != nil {
@@ -104,6 +109,9 @@ func patchContact(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principa
 	if err := b.writePhones(ctx, tx, p.WorkspaceID, id, oldPhone); err != nil {
 		return domain.Contact{}, err
 	}
+	if err := b.writeCompanies(ctx, tx, p.WorkspaceID, id); err != nil {
+		return domain.Contact{}, err
+	}
 	if prefix, err := pictureFromURL(ctx, d, tx, p.WorkspaceID, id, row.PictureURL); err != nil {
 		return domain.Contact{}, err
 	} else if prefix != "" {
@@ -134,4 +142,58 @@ func (b *contactWriteBody) writePhones(ctx context.Context, tx pgx.Tx, wid, id u
 		return nil
 	}
 	return domain.ChangeContactPhones(ctx, tx, wid, id, domain.ContactPhones{Was: was, Others: b.Phones, Add: b.AddPhones, Remove: b.RemovePhones})
+}
+
+// writeCompanies brings the companies beside the primary in line with the body, once the contact's
+// row is written.
+func (b *contactWriteBody) writeCompanies(ctx context.Context, tx pgx.Tx, wid, id uuid.UUID) error {
+	if b.CompanyIDs == nil && len(b.AddCompanies) == 0 && len(b.RemoveCompanies) == 0 {
+		return nil
+	}
+	ch := domain.ContactCompanies{KeepNone: b.CompanyID.Set}
+	var err error
+	if b.CompanyIDs != nil {
+		others, err := companyRefs(ctx, tx, wid, *b.CompanyIDs, "company_ids")
+		if err != nil {
+			return err
+		}
+		ch.Others = &others
+	}
+	if ch.Add, err = companyRefs(ctx, tx, wid, b.AddCompanies, "add_company_ids"); err != nil {
+		return err
+	}
+	if ch.Remove, err = companyRefs(ctx, tx, wid, b.RemoveCompanies, "remove_company_ids"); err != nil {
+		return err
+	}
+	return domain.ChangeContactCompanies(ctx, tx, wid, id, ch)
+}
+
+// companyRefs reads company ids a write names, each of which is a company of the workspace. The
+// companies are kept from being deleted until the transaction ends.
+func companyRefs(ctx context.Context, tx pgx.Tx, wid uuid.UUID, raw []string, field string) ([]uuid.UUID, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	out := make([]uuid.UUID, 0, len(raw))
+	for _, r := range raw {
+		id, err := hd.ParseRef(r, field)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM companies WHERE workspace_id = $1 AND id = ANY($2) ORDER BY id FOR KEY SHARE`, wid, out)
+	if err != nil {
+		return nil, err
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, err
+	}
+	if len(found) != len(out) {
+		return nil, httpx.Validation(field + " does not exist in this workspace")
+	}
+	return out, nil
 }

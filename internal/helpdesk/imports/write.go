@@ -57,6 +57,7 @@ type writer struct {
 	teams    map[uuid.UUID]bool
 	mailbox  *uuid.UUID
 	contacts map[string]uuid.UUID
+	joined   map[string]bool       // contact id and company name the run linked
 	tags     map[string]*uuid.UUID // lowercased name -> label id; nil = cannot be used
 	// lastPublish is when progress was last announced.
 	lastPublish time.Time
@@ -71,7 +72,7 @@ type writer struct {
 
 func (s *Service) newWriter(ctx context.Context, x *row, src source.Source, scan source.Scan) (*writer, error) {
 	w := &writer{s: s, x: x, src: src, agents: map[string]source.Agent{}, members: map[uuid.UUID]bool{}, byEmail: map[string]uuid.UUID{},
-		teams: map[uuid.UUID]bool{}, contacts: map[string]uuid.UUID{}, tags: map[string]*uuid.UUID{}}
+		teams: map[uuid.UUID]bool{}, contacts: map[string]uuid.UUID{}, joined: map[string]bool{}, tags: map[string]*uuid.UUID{}}
 	for _, a := range scan.Agents {
 		w.agents[a.ID] = a
 	}
@@ -552,7 +553,7 @@ func (w *writer) writeTicket(ctx context.Context, t *source.Ticket) (outcome, er
 		// Nothing of the ticket was written: its counts go, and so do the contacts and
 		// labels the run remembered, since the ones it created in the write are gone too.
 		w.x.Counts = counts
-		w.contacts, w.tags = map[string]uuid.UUID{}, map[string]*uuid.UUID{}
+		w.contacts, w.joined, w.tags = map[string]uuid.UUID{}, map[string]bool{}, map[string]*uuid.UUID{}
 	}
 	return result, err
 }
@@ -587,6 +588,13 @@ func (w *writer) writeTicketTx(ctx context.Context, tx pgx.Tx, t *source.Ticket,
 	} else {
 		if contactID, err = w.contact(ctx, tx, t.Requester); err != nil {
 			return 0, err
+		}
+		// A new ticket can be for another of its requester's companies than the earlier ones.
+		// A ticket written before adds none, so a company the team took off a contact stays off.
+		if contactID != nil {
+			if err := w.joinCompanies(ctx, tx, *contactID, t.Requester); err != nil {
+				return 0, err
+			}
 		}
 		channel := t.Channel
 		if !slices.Contains(domain.Channels, channel) {
@@ -1232,11 +1240,8 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 	if err := domain.ImportContactPhones(ctx, tx, w.x.WorkspaceID, id, p.Phone, p.Mobile); err != nil {
 		return nil, err
 	}
-	if company != nil {
-		if _, err := tx.Exec(ctx, `UPDATE contacts SET company_id = $3 WHERE workspace_id = $1 AND id = $2 AND company_id IS NULL`,
-			w.x.WorkspaceID, id, *company); err != nil {
-			return nil, err
-		}
+	if err := w.joinCompanies(ctx, tx, id, p); err != nil {
+		return nil, err
 	}
 	if err := w.remember(ctx, tx, "contact", key, id, created, nil); err != nil {
 		return nil, err
@@ -1246,6 +1251,31 @@ func (w *writer) contact(ctx context.Context, tx pgx.Tx, p *source.Person) (*uui
 	}
 	w.contacts[key] = id
 	return &id, nil
+}
+
+// joinCompanies puts a contact in the companies the source has the person in, beside those the
+// contact has. The first company of a contact without any becomes its primary.
+func (w *writer) joinCompanies(ctx context.Context, tx pgx.Tx, contactID uuid.UUID, p *source.Person) error {
+	for _, c := range p.Companies() {
+		if strings.TrimSpace(c.Name) == "" {
+			continue
+		}
+		key := contactID.String() + ":" + strings.ToLower(strings.TrimSpace(c.Name))
+		if w.joined[key] {
+			continue
+		}
+		id, err := w.company(ctx, tx, c.Name, c.Domain)
+		if err != nil {
+			return err
+		}
+		if id != nil {
+			if err := domain.ImportContactCompany(ctx, tx, w.x.WorkspaceID, contactID, *id); err != nil {
+				return err
+			}
+		}
+		w.joined[key] = true
+	}
+	return nil
 }
 
 var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)

@@ -290,6 +290,18 @@ func cellList(s string) []string {
 	return out
 }
 
+// companyList is the company names of a cell, separated by semicolons or bars: a name can hold a
+// comma ("Acme, Inc.").
+func companyList(s string) []string {
+	var out []string
+	for _, v := range strings.FieldsFunc(s, func(c rune) bool { return c == ';' || c == '|' }) {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 // row adds or updates the person one row describes and says which it did.
 func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Principal, rec []string, cols map[string]int, defs domain.FieldDefs) (string, error) {
 	m := r.Mapping
@@ -339,12 +351,15 @@ func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Pr
 	if err != nil {
 		return "", err
 	}
-	company := r.cell(rec, cols, m.Company)
+	company, others := r.cell(rec, cols, m.Company), companyList(r.cell(rec, cols, m.OtherCompanies))
 	if id == nil {
 		if company != "" {
 			if err := setCompany(ctx, tx, p, &body, company); err != nil {
 				return "", err
 			}
+		}
+		if err := addCompanies(ctx, tx, p, &body, others); err != nil {
+			return "", err
 		}
 		_, err := insertContact(ctx, d, tx, p, &body)
 		return "created", err
@@ -364,6 +379,9 @@ func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Pr
 			return "", err
 		}
 	}
+	if err := addCompanies(ctx, tx, p, &body, others); err != nil {
+		return "", err
+	}
 	if _, err := patchContact(ctx, d, tx, p, *id, &body); err != nil {
 		return "", err
 	}
@@ -371,7 +389,7 @@ func (r *importRun) row(ctx context.Context, d *deps.Deps, tx pgx.Tx, p *auth.Pr
 }
 
 // fillOnly drops what the person already has from a patch, so a file fills the gaps and
-// never changes what the team wrote. Labels and other phone numbers are added either way.
+// never changes what the team wrote. Labels, other phone numbers and other companies are added either way.
 func fillOnly(b *contactWriteBody, c domain.Contact) {
 	if c.Email != nil {
 		b.Email = Nullable[string]{}
@@ -420,11 +438,36 @@ func findByExternalID(ctx context.Context, tx pgx.Tx, wid uuid.UUID, ext string)
 	return &id, nil
 }
 
-// setCompany points the body at the company called name, creating it when there is none.
+// setCompany points the body at the company called name.
 func setCompany(ctx context.Context, tx pgx.Tx, p *auth.Principal, b *contactWriteBody, name string) error {
+	id, err := companyNamed(ctx, tx, p, name)
+	if err != nil {
+		return err
+	}
+	b.CompanyID = Nullable[string]{Set: true, Value: id.String()}
+	return nil
+}
+
+// addCompanies adds the companies called names to the ones the body's contact is in.
+func addCompanies(ctx context.Context, tx pgx.Tx, p *auth.Principal, b *contactWriteBody, names []string) error {
+	if len(names) > domain.MaxContactCompanies+1 {
+		return httpx.Validation("A person can have at most 20 companies beside their primary one.")
+	}
+	for _, name := range names {
+		id, err := companyNamed(ctx, tx, p, name)
+		if err != nil {
+			return err
+		}
+		b.AddCompanies = append(b.AddCompanies, id.String())
+	}
+	return nil
+}
+
+// companyNamed is the company called name, created when there is none.
+func companyNamed(ctx context.Context, tx pgx.Tx, p *auth.Principal, name string) (uuid.UUID, error) {
 	name = strings.TrimSpace(name)
 	if len(name) > 200 {
-		return httpx.Validation("Company names can be at most 200 characters.")
+		return uuid.Nil, httpx.Validation("Company names can be at most 200 characters.")
 	}
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `SELECT id FROM companies WHERE workspace_id = $1 AND lower(name) = lower($2)`, p.WorkspaceID, name).Scan(&id)
@@ -432,20 +475,19 @@ func setCompany(ctx context.Context, tx pgx.Tx, p *auth.Principal, b *contactWri
 		id = ids.New()
 		if _, err := tx.Exec(ctx, `INSERT INTO companies (id, workspace_id, name, domain, external_id, notes, custom, fields) VALUES ($1,$2,$3,'',NULL,'','{}','{}')`,
 			id, p.WorkspaceID, name); err != nil {
-			return companyUniqueErr(err)
+			return uuid.Nil, companyUniqueErr(err)
 		}
 		co, err := loadCompany(ctx, tx, p.WorkspaceID, id)
 		if err != nil {
-			return err
+			return uuid.Nil, err
 		}
 		if _, err := events.Publish(ctx, tx, events.Event{WorkspaceID: p.WorkspaceID, Type: "company.created", Data: map[string]any{"company": co}}); err != nil {
-			return err
+			return uuid.Nil, err
 		}
 	} else if err != nil {
-		return err
+		return uuid.Nil, err
 	}
-	b.CompanyID = Nullable[string]{Set: true, Value: id.String()}
-	return nil
+	return id, nil
 }
 
 // fieldValue turns a cell into what a custom field of that type takes.

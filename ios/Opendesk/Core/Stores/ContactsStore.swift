@@ -225,10 +225,10 @@ final class ContactsStore {
 
     /// Whether a contact belongs in the list as filtered (for live inserts).
     private func matches(_ contact: Contact) -> Bool {
-        if let company, contact.company?.id != company.id { return false }
+        if let company, !contact.isIn(company: company.id) { return false }
         if let tag, !contact.tags.contains(where: { $0.name.caseInsensitiveCompare(tag) == .orderedSame }) { return false }
         if !search.isEmpty {
-            let haystack = [contact.name, contact.email ?? "", contact.company?.name ?? ""] + contact.allPhones
+            let haystack = [contact.name, contact.email ?? ""] + contact.allCompanies.map(\.name) + contact.allPhones
             if !haystack.contains(where: { $0.localizedCaseInsensitiveContains(search) }), !PhoneNumbers.match(search, in: contact.allPhones) { return false }
         }
         return true
@@ -250,12 +250,12 @@ final class ContactsStore {
                 if let id = envelope.string("contact_id") { contacts.removeAll { $0.id == id } }
             case "company.updated":
                 if let company = envelope.member("company", as: Company.self) {
-                    for index in contacts.indices where contacts[index].company?.id == company.id { contacts[index].company = company.ref }
+                    for index in contacts.indices where contacts[index].isIn(company: company.id) { contacts[index].update(company: company.ref) }
                     if self.company?.id == company.id { self.company = company.ref }
                 }
             case "company.deleted":
                 if let id = envelope.string("company_id") {
-                    for index in contacts.indices where contacts[index].company?.id == id { contacts[index].company = nil }
+                    for index in contacts.indices where contacts[index].isIn(company: id) { contacts[index].leave(company: id) }
                     if company?.id == id { company = nil }
                 }
             default:

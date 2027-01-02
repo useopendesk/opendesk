@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Mail, Pencil, Phone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/ui/avatar";
-import { CompanyGlyph } from "./bits";
+import { ContactCompanyLinks } from "./ContactCompanies";
 import { phonesOf } from "./ContactPhones";
 import { PhoneNumber } from "./PhoneNumber";
 import { VerificationBadge } from "./VerificationBadge";
@@ -18,7 +18,7 @@ import { relShort } from "@/lib/format";
 import { q } from "@/lib/queries";
 
 /**
- * A contact at a glance: identity, company, notes and recent tickets. Used in
+ * A contact at a glance: identity, companies, notes and recent tickets. Used in
  * the ticket side panel and anywhere a contact needs summarising.
  */
 export function ContactCard({ contactId, compact, excludeTicketId }: { contactId: string; compact?: boolean; excludeTicketId?: string }) {
@@ -65,17 +65,7 @@ export function ContactCard({ contactId, compact, excludeTicketId }: { contactId
             {c.blocked && <Badge tone="danger">{t("contact.blocked")}</Badge>}
             <VerificationBadge v={c.verification} />
           </div>
-          {c.company && (
-            <Link
-              to="/companies/{-$companyId}"
-              params={{ companyId: c.company.id }}
-              search={{ q: undefined }}
-              className="mt-0.5 flex items-center gap-1 truncate text-xs text-fg-3 hover:text-fg"
-            >
-              <CompanyGlyph name={c.company.name} src={c.company.avatar_url} size="xs" />
-              {c.company.name}
-            </Link>
-          )}
+          <ContactCompanyLinks c={c} className="mt-0.5 w-fit max-w-full text-xs text-fg-3" />
         </div>
         <Tooltip content={t("contact.open")}>
           <Link

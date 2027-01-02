@@ -30,6 +30,7 @@ const contact: Contact = {
   email: "alex@example.test",
   emails: [],
   phones: [],
+  companies: [],
   name: "Alex",
   phone: "",
   avatar_url: null,

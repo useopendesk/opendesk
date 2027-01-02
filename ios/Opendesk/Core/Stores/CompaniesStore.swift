@@ -161,7 +161,7 @@ final class CompaniesStore {
             case "contact.created", "contact.deleted":
                 scheduleRefresh()
             case "contact.updated":
-                if envelope.member("contact", as: Contact.self)?.company != nil { scheduleRefresh() }
+                if envelope.member("contact", as: Contact.self)?.allCompanies.isEmpty == false { scheduleRefresh() }
             default:
                 break
             }

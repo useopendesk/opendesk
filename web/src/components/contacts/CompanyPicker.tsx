@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Picker } from "@/components/ui/picker";
 import { toast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api/client";
@@ -13,8 +13,23 @@ import { CompanyGlyph } from "./bits";
 import { useDebounced } from "./hooks";
 import { qk } from "@/lib/queries";
 
-/** Pick a company with server-side search. `null` clears it. A name that matches no company can be created from the list and is picked at once. */
-export function CompanyPicker({ value, onChange, id }: { value: CompanyRef | null; onChange: (c: CompanyRef | null) => void; id?: string }) {
+/**
+ * Pick a company with server-side search. `null` clears it. A name that matches no company can be created from the
+ * list and is picked at once. With `without` it adds one to a list: those are left out, and there is nothing to clear.
+ */
+export function CompanyPicker({
+  value,
+  onChange,
+  id,
+  without,
+  trigger,
+}: {
+  value: CompanyRef | null;
+  onChange: (c: CompanyRef | null) => void;
+  id?: string;
+  without?: CompanyRef[];
+  trigger?: ReactNode;
+}) {
   const { t: ui } = useTranslation("ui");
   const { t } = useTranslation("contacts");
   const qc = useQueryClient();
@@ -26,10 +41,12 @@ export function CompanyPicker({ value, onChange, id }: { value: CompanyRef | nul
     queryKey: qk.of("companies", "pick", term),
     queryFn: () => api.companies.search({ q: term || undefined, limit: 12 }),
   });
-  const rows = data?.data ?? [];
+  const found = data?.data ?? [];
+  const rows = without ? found.filter((c) => !without.some((w) => w.id === c.id)) : found;
   // Offer to create only once the search for what was typed has answered, so an existing
   // company still loading is never created again.
   const searched = term === query && data !== undefined && !isFetching;
+  const listed = !!without?.some((w) => w.name.toLowerCase() === query.trim().toLowerCase());
   const create = useMutation({
     mutationFn: (name: string) => api.companies.create({ name, domain: "", notes: "" }),
     onSuccess: (c) => {
@@ -46,10 +63,10 @@ export function CompanyPicker({ value, onChange, id }: { value: CompanyRef | nul
       open={open}
       onOpenChange={setOpen}
       items={[
-        { value: "__none", label: "No company", icon: <span className="size-3.5" /> },
+        ...(without ? [] : [{ value: "__none", label: t("bulk.noCompany"), icon: <span className="size-3.5" /> }]),
         ...rows.map((c) => ({ value: c.id, label: c.name, hint: c.domain, icon: <CompanyGlyph name={c.name} src={c.avatar_url} size="xs" /> })),
       ]}
-      value={value?.id ?? "__none"}
+      value={value?.id ?? (without ? null : "__none")}
       width={300}
       placeholder={ui("searchCompanies")}
       onQueryChange={setQuery}
@@ -58,18 +75,20 @@ export function CompanyPicker({ value, onChange, id }: { value: CompanyRef | nul
         const c = rows.find((r) => r.id === v);
         if (c) onChange({ id: c.id, name: c.name, domain: c.domain, avatar_url: c.avatar_url });
       }}
-      onCreate={canCreate && searched && !create.isPending ? (name) => create.mutate(name) : undefined}
+      onCreate={canCreate && searched && !listed && !create.isPending ? (name) => create.mutate(name) : undefined}
       createLabel={t("createCompany")}
       trigger={
-        <button
-          id={id}
-          type="button"
-          className="flex h-8 w-full items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-start text-sm shadow-[0_1px_1px_rgb(0_0_0/0.02)] hover:border-line-strong focus-visible:border-fg-3"
-        >
-          {value ? <CompanyGlyph name={value.name} src={value.avatar_url} size="xs" /> : <Building2 className="size-3.5 shrink-0 text-fg-3" />}
-          <span className={cn("min-w-0 flex-1 truncate", !value && "text-fg-4")}>{value?.name ?? "No company"}</span>
-          <ChevronDown className="size-3.5 text-fg-3" />
-        </button>
+        trigger ?? (
+          <button
+            id={id}
+            type="button"
+            className="flex h-8 w-full items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-start text-sm shadow-[0_1px_1px_rgb(0_0_0/0.02)] hover:border-line-strong focus-visible:border-fg-3"
+          >
+            {value ? <CompanyGlyph name={value.name} src={value.avatar_url} size="xs" /> : <Building2 className="size-3.5 shrink-0 text-fg-3" />}
+            <span className={cn("min-w-0 flex-1 truncate", !value && "text-fg-4")}>{value?.name ?? t("bulk.noCompany")}</span>
+            <ChevronDown className="size-3.5 text-fg-3" />
+          </button>
+        )
       }
     />
   );

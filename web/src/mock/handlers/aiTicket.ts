@@ -644,6 +644,7 @@ function contact(ws: WsData, name: string, email: string, language: string, note
     email,
     emails: [],
     phones: [],
+    companies: [],
     name,
     phone: "",
     avatar_url: null,

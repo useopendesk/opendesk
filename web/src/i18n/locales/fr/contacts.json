@@ -90,6 +90,17 @@
     "primaryTitle": "Définir comme adresse principale ?",
     "primaryBody": "{{email}} devient l’e-mail du contact et {{old}} reste comme autre adresse. La connexion au portail client utilisera alors {{email}}."
   },
+  "companies": {
+    "label": "Entreprises",
+    "hint": "Ses tickets, les modèles et les rapports utilisent l’entreprise principale. Le contact apparaît dans chacune d’elles.",
+    "hintNone": "Choisissez celle que ses tickets, les modèles et les rapports doivent utiliser. Le contact apparaît dans chacune d’elles.",
+    "add": "Ajouter une entreprise",
+    "primary": "Principale",
+    "makePrimary": "Définir comme principale",
+    "remove": "Retirer",
+    "removeLabel": "Retirer {{company}}",
+    "others": "Autres entreprises"
+  },
   "phones": {
     "label": "Numéros de téléphone",
     "hint": "Les appels et les messages WhatsApp de chacun de ces numéros sont rattachés à ce contact.",
@@ -265,15 +276,15 @@
     "deleteBody": {
       "contacts_one": "Cette personne est supprimée définitivement. Ses tickets restent, sans client. Cette action est irréversible.",
       "contacts_other": "Ces {{count}} personnes sont supprimées définitivement. Leurs tickets restent, sans client. Cette action est irréversible.",
-      "companies_one": "Cette entreprise est supprimée définitivement. Ses personnes restent, sans entreprise. Cette action est irréversible.",
-      "companies_other": "Ces {{count}} entreprises sont supprimées définitivement. Leurs personnes restent, sans entreprise. Cette action est irréversible.",
+      "companies_one": "Cette entreprise est supprimée définitivement. Ses personnes restent. Cette action est irréversible.",
+      "companies_other": "Ces {{count}} entreprises sont supprimées définitivement. Leurs personnes restent. Cette action est irréversible.",
       "contacts_many": "Ces {{count}} personnes sont supprimées définitivement. Leurs tickets restent, sans client. Cette action est irréversible.",
-      "companies_many": "Ces {{count}} entreprises sont supprimées définitivement. Leurs personnes restent, sans entreprise. Cette action est irréversible."
+      "companies_many": "Ces {{count}} entreprises sont supprimées définitivement. Leurs personnes restent. Cette action est irréversible."
     },
     "deleteAllTitle": "Supprimer tous les résultats",
     "deleteAllBody": {
       "contacts": "Toutes les personnes qui correspondent à la recherche et aux filtres sont supprimées définitivement, 1 000 au plus. Leurs tickets restent, sans client. Cette action est irréversible.",
-      "companies": "Toutes les entreprises qui correspondent à la recherche et aux filtres sont supprimées définitivement, 1 000 au plus. Leurs personnes restent, sans entreprise. Cette action est irréversible."
+      "companies": "Toutes les entreprises qui correspondent à la recherche et aux filtres sont supprimées définitivement, 1 000 au plus. Leurs personnes restent. Cette action est irréversible."
     },
     "selectedWord_many": "sélectionnés",
     "updated_many": "{{count}} fiches mises à jour",
@@ -424,6 +435,10 @@
       "company": {
         "label": "Société",
         "hint": "Par nom ; les nouvelles sont créées"
+      },
+      "other_companies": {
+        "label": "Autres sociétés",
+        "hint": "Séparées par des points-virgules ou des barres ; les nouvelles sont créées"
       },
       "external_id": {
         "label": "ID externe",

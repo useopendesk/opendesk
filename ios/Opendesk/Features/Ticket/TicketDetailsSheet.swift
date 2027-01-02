@@ -309,7 +309,7 @@ struct TicketDetailsSheet: View {
                     }
                     .buttonStyle(RowPressStyle())
                     if let full {
-                        if let company = full.company {
+                        ForEach(full.allCompanies) { company in
                             Hairline(inset: 14)
                             fact("building.2", company.name, detail: company.domain.isEmpty ? nil : company.domain)
                         }

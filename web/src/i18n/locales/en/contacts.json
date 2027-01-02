@@ -88,6 +88,17 @@
     "primaryTitle": "Make this the primary address?",
     "primaryBody": "{{email}} becomes the contact’s email, and {{old}} stays as another address. Signing in to the customer portal then uses {{email}}."
   },
+  "companies": {
+    "label": "Companies",
+    "hint": "Their tickets, templates and reports use the primary company. They show up under each of them.",
+    "hintNone": "Pick the one their tickets, templates and reports should use. They show up under each of them.",
+    "add": "Add company",
+    "primary": "Primary",
+    "makePrimary": "Make primary",
+    "remove": "Remove",
+    "removeLabel": "Remove {{company}}",
+    "others": "Other companies"
+  },
   "phones": {
     "label": "Phone numbers",
     "hint": "Calls and WhatsApp messages from any of these numbers go to this contact.",
@@ -261,13 +272,13 @@
     "deleteBody": {
       "contacts_one": "This person is deleted for good. Their tickets stay, without a customer. This can't be undone.",
       "contacts_other": "These {{count}} people are deleted for good. Their tickets stay, without a customer. This can't be undone.",
-      "companies_one": "This company is deleted for good. Its people stay, without a company. This can't be undone.",
-      "companies_other": "These {{count}} companies are deleted for good. Their people stay, without a company. This can't be undone."
+      "companies_one": "This company is deleted for good. Its people stay. This can't be undone.",
+      "companies_other": "These {{count}} companies are deleted for good. Their people stay. This can't be undone."
     },
     "deleteAllTitle": "Delete everyone who matches",
     "deleteAllBody": {
       "contacts": "Everyone who matches the search and filters is deleted for good, up to 1000 people. Their tickets stay, without a customer. This can't be undone.",
-      "companies": "Every company that matches the search and filters is deleted for good, up to 1000. Their people stay, without a company. This can't be undone."
+      "companies": "Every company that matches the search and filters is deleted for good, up to 1000. Their people stay. This can't be undone."
     },
     "setField": "Set field",
     "setFieldTitle": "Set a field",
@@ -403,6 +414,10 @@
       "company": {
         "label": "Company",
         "hint": "By name; new ones are created"
+      },
+      "other_companies": {
+        "label": "Other companies",
+        "hint": "Separated by semicolons or bars; new ones are created"
       },
       "external_id": {
         "label": "External ID",

@@ -36,6 +36,19 @@ type Person struct {
 	Mobile  string // a second number, when the source keeps one beside Phone
 	Company string // company or organization name
 	Domain  string // the company's domain, when the source has one
+	// Others are the companies the source has the person in beside Company.
+	Others []Company
+}
+
+// Company is a person's company or organization.
+type Company struct {
+	Name   string
+	Domain string // when the source has one
+}
+
+// Companies are all of a person's companies, Company first.
+func (p Person) Companies() []Company {
+	return append([]Company{{Name: p.Company, Domain: p.Domain}}, p.Others...)
 }
 
 // Agent is a person who works in the source helpdesk.

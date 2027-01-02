@@ -325,7 +325,8 @@ func (z *zendesk) Tickets(ctx context.Context, cursor string, since, updatedSinc
 		}
 		if t.OrganizationID != 0 {
 			orgIDs = append(orgIDs, t.OrganizationID)
-		} else if u, ok := z.users[t.RequesterID]; ok {
+		}
+		if u, ok := z.users[t.RequesterID]; ok && u.OrganizationID != t.OrganizationID {
 			orgIDs = append(orgIDs, u.OrganizationID)
 		}
 	}
@@ -369,17 +370,27 @@ func (z *zendesk) ticket(t ticket, solved map[int64]time.Time) source.Ticket {
 	}
 	if t.RequesterID != 0 {
 		p := &source.Person{ID: id(t.RequesterID)}
-		orgID := t.OrganizationID
+		// The person's default organization is their primary one; the ticket can be for another.
+		orgIDs := []int64{t.OrganizationID}
 		if u, ok := z.users[t.RequesterID]; ok {
 			p.Name, p.Email, p.Phone = u.Name, u.Email, u.Phone
-			if orgID == 0 {
-				orgID = u.OrganizationID
+			if u.OrganizationID != t.OrganizationID {
+				orgIDs = []int64{u.OrganizationID, t.OrganizationID}
 			}
 		}
-		if o, ok := z.orgs[orgID]; ok && orgID != 0 {
-			p.Company = o.Name
+		for _, orgID := range orgIDs {
+			o, ok := z.orgs[orgID]
+			if !ok || orgID == 0 {
+				continue
+			}
+			co := source.Company{Name: o.Name}
 			if d := source.Strings(o.DomainNames); len(d) > 0 {
-				p.Domain = d[0]
+				co.Domain = d[0]
+			}
+			if p.Company == "" {
+				p.Company, p.Domain = co.Name, co.Domain
+			} else {
+				p.Others = append(p.Others, co)
 			}
 		}
 		out.Requester = p

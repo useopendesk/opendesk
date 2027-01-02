@@ -221,6 +221,9 @@ func searchContacts(ctx context.Context, rc *runCtx, in json.RawMessage) (output
 		Company     *struct {
 			Name string `json:"name"`
 		} `json:"company"`
+		Companies []struct {
+			Name string `json:"name"`
+		} `json:"companies"`
 	}]
 	q := url.Values{"q": {clip(a.Query, 200)}, "limit": {"10"}}
 	if err := rc.read.get(ctx, "/v1/contacts", q, &pg); err != nil {
@@ -236,6 +239,13 @@ func searchContacts(ctx context.Context, rc *runCtx, in json.RawMessage) (output
 		company := ""
 		if c.Company != nil {
 			company = "; company " + c.Company.Name
+		}
+		for i, co := range c.Companies {
+			if i == 0 {
+				company += "; also at " + co.Name
+			} else {
+				company += ", " + co.Name
+			}
 		}
 		fmt.Fprintf(&b, "%s <%s>%s; %d tickets; id %s\n", c.Name, email, company, c.TicketCount, c.ID)
 		label := c.Name

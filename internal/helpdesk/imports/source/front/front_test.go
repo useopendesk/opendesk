@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -338,7 +339,7 @@ func TestTickets(t *testing.T) {
 	if !tk.CreatedAt.Equal(time.Unix(mar1, 0)) || !tk.UpdatedAt.Equal(time.Unix(mar1+3600, 0)) {
 		t.Errorf("times = %v %v", tk.CreatedAt, tk.UpdatedAt)
 	}
-	if tk.Requester == nil || *tk.Requester != (source.Person{ID: "crd_9", Email: "bob@example.com", Name: "Bob Example"}) {
+	if tk.Requester == nil || !reflect.DeepEqual(*tk.Requester, source.Person{ID: "crd_9", Email: "bob@example.com", Name: "Bob Example"}) {
 		t.Errorf("requester = %+v", tk.Requester)
 	}
 	if !all[1].Skip || !all[2].Skip {
@@ -433,7 +434,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("messages = %v", got)
 	}
 	in, note, bot, reply := tk.Messages[0], tk.Messages[1], tk.Messages[2], tk.Messages[3]
-	if in.Agent || in.Note || in.AuthorID != "" || in.Author != (source.Person{ID: "crd_9", Email: "bob@example.com", Name: "Bob Example"}) ||
+	if in.Agent || in.Note || in.AuthorID != "" || !reflect.DeepEqual(in.Author, source.Person{ID: "crd_9", Email: "bob@example.com", Name: "Bob Example"}) ||
 		in.HTML != "<p>It broke</p>" || in.Text != "It broke" {
 		t.Errorf("inbound = %+v", in)
 	}

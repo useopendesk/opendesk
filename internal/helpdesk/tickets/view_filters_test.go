@@ -243,6 +243,13 @@ func TestListLeavesOutContactsAndCompanies(t *testing.T) {
 			t.Errorf("%q: got %v want %v", cs.q, got, cs.want)
 		}
 	}
+	// A contact is in its other companies as much as in its primary one.
+	initech := company(ws.ID, "Initech")
+	e.Exec(`INSERT INTO contact_companies (workspace_id, contact_id, company_id) VALUES ($1, $2, $4), ($1, $3, $4)`, ws.ID, cat, dan, initech)
+	if got := idsOf(list(t, e, agent, "company_not="+initech.String())); !sameSet(got, []uuid.UUID{ta, tb, tn}) {
+		t.Errorf("another company left out: got %v", got)
+	}
+	e.Exec(`DELETE FROM contact_companies WHERE company_id = $1`, initech)
 	tooMany := make([]string, 51)
 	for i := range tooMany {
 		tooMany[i] = ids.New().String()

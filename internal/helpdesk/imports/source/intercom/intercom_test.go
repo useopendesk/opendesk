@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -142,9 +143,10 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/contacts/c1":
 		_, _ = io.WriteString(w, `{"type":"contact","id":"c1","role":"user","email":"jo@customer.test","name":"Jo Customer","phone":"+15551234",
-		 "companies":{"type":"list","data":[{"type":"company","id":"co1","url":"/companies/co1"}],"url":"/contacts/c1/companies","total_count":1,"has_more":false}}`)
+		 "companies":{"type":"list","data":[{"type":"company","id":"co1","url":"/companies/co1"}],"url":"/contacts/c1/companies","total_count":2,"has_more":false}}`)
 	case "/contacts/c1/companies":
-		_, _ = io.WriteString(w, `{"type":"list","data":[{"type":"company","id":"co1","company_id":"1","name":"Customer Co","website":"https://www.customer.test/about"}],"total_count":1}`)
+		_, _ = io.WriteString(w, `{"type":"list","data":[{"type":"company","id":"co1","company_id":"1","name":"Customer Co","website":"https://www.customer.test/about"},
+		 {"type":"company","id":"co2","company_id":"2","name":"Second Co","website":""}],"total_count":2}`)
 	case "/contacts/gone":
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = io.WriteString(w, `{"type":"error.list","errors":[{"code":"not_found","message":"User Not Found"}]}`)
@@ -294,8 +296,9 @@ func TestTickets(t *testing.T) {
 	if a.SolvedAt == nil || !a.SolvedAt.Equal(time.Unix(1700000400, 0)) || !a.CreatedAt.Equal(time.Unix(1700000000, 0)) || !a.UpdatedAt.Equal(time.Unix(1700000500, 0)) {
 		t.Errorf("ticket 101 times %v %v %v", a.SolvedAt, a.CreatedAt, a.UpdatedAt)
 	}
-	want := source.Person{ID: "c1", Email: "jo@customer.test", Name: "Jo Customer", Phone: "+15551234", Company: "Customer Co", Domain: "customer.test"}
-	if a.Requester == nil || *a.Requester != want {
+	want := source.Person{ID: "c1", Email: "jo@customer.test", Name: "Jo Customer", Phone: "+15551234", Company: "Customer Co", Domain: "customer.test",
+		Others: []source.Company{{Name: "Second Co"}}}
+	if a.Requester == nil || !reflect.DeepEqual(*a.Requester, want) {
 		t.Errorf("requester %+v", a.Requester)
 	}
 	if a.Loaded {
@@ -362,7 +365,7 @@ func TestLoad(t *testing.T) {
 	}
 	first := ms[0]
 	if first.Agent || first.Note || first.HTML != "<p>Hi, I want a refund.</p>" || !first.CreatedAt.Equal(time.Unix(1700000000, 0)) ||
-		first.Author != (source.Person{ID: "c1", Name: "Jo Customer", Email: "jo@customer.test"}) {
+		!reflect.DeepEqual(first.Author, source.Person{ID: "c1", Name: "Jo Customer", Email: "jo@customer.test"}) {
 		t.Errorf("source message %+v", first)
 	}
 	if len(first.Attachments) != 1 || first.Attachments[0].Name != "receipt.pdf" || first.Attachments[0].ContentType != "application/pdf" ||

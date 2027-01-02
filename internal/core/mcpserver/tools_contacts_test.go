@@ -123,6 +123,37 @@ func TestContactAndCompanySync(t *testing.T) {
 		t.Fatalf("create_contact took remove_phones: %s", text(res))
 	}
 	up = contactOut{}
+	// Companies beside the primary are added and taken off one by one, found as any company is.
+	call(t, s, "create_company", map[string]any{"name": "Second", "domain": "second.example"}, nil)
+	call(t, s, "create_company", map[string]any{"name": "Third", "external_id": "crm-co-3"}, nil)
+	var works struct {
+		Contact struct {
+			Company struct {
+				Name string `json:"name"`
+			} `json:"company"`
+			Companies []struct {
+				Name string `json:"name"`
+			} `json:"other_companies"`
+		} `json:"contact"`
+	}
+	call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "add_companies": []string{"second.example", "crm-co-3"}}, &works)
+	if c := works.Contact; c.Company.Name != "Skeps" || len(c.Companies) != 2 || c.Companies[0].Name != "Second" || c.Companies[1].Name != "Third" {
+		t.Fatalf("companies added: %+v", works)
+	}
+	works.Contact.Companies = nil
+	call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "remove_companies": []string{"Second"}}, nil)
+	call(t, s, "get_contact", map[string]any{"contact": ct.Contact.ID}, &works)
+	if c := works.Contact; c.Company.Name != "Skeps" || len(c.Companies) != 1 || c.Companies[0].Name != "Third" {
+		t.Fatalf("company removed: %+v", works)
+	}
+	if res := call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "add_companies": []string{"Nowhere"}}, nil); !res.IsError {
+		t.Fatalf("unknown company added: %s", text(res))
+	}
+	if res := call(t, s, "create_contact", map[string]any{"name": "X", "remove_companies": []string{"Third"}}, nil); !res.IsError {
+		t.Fatalf("create_contact took remove_companies: %s", text(res))
+	}
+	call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "remove_companies": []string{"crm-co-3"}}, nil)
+
 	call(t, s, "update_contact", map[string]any{"contact": ct.Contact.ID, "company": "none"}, &up)
 	if up.Contact.Company != nil {
 		t.Fatalf("company not removed: %+v", up)

@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/useopendesk/opendesk/internal/helpdesk/imports/source"
@@ -40,6 +41,10 @@ func scrubPerson(p source.Person) source.Person {
 	p.Email, p.Name = dropNUL(p.Email), dropNUL(p.Name)
 	p.Phone, p.Mobile = dropNUL(p.Phone), dropNUL(p.Mobile)
 	p.Company, p.Domain = dropNUL(p.Company), dropNUL(p.Domain)
+	p.Others = slices.Clone(p.Others)
+	for i, c := range p.Others {
+		p.Others[i] = source.Company{Name: dropNUL(c.Name), Domain: dropNUL(c.Domain)}
+	}
 	return p
 }
 

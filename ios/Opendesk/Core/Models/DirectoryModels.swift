@@ -24,7 +24,10 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
     var phones: [String]?
     var avatarURL: String?
     var avatarSource: String?
+    /// The primary company.
     var company: CompanyRef?
+    /// Its other companies, after the primary; nil from an older server, which keeps one.
+    var companies: [CompanyRef]?
     var externalID: String?
     var notes: String
     var tags: [TagRef]
@@ -35,7 +38,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
     var updatedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, name, phone, phones, company, notes, tags, fields, blocked
+        case id, email, name, phone, phones, company, companies, notes, tags, fields, blocked
         case avatarURL = "avatar_url"
         case avatarSource = "avatar_source"
         case externalID = "external_id"
@@ -54,6 +57,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
         avatarURL = try c.decodeIfPresent(String.self, forKey: .avatarURL)
         avatarSource = try c.decodeIfPresent(String.self, forKey: .avatarSource)
         company = try c.decodeIfPresent(CompanyRef.self, forKey: .company)
+        companies = try c.decodeIfPresent([CompanyRef].self, forKey: .companies)
         externalID = try c.decodeIfPresent(String.self, forKey: .externalID)
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         tags = try c.decodeIfPresent([TagRef].self, forKey: .tags) ?? []
@@ -65,7 +69,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
     }
 
     init(id: String, email: String?, name: String, phone: String = "", phones: [String] = [], avatarURL: String? = nil, avatarSource: String? = nil,
-         company: CompanyRef? = nil, externalID: String? = nil, notes: String = "", tags: [TagRef] = [],
+         company: CompanyRef? = nil, companies: [CompanyRef] = [], externalID: String? = nil, notes: String = "", tags: [TagRef] = [],
          fields: [String: JSONValue] = [:], blocked: Bool = false, ticketCount: Int = 0, createdAt: Date, updatedAt: Date? = nil) {
         self.id = id
         self.email = email
@@ -75,6 +79,7 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
         self.avatarURL = avatarURL
         self.avatarSource = avatarSource
         self.company = company
+        self.companies = companies
         self.externalID = externalID
         self.notes = notes
         self.tags = tags
@@ -92,6 +97,23 @@ struct Contact: Codable, Hashable, Sendable, Identifiable {
 
     /// Every number, the primary first.
     var allPhones: [String] { (phone.isEmpty ? [] : [phone]) + (phones ?? []) }
+
+    /// Every company, the primary first. A contact can have others and no primary.
+    var allCompanies: [CompanyRef] { (company.map { [$0] } ?? []) + (companies ?? []) }
+
+    func isIn(company id: String) -> Bool { allCompanies.contains { $0.id == id } }
+
+    /// Brings a company's new name, domain or logo to the contact.
+    mutating func update(company ref: CompanyRef) {
+        if company?.id == ref.id { company = ref }
+        companies = companies?.map { $0.id == ref.id ? ref : $0 }
+    }
+
+    /// Takes the contact out of a company. No other one becomes the primary.
+    mutating func leave(company id: String) {
+        if company?.id == id { company = nil }
+        companies?.removeAll { $0.id == id }
+    }
 
     var ref: ContactRef { ContactRef(id: id, email: email, name: name, avatarURL: avatarURL) }
 }

@@ -12,7 +12,7 @@ import (
 )
 
 // MergeContacts folds contact src into dst and removes src: its tickets, messages, calls,
-// uploads, labels, addresses and phone numbers become dst's. src's widget sessions end with it: a browser
+// uploads, labels, addresses, phone numbers and companies become dst's. src's widget sessions end with it: a browser
 // holding one proves only that it was src, so it never reads dst's conversations. dst keeps its own name, phone, company,
 // external id and primary email, taking src's where it has none; notes are joined and custom
 // values and fields merged with dst's winning. It returns the tickets that moved, for the
@@ -147,6 +147,14 @@ func MergeContacts(ctx context.Context, tx pgx.Tx, wid, src, dst uuid.UUID) ([]u
 	if company == nil {
 		company = from.companyID
 	}
+	// src's companies, the primary too, sit beside dst's primary.
+	others, err := uuidsFrom(ctx, tx, `SELECT company_id FROM contact_companies WHERE workspace_id = $1 AND contact_id = $2 ORDER BY created_at, company_id`, wid, src)
+	if err != nil {
+		return nil, err
+	}
+	if from.companyID != nil {
+		others = append([]uuid.UUID{*from.companyID}, others...)
+	}
 	if external == nil {
 		external = from.externalID
 	}
@@ -170,6 +178,11 @@ func MergeContacts(ctx context.Context, tx pgx.Tx, wid, src, dst uuid.UUID) ([]u
 	}
 	if _, err := tx.Exec(ctx, `UPDATE contacts SET name = $3, company_id = $4, external_id = $5, notes = $6, custom = $7,
 		fields = $8, email = $9, updated_at = now() WHERE workspace_id = $1 AND id = $2`, wid, dst, name, company, external, notes, custom, fields, primary); err != nil {
+		return nil, err
+	}
+	if err := putContactCompanies(ctx, tx, wid, dst, others); errors.Is(err, errTooManyCompanies) {
+		return nil, httpx.Validation("the merged contact would have more than 20 companies beside its primary one")
+	} else if err != nil {
 		return nil, err
 	}
 	// Verification (contracts/api.md "Contact verification"): dst takes src's proof when it has

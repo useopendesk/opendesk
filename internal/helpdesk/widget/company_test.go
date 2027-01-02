@@ -214,3 +214,27 @@ func TestSessionAddressNeverJoinsACompany(t *testing.T) {
 		t.Fatalf("company %v with domain %q", got, dom)
 	}
 }
+
+// Identify sets the primary company. The companies the team added stay, and one of them that the
+// page names swaps places with the primary.
+func TestSessionCompanyKeepsOthers(t *testing.T) {
+	e, ws := setup(t)
+	secret := []byte("s3cret")
+	e.Exec(`INSERT INTO companies (workspace_id, name, external_id) VALUES ($1, 'A', 'a'), ($1, 'B', 'b'), ($1, 'C', 'c')`, ws.ID)
+	identify := func(company, want string) {
+		t.Helper()
+		s := written(t, e, map[string]any{"key": ws.WidgetKey, "user_id": "user-1", "user_hash": crypto.HMACHex(secret, "user-1"), "company": map[string]any{"id": company}})
+		var got string
+		e.Scalar(`SELECT concat_ws(' ', co.name, (SELECT string_agg(xo.name, ' ' ORDER BY x.created_at) FROM contact_companies x JOIN companies xo ON xo.id = x.company_id WHERE x.contact_id = c.id))
+			FROM contacts c JOIN companies co ON co.id = c.company_id WHERE c.id = $1`, &got, s.Contact.ID)
+		if got != want {
+			t.Fatalf("after identify with %s: in %q, want %q", company, got, want)
+		}
+	}
+	identify("a", "A")
+	e.Exec(`INSERT INTO contact_companies (workspace_id, contact_id, company_id) SELECT $1, c.id, co.id FROM contacts c, companies co
+		WHERE c.workspace_id = $1 AND c.company_id IS NOT NULL AND co.workspace_id = $1 AND co.name = 'B'`, ws.ID)
+	identify("a", "A B")
+	identify("b", "B A")
+	identify("c", "C A")
+}

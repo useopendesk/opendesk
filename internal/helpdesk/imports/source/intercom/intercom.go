@@ -480,7 +480,7 @@ type contact struct {
 	} `json:"companies"`
 }
 
-// contact reads a contact and its first company; nil when the contact is gone.
+// contact reads a contact and its companies, the first as its primary one; nil when the contact is gone.
 func (s *intercom) contact(ctx context.Context, cid string) (*source.Person, error) {
 	if p, ok := s.contacts[cid]; ok {
 		return p, nil
@@ -508,8 +508,11 @@ func (s *intercom) contact(ctx context.Context, cid string) (*source.Person, err
 		}
 		for _, co := range cos.Data {
 			if name := strings.TrimSpace(co.Name); name != "" {
-				p.Company, p.Domain = name, domain(co.Website)
-				break
+				if p.Company == "" {
+					p.Company, p.Domain = name, domain(co.Website)
+				} else {
+					p.Others = append(p.Others, source.Company{Name: name, Domain: domain(co.Website)})
+				}
 			}
 		}
 	}

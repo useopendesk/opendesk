@@ -7,7 +7,7 @@ Scopes: `contacts:read` to read, `contacts:write` to change.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/contacts` | List contacts. Filters: `q`, `company_id` (`none` for people without a company), `tag`, `blocked`, `external_id` (exact), `field.<key>`. `sort`: `-created` (default), `created`, `name`, `-name`, `-tickets`, `tickets`, `-updated`, `updated` |
+| `GET` | `/v1/contacts` | List contacts. Filters: `q`, `company_id` (any of a person's companies; `none` for people without one), `tag`, `blocked`, `external_id` (exact), `field.<key>`. `sort`: `-created` (default), `created`, `name`, `-name`, `-tickets`, `tickets`, `-updated`, `updated` |
 | `POST` | `/v1/contacts` | Create a contact |
 | `GET` | `/v1/contacts/{id}` | Get a contact |
 | `PATCH` | `/v1/contacts/{id}` | Update a contact |
@@ -43,7 +43,8 @@ type Contact = {
   phone: string;               // the primary number, "" for none
   phones: string[];            // extra numbers beside the primary
   avatar_url: string;
-  company: { id: string; name: string; domain: string } | null;
+  company: { id: string; name: string; domain: string } | null;   // the primary company
+  companies: { id: string; name: string; domain: string }[];      // the other companies beside it
   external_id: string | null;
   notes: string;
   custom: Record<string, unknown>;
@@ -79,9 +80,9 @@ Every sort pages by key: `next_cursor` holds the last record's value and id, so 
 
 ## Many at once
 
-`POST /v1/contacts/bulk` and `POST /v1/companies/bulk` name their records with `ids` (1 to 100) or with `query`, the list's filters as a body (`q`, `tag`, `external_id`, `fields` as `[{ "key", "op", "value" }]`, and for contacts `company_id` and `blocked`), which acts on at most 1000 records. They take `delete: true` or a `patch`: `add_tags`, `remove_tags`, `fields` (merged, `null` clears a field) and, for contacts, `company_id` (`null` clears it). The answer is `{ "updated": n, "deleted": n }`.
+`POST /v1/contacts/bulk` and `POST /v1/companies/bulk` name their records with `ids` (1 to 100) or with `query`, the list's filters as a body (`q`, `tag`, `external_id`, `fields` as `[{ "key", "op", "value" }]`, and for contacts `company_id` and `blocked`), which acts on at most 1000 records. They take `delete: true` or a `patch`: `add_tags`, `remove_tags`, `fields` (merged, `null` clears a field) and, for contacts, `company_id` (the primary; `null` clears it), `add_company_ids` and `remove_company_ids`. The answer is `{ "updated": n, "deleted": n }`.
 
-A request is all or nothing: an id of another workspace (`404`), a company of another workspace or a value a field refuses (`422`) changes no record. Each record is audited and announced as a single write is. Deleting a contact keeps its tickets, without a contact; deleting a company keeps its people, without a company.
+A request is all or nothing: an id of another workspace (`404`), a company of another workspace or a value a field refuses (`422`) changes no record. Each record is audited and announced as a single write is. Deleting a contact keeps its tickets, without a contact; deleting a company keeps its people, in the other companies they have.
 
 ```bash
 curl -X POST https://api.opendesk.sh/v1/contacts/bulk \
@@ -125,6 +126,30 @@ curl -X PATCH https://api.opendesk.sh/v1/contacts/0192f0c4-... \
   -d '{ "add_phones": ["+32 2 555 01 00"] }'
 ```
 
+## Several companies
+
+A consultant or a bookkeeper can write in for more than one company. `company` is the primary and `companies` holds the others, up to 20. Tickets, templates and reports use the primary. A filter by company finds people by any of theirs, and a company's `contact_count` counts all its people.
+
+They are fields of the contact, so you set them when you create or update it:
+
+| Write | What happens |
+| --- | --- |
+| `"add_company_ids": ["0192..."]` | adds the companies the contact isn't in yet; the first company of a contact becomes its primary |
+| `"remove_company_ids": ["0192..."]` | takes the contact out of them, the primary too |
+| `"company_id": "0192..."`, one of the others | swaps it with the primary |
+| `"company_id": "0192..."`, a new one | replaces the primary and keeps the others |
+| `"company_id": null` | clears the primary and keeps the others |
+| `"company_ids": ["0192..."]` | replaces the whole list beside the primary |
+
+When the primary is cleared, removed or deleted, none of the others takes its place: set `company_id` to say which one is next. To keep one link in step with your own system, use `add_company_ids` and `remove_company_ids`: they leave the companies your team added alone. A company of another workspace, or more than 20 others, is `422`.
+
+```sh
+curl -X PATCH https://api.opendesk.sh/v1/contacts/0192f0c4-... \
+  -H "Authorization: Bearer od_live_..." \
+  -H "Content-Type: application/json" \
+  -d '{ "add_company_ids": ["0192f0c8-..."] }'
+```
+
 ## Several domains
 
 A company can have more than one web domain. `domains` is the whole list with the primary first, and `domain` is the primary, which the logo and the `{{ company.domain }}` variable come from. A search finds the company by any of them. A domain belongs to one company, so setting one another company has is `409`.
@@ -142,9 +167,9 @@ A new contact with an email address and no company joins the company that has ex
 
 ## Merge two contacts
 
-`POST /v1/contacts/{id}/merge` with `{ "into": "<contact id>" }` merges the contact in the path into another one (admin role). The contact in the path is removed, and its tickets, messages, calls, labels, email addresses and phone numbers move to the one that stays; its addresses and numbers become extra ones there, and its chat widget sessions end. The contact that stays keeps its own name, phone, company, external id and primary email, takes the other's where it has none, joins the notes, and merges `custom` and `fields` with its own values winning. It answers with the contact that stays.
+`POST /v1/contacts/{id}/merge` with `{ "into": "<contact id>" }` merges the contact in the path into another one (admin role). The contact in the path is removed, and its tickets, messages, calls, labels, email addresses and phone numbers move to the one that stays; its addresses and numbers become extra ones there, it joins the other's companies, and its chat widget sessions end. The contact that stays keeps its own name, phone, primary company, external id and primary email, takes the other's where it has none, joins the notes, and merges `custom` and `fields` with its own values winning. It answers with the contact that stays.
 
-A blocked and a not blocked contact (`422`), two contacts with different `external_id` values (`409`), and a result with more than 20 extra addresses or 20 extra phone numbers (`422`) are refused. A merge cannot be undone.
+A blocked and a not blocked contact (`422`), two contacts with different `external_id` values (`409`), and a result with more than 20 extra addresses, 20 extra phone numbers or 20 other companies (`422`) are refused. A merge cannot be undone.
 
 Writes to contacts and companies take `tags` (replaces), `add_tags`, `remove_tags` and `fields` (merged, `null` clears), with the same rules as tickets. See [Labels and custom fields](/api/resources/labels-fields/).
 

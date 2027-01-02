@@ -371,7 +371,10 @@ export type Contact = {
   phones: string[];
   avatar_url: string | null;
   avatar_source: AvatarSource | null;
+  /** The primary company: tickets, templates and reports use this one. */
   company: CompanyRef | null;
+  /** The other companies, beside the primary `company`. */
+  companies: CompanyRef[];
   external_id: string | null;
   notes: string;
   custom: Record<string, unknown>;
@@ -4331,6 +4334,7 @@ export type ContactImportMapping = {
   phone?: string;
   other_phones?: string;
   company?: string;
+  other_companies?: string;
   external_id?: string;
   notes?: string;
   labels?: string;

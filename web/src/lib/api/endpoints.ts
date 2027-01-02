@@ -118,6 +118,9 @@ export type CompanyListQuery = ListQuery & { q?: string; tag?: string; sort?: Co
 /** Labels and custom fields on contact and company writes. */
 type LabelWrites = { tags?: string[]; add_tags?: string[]; remove_tags?: string[]; fields?: T.FieldValuesPatch };
 
+/** A contact's companies on a write: `company_id` is the primary, the others are added and removed beside it. */
+type CompanyWrites = { company_id?: string | null; add_company_ids?: string[]; remove_company_ids?: string[] };
+
 export type CreateTicketBody = {
   subject: string;
   contact_id?: string;
@@ -789,12 +792,12 @@ export const api = {
     sourceFile: (id: string) => download(`/v1/messages/${id}/source.eml`),
   },
   contacts: {
-    ...crud<T.Contact, Partial<Pick<T.Contact, "name" | "email" | "phone" | "phones" | "notes" | "external_id" | "blocked" | "custom">> & { company_id?: string | null } & LabelWrites>("/v1/contacts"),
+    ...crud<T.Contact, Partial<Pick<T.Contact, "name" | "email" | "phone" | "phones" | "notes" | "external_id" | "blocked" | "custom">> & CompanyWrites & { company_ids?: string[] } & LabelWrites>("/v1/contacts"),
     search: (q: ContactListQuery) => http.get<T.Page<T.Contact>>("/v1/contacts", { query: listQuery(q) }),
     tickets: (id: string, q?: ListQuery) => http.get<T.Page<T.Ticket>>(`/v1/contacts/${id}/tickets`, { query: q }),
     /** Merges the contact into another (admin): its tickets, messages, addresses and numbers become `into`'s, and it is removed. */
     merge: (id: string, into: string) => http.post<T.Contact>(`/v1/contacts/${id}/merge`, { into }),
-    bulk: (b: DirectoryBulkTarget<ContactBulkQuery> & ({ delete: true } | { patch: DirectoryBulkPatch & { company_id?: string | null } })) =>
+    bulk: (b: DirectoryBulkTarget<ContactBulkQuery> & ({ delete: true } | { patch: DirectoryBulkPatch & CompanyWrites })) =>
       http.post<BulkResult>("/v1/contacts/bulk", b),
     /** A CSV file of the people named by id (at most 1000) or by the People list's filters. */
     exportCsv: (target: { ids: string[] } | { query: ContactBulkQuery }) => downloadPost("/v1/contacts/export", target),

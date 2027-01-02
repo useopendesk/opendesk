@@ -244,7 +244,7 @@ func applyFilters(b *sqlBuilder, wid uuid.UUID, me *uuid.UUID, f listQuery) erro
 	if len(companies) > 0 {
 		// A ticket without a contact, or whose contact has no company, is from none of them.
 		b.add(`NOT EXISTS (SELECT 1 FROM contacts fc WHERE fc.workspace_id = t.workspace_id AND fc.id = t.contact_id
-			AND fc.company_id = ANY(` + b.arg(companies) + `::uuid[]))`)
+			AND ` + domain.ContactInCompanySQL("fc", "= ANY("+b.arg(companies)+"::uuid[])") + `)`)
 	}
 	if a := strings.ToLower(strings.TrimSpace(f.ReceivedAt)); a != "" {
 		b.add("t.received_at = " + b.arg(a))

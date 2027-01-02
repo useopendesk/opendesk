@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Contact
 
-/// Creates a contact or edits one: name, email, phone numbers, company, external id,
+/// Creates a contact or edits one: name, email, phone numbers, companies, external id,
 /// notes and (editing) blocked. Sends only what changed.
 struct ContactEditSheet: View {
     var contact: Contact?
@@ -15,13 +15,12 @@ struct ContactEditSheet: View {
     @State private var name = ""
     @State private var email = ""
     @State private var phones = [DirectoryPhoneRow()]
-    @State private var company: CompanyRef?
+    @State private var companies = DirectoryCompanies()
     @State private var externalID = ""
     @State private var notes = ""
     @State private var blocked = false
     @State private var error: String?
     @State private var saving = false
-    @State private var pickingCompany = false
     @State private var confirmDiscard = false
     @State private var confirmDelete = false
     @State private var filled = false
@@ -31,11 +30,16 @@ struct ContactEditSheet: View {
 
     private var cleanPhones: [String] { PhoneNumbers.clean(phones.map(\.text)) }
 
+    /// The companies the form opened with.
+    private var companiesBefore: DirectoryCompanies {
+        contact.map { DirectoryCompanies(primary: $0.company, others: $0.companies ?? []) } ?? DirectoryCompanies(primary: defaultCompany)
+    }
+
     private var dirty: Bool {
         guard let contact else {
-            return !name.isEmpty || !email.isEmpty || !cleanPhones.isEmpty || !notes.isEmpty || !externalID.isEmpty || company?.id != defaultCompany?.id
+            return !name.isEmpty || !email.isEmpty || !cleanPhones.isEmpty || !notes.isEmpty || !externalID.isEmpty || !companies.matches(companiesBefore)
         }
-        return name != contact.name || email != (contact.email ?? "") || cleanPhones != PhoneNumbers.clean(contact.allPhones) || company?.id != contact.company?.id
+        return name != contact.name || email != (contact.email ?? "") || cleanPhones != PhoneNumbers.clean(contact.allPhones) || !companies.matches(companiesBefore)
             || externalID != (contact.externalID ?? "") || notes != contact.notes || blocked != contact.blocked
     }
 
@@ -46,7 +50,7 @@ struct ContactEditSheet: View {
                     ODTextField(label: "Name", text: $name, prompt: "Ada Lovelace", contentType: .name)
                     ODTextField(label: "Email", text: $email, prompt: "ada@example.com", contentType: .emailAddress, keyboard: .emailAddress)
                     DirectoryPhonesField(rows: $phones, contactID: contact?.id, takesMore: isNew || contact?.phones != nil)
-                    companyField
+                    DirectoryCompaniesField(companies: $companies, takesMore: isNew || contact?.companies != nil)
                     ODTextField(label: "External id", text: $externalID, prompt: "Your system's id for them", keyboard: .asciiCapable)
                     notesField
                     if !isNew { blockField }
@@ -92,41 +96,9 @@ struct ContactEditSheet: View {
             } message: {
                 Text("Their tickets stay, but the contact record and its notes are removed.")
             }
-            .sheet(isPresented: $pickingCompany) {
-                CompanyPickerSheet(selected: company) { company = $0 }
-                    .presentationDetents([.medium, .large])
-                    .presentationCornerRadius(Theme.Radius.sheet)
-            }
         }
         .interactiveDismissDisabled(dirty)
         .onAppear(perform: fill)
-    }
-
-    private var companyField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Company").font(ODFont.sans(13, weight: .medium)).foregroundStyle(Theme.fg2)
-            Button { pickingCompany = true } label: {
-                HStack(spacing: 10) {
-                    if let company {
-                        DirectoryAvatar(name: company.name, url: company.avatarURL, seed: company.id, size: 24, square: true)
-                        Text(company.name).font(ODFont.sans(16)).foregroundStyle(Theme.fg).lineLimit(1)
-                        if !company.domain.isEmpty {
-                            Text(company.domain).font(ODFont.mono(12.5)).foregroundStyle(Theme.fg3).lineLimit(1)
-                        }
-                    } else {
-                        Text("No company").font(ODFont.sans(16)).foregroundStyle(Theme.fg4)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.fg4)
-                }
-                .padding(.horizontal, 13)
-                .frame(height: 46)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(TapScaleStyle(scale: 0.99))
-        }
     }
 
     private var notesField: some View {
@@ -154,13 +126,11 @@ struct ContactEditSheet: View {
             name = contact.name
             email = contact.email ?? ""
             if !contact.allPhones.isEmpty { phones = contact.allPhones.map { DirectoryPhoneRow(text: $0) } }
-            company = contact.company
             externalID = contact.externalID ?? ""
             notes = contact.notes
             blocked = contact.blocked
-        } else {
-            company = defaultCompany
         }
+        companies = companiesBefore
         if focusNotes {
             Task {
                 try? await Task.sleep(for: .milliseconds(350))
@@ -190,7 +160,10 @@ struct ContactEditSheet: View {
         let others = Array(numbers.dropFirst())
         if (numbers.first ?? "") != (contact?.phone ?? "") { body.text("phone", numbers.first ?? "") }
         if others != (contact?.phones ?? []) { body["phones"] = .array(others.map(JSONValue.string)) }
-        if company?.id != (isNew ? nil : contact?.company?.id) { body["company_id"] = company.map { .string($0.id) } ?? .null }
+        // The primary company and the others are sent apart, each only when it changed.
+        if companies.primary?.id != contact?.company?.id { body["company_id"] = companies.primary.map { .string($0.id) } ?? .null }
+        let otherCompanies = companies.others.map(\.id)
+        if otherCompanies != (contact?.companies ?? []).map(\.id) { body["company_ids"] = .array(otherCompanies.map(JSONValue.string)) }
         if isNew ? !externalID.isEmpty : externalID != (contact?.externalID ?? "") { body.text("external_id", externalID, clearsWhenEmpty: true) }
         if isNew ? !notes.isEmpty : notes != contact?.notes { body["notes"] = .string(notes) }
         if !isNew, blocked != contact?.blocked { body["blocked"] = .bool(blocked) }
@@ -362,9 +335,12 @@ struct CompanyEditSheet: View {
 
 // MARK: - Company picker
 
-/// Picks the company a contact works for, or none; can create one by name.
+/// Picks a company for a contact, or none; can create one by name.
 struct CompanyPickerSheet: View {
-    let selected: CompanyRef?
+    /// The companies the contact is in already.
+    let selected: [CompanyRef]
+    /// For a contact that keeps one company: picking replaces it, and none is a choice.
+    var allowsNone = false
     let onPick: (CompanyRef?) -> Void
 
     @Environment(AppEnvironment.self) private var env
@@ -396,8 +372,10 @@ struct CompanyPickerSheet: View {
 
                     Panel {
                         if trimmed.isEmpty {
-                            option(nil)
-                            if !store.companies.isEmpty { Hairline(inset: 50) }
+                            if allowsNone {
+                                option(nil)
+                                if !store.companies.isEmpty { Hairline(inset: 50) }
+                            }
                         } else if !store.companies.contains(where: { $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }), env.session.canWrite {
                             Button { Task { await create() } } label: {
                                 HStack(spacing: 12) {
@@ -428,7 +406,7 @@ struct CompanyPickerSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.chrome.ignoresSafeArea())
-            .navigationTitle("Company")
+            .navigationTitle(allowsNone ? "Company" : "Add company")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetButton(.cancel, "Cancel") { dismiss() } }
@@ -440,7 +418,7 @@ struct CompanyPickerSheet: View {
     }
 
     private func option(_ company: CompanyRef?) -> some View {
-        let isSelected = company?.id == selected?.id
+        let isSelected = company.map { one in selected.contains { $0.id == one.id } } ?? selected.isEmpty
         return Button {
             Haptics.selection()
             onPick(company)
@@ -465,6 +443,9 @@ struct CompanyPickerSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())
+        // One they are in already can't be added again.
+        .disabled(isSelected && !allowsNone)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func create() async {

@@ -23,22 +23,25 @@ import (
 )
 
 type contactWriteBody struct {
-	Email        Nullable[string] `json:"email,omitempty" doc:"Email address; null clears it"`
-	Name         *string          `json:"name,omitempty" maxLength:"200"`
-	Phone        *string          `json:"phone,omitempty" maxLength:"50" doc:"The primary number. One of the contact's other numbers swaps places with it. Empty clears it, and the first of the others takes its place"`
-	Phones       *[]string        `json:"phones,omitempty" maxItems:"21" doc:"Replaces the numbers beside phone. Calls and WhatsApp messages from them land on this contact"`
-	AddPhones    []string         `json:"add_phones,omitempty" maxItems:"21" doc:"Adds these numbers, those the contact does not have yet. The first number of a contact becomes its primary"`
-	RemovePhones []string         `json:"remove_phones,omitempty" maxItems:"21" doc:"Removes these numbers, however they are written. When the primary goes, the first of the others takes its place"`
-	AvatarURL    *string          `json:"avatar_url,omitempty" maxLength:"2000" doc:"An https picture URL to copy (fetched and processed server-side, counts as an upload), or empty to remove the uploaded picture"`
-	CompanyID    Nullable[string] `json:"company_id,omitempty" doc:"Company id; null clears it. Left out when creating a contact with an email address, they join the company that has the address's domain"`
-	ExternalID   Nullable[string] `json:"external_id,omitempty" doc:"Your system's id; null clears it"`
-	Notes        *string          `json:"notes,omitempty" maxLength:"10000"`
-	Custom       map[string]any   `json:"custom,omitempty"`
-	Blocked      *bool            `json:"blocked,omitempty"`
-	Tags         *[]string        `json:"tags,omitempty" maxItems:"50" doc:"Replaces the labels, by name"`
-	AddTags      []string         `json:"add_tags,omitempty" maxItems:"50" doc:"Adds these labels, by name"`
-	RemoveTags   []string         `json:"remove_tags,omitempty" maxItems:"50" doc:"Removes these labels, by name"`
-	Fields       map[string]any   `json:"fields,omitempty" doc:"Custom field values by key, merged; null clears a field"`
+	Email           Nullable[string] `json:"email,omitempty" doc:"Email address; null clears it"`
+	Name            *string          `json:"name,omitempty" maxLength:"200"`
+	Phone           *string          `json:"phone,omitempty" maxLength:"50" doc:"The primary number. One of the contact's other numbers swaps places with it. Empty clears it, and the first of the others takes its place"`
+	Phones          *[]string        `json:"phones,omitempty" maxItems:"21" doc:"Replaces the numbers beside phone. Calls and WhatsApp messages from them land on this contact"`
+	AddPhones       []string         `json:"add_phones,omitempty" maxItems:"21" doc:"Adds these numbers, those the contact does not have yet. The first number of a contact becomes its primary"`
+	RemovePhones    []string         `json:"remove_phones,omitempty" maxItems:"21" doc:"Removes these numbers, however they are written. When the primary goes, the first of the others takes its place"`
+	AvatarURL       *string          `json:"avatar_url,omitempty" maxLength:"2000" doc:"An https picture URL to copy (fetched and processed server-side, counts as an upload), or empty to remove the uploaded picture"`
+	CompanyID       Nullable[string] `json:"company_id,omitempty" doc:"The primary company, by id. One of the contact's other companies swaps places with it; null clears it, and the others stay as they are. Left out when creating a contact with an email address, they join the company that has the address's domain"`
+	CompanyIDs      *[]string        `json:"company_ids,omitempty" maxItems:"21" doc:"Replaces the companies beside company_id, by id"`
+	AddCompanies    []string         `json:"add_company_ids,omitempty" maxItems:"21" doc:"Adds these companies, those the contact is not in yet. The first company of a contact becomes its primary"`
+	RemoveCompanies []string         `json:"remove_company_ids,omitempty" maxItems:"21" doc:"Takes the contact out of these companies, the primary too. None of the others takes its place"`
+	ExternalID      Nullable[string] `json:"external_id,omitempty" doc:"Your system's id; null clears it"`
+	Notes           *string          `json:"notes,omitempty" maxLength:"10000"`
+	Custom          map[string]any   `json:"custom,omitempty"`
+	Blocked         *bool            `json:"blocked,omitempty"`
+	Tags            *[]string        `json:"tags,omitempty" maxItems:"50" doc:"Replaces the labels, by name"`
+	AddTags         []string         `json:"add_tags,omitempty" maxItems:"50" doc:"Adds these labels, by name"`
+	RemoveTags      []string         `json:"remove_tags,omitempty" maxItems:"50" doc:"Removes these labels, by name"`
+	Fields          map[string]any   `json:"fields,omitempty" doc:"Custom field values by key, merged; null clears a field"`
 }
 
 type contactOut struct{ Body domain.Contact }

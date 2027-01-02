@@ -38,7 +38,8 @@ type Contact struct {
 	Phones       []string       `json:"phones" doc:"Extra numbers, beside phone (the primary): calls and WhatsApp messages from them land on this contact"`
 	AvatarURL    Avatar         `json:"avatar_url"`
 	AvatarSource *string        `json:"avatar_source" enum:"upload,gravatar,widget"`
-	Company      *CompanyRef    `json:"company"`
+	Company      *CompanyRef    `json:"company" doc:"The primary company: replies and reports read this one"`
+	Companies    []CompanyRef   `json:"companies" doc:"The other companies, beside company (the primary)"`
 	ExternalID   *string        `json:"external_id"`
 	Notes        string         `json:"notes"`
 	Custom       map[string]any `json:"custom"`

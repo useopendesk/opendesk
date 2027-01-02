@@ -49,6 +49,8 @@ struct DemoDirectory: Sendable {
         var tags: [String] = []
         var notes = ""
         var external: String?
+        /// The domains of the other companies they belong to.
+        var also: [String] = []
     }
 
     static let people: [String: Person] = [
@@ -64,7 +66,8 @@ struct DemoDirectory: Sendable {
                                        notes: "Runs support for the studio herself. Very responsive on chat in the mornings (CET).", external: "crm-11020"),
         "vera@halcyon.studio": Person(title: "Designer", plan: "team", language: "it", beta: true, tags: ["Beta tester"]),
         "hugo@vantagelegal.com": Person(phone: "+33 1 55 50 28 61", title: "Partner", plan: "business", language: "fr", tags: ["VIP", "Decision maker"],
-                                        notes: "Needs the DPA countersigned before any data leaves the EU region.", external: "crm-10655"),
+                                        notes: "Needs the DPA countersigned before any data leaves the EU region.", external: "crm-10655",
+                                        also: ["northwind.com", "halcyon.studio"]),
         "chloe@paperplane.co": Person(phone: "+33 6 55 51 90 22", title: "Product designer", plan: "team", language: "fr", beta: true, tags: ["Beta tester"], external: "crm-10910"),
         "paula@paperplane.co": Person(phone: "+34 655 510 873", title: "Finance", plan: "team", language: "es", tags: ["Churn risk"],
                                       notes: "Asked twice about downgrading. Offer the annual discount before the renewal.", external: "crm-10911"),
@@ -233,6 +236,7 @@ struct DemoDirectory: Sendable {
                 phones: person.phones,
                 avatarURL: ref.avatarURL,
                 company: company?.ref,
+                companies: person.also.compactMap { companyByDomain[$0]?.ref },
                 externalID: person.external,
                 notes: person.notes,
                 tags: person.tags.compactMap { name in directory.tags.first { $0.name == name }?.ref },
@@ -283,11 +287,11 @@ extension DemoBackend {
             var list = ws.directory.contacts
             if let q = query["q"]?.trimmingCharacters(in: .whitespaces), !q.isEmpty {
                 list = list.filter { contact in
-                    ([contact.name, contact.email ?? "", contact.company?.name ?? "", contact.externalID ?? ""] + contact.allPhones)
+                    ([contact.name, contact.email ?? "", contact.externalID ?? ""] + contact.allCompanies.map(\.name) + contact.allPhones)
                         .contains { $0.localizedCaseInsensitiveContains(q) } || PhoneNumbers.match(q, in: contact.allPhones)
                 }
             }
-            if let company = query["company_id"], !company.isEmpty { list = list.filter { $0.company?.id == company } }
+            if let company = query["company_id"], !company.isEmpty { list = list.filter { $0.isIn(company: company) } }
             if let tag = query["tag"], !tag.isEmpty { list = list.filter { $0.tags.contains { $0.name.caseInsensitiveCompare(tag) == .orderedSame || $0.id == tag } } }
             for (key, value) in query where key.hasPrefix("field.") {
                 let field = String(key.dropFirst(6))
@@ -392,9 +396,7 @@ extension DemoBackend {
         if let id = call.match("DELETE", "companies/*")?.first {
             let index = try companyIndex(id, in: ws)
             ws.directory.companies.remove(at: index)
-            for contact in ws.directory.contacts.indices where ws.directory.contacts[contact].company?.id == id {
-                ws.directory.contacts[contact].company = nil
-            }
+            for contact in ws.directory.contacts.indices { ws.directory.contacts[contact].leave(company: id) }
             publish("company.deleted", ["company_id": .string(id)], in: &ws)
             return .some(nil)
         }
@@ -423,7 +425,7 @@ extension DemoBackend {
     /// A company with its live people count.
     private func live(_ company: Company, in ws: DemoWorkspace) -> Company {
         var company = company
-        company.contactCount = ws.directory.contacts.filter { $0.company?.id == company.id }.count
+        company.contactCount = ws.directory.contacts.filter { $0.isIn(company: company.id) }.count
         return company
     }
 
@@ -452,9 +454,7 @@ extension DemoBackend {
     private func companyChanged(_ index: Int, in ws: inout DemoWorkspace) -> Data {
         ws.directory.companies[index].updatedAt = now()
         let company = ws.directory.companies[index]
-        for contact in ws.directory.contacts.indices where ws.directory.contacts[contact].company?.id == company.id {
-            ws.directory.contacts[contact].company = company.ref
-        }
+        for contact in ws.directory.contacts.indices { ws.directory.contacts[contact].update(company: company.ref) }
         let answer = live(company, in: ws)
         publish("company.updated", ["company": DemoSeed.json(answer)], in: &ws)
         return encode(answer)
@@ -484,6 +484,29 @@ extension DemoBackend {
         contact.phones = Array(all.dropFirst())
     }
 
+    /// A contact's companies as the server keeps them (contracts/api.md "Contact companies").
+    private func writeCompanies(_ body: [String: JSONValue], to contact: inout Contact, in ws: DemoWorkspace) throws {
+        func ref(_ id: String) throws -> CompanyRef {
+            guard let company = ws.directory.companies.first(where: { $0.id == id }) else { throw invalid("company", "That company isn't in this workspace.") }
+            return company.ref
+        }
+        if let value = body["company_id"] {
+            let was = contact.company
+            let next = try value.string.flatMap { $0.isEmpty ? nil : $0 }.map(ref)
+            // One of the others swaps places with the primary.
+            if let next, next.id != was?.id {
+                contact.companies = contact.companies?.compactMap { $0.id == next.id ? was : $0 }
+            }
+            contact.company = next
+        }
+        if let ids = body["company_ids"]?.array?.compactMap(\.string) {
+            var seen = Set([contact.company?.id].compactMap { $0 })
+            let others = try ids.map(ref).filter { seen.insert($0.id).inserted }
+            guard others.count <= 20 else { throw invalid("companies", "A contact can have at most 20 companies beside its primary one.") }
+            contact.companies = others
+        }
+    }
+
     private func apply(_ body: [String: JSONValue], to contact: inout Contact, in ws: inout DemoWorkspace, creating: Bool) throws {
         if let name = body["name"]?.string { contact.name = name.trimmingCharacters(in: .whitespacesAndNewlines) }
         if let value = body["email"] {
@@ -508,17 +531,12 @@ extension DemoBackend {
             contact.externalID = external.isEmpty ? nil : external
         }
         if let blocked = body["blocked"]?.bool { contact.blocked = blocked }
-        if let value = body["company_id"] {
-            if let id = value.string, !id.isEmpty {
-                guard let company = ws.directory.companies.first(where: { $0.id == id }) else { throw invalid("company", "That company isn't in this workspace.") }
-                contact.company = company.ref
-            } else {
-                contact.company = nil
-            }
-        } else if creating, let domain = DemoDirectory.domain(of: contact.email),
+        try writeCompanies(body, to: &contact, in: ws)
+        if creating, body["company_id"] == nil, let domain = DemoDirectory.domain(of: contact.email),
                   let company = ws.directory.companies.first(where: { $0.domains.contains(domain) }) {
             // A new contact joins the company of its email domain.
             contact.company = company.ref
+            contact.companies?.removeAll { $0.id == company.id }
         }
         contact.tags = labels(body, current: contact.tags, scope: "contacts", in: &ws)
         if let fields = body["fields"]?.object {
