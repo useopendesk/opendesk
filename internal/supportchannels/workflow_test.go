@@ -882,3 +882,46 @@ func TestConfirmationMessageCarriesOnlyItsNonce(t *testing.T) {
 		t.Fatalf("nonces %q %q", a, b)
 	}
 }
+
+// A dispatch that waited or is retried follows the ticket's team as it is now: once that is
+// private nothing of the ticket is posted.
+func TestDispatchSkipsATicketNowInAPrivateTeam(t *testing.T) {
+	w := newWorkflow(t)
+	event := func() int64 {
+		var seq int64
+		w.e.Scalar(`SELECT COALESCE(MAX(seq),0)+1 FROM events WHERE workspace_id=$1`, &seq, w.ws.ID)
+		w.e.Exec(`INSERT INTO events(workspace_id,seq,id,type,visibility,topics,data) VALUES($1,$2,$3,'message.created','agents','{}',
+			jsonb_build_object('ticket_id',$4::text,'message',jsonb_build_object('kind','reply','direction','inbound','body_text','Printer is down')))`,
+			w.ws.ID, seq, ids.New(), w.ticket.ID)
+		return seq
+	}
+	if err := w.s.dispatch(w.e.Ctx, jobs.SupportChannelDispatchArgs{WorkspaceID: w.ws.ID, EventSeq: event()}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.fake.posts) != 1 {
+		t.Fatalf("posts before the move = %q", w.fake.posts)
+	}
+	waiting, team := event(), ids.New()
+	w.e.Exec(`INSERT INTO teams(id,workspace_id,name,private) VALUES($1,$2,'Security',true)`, team, w.ws.ID)
+	w.e.Exec(`UPDATE tickets SET team_id=$2 WHERE id=$1`, w.ticket.ID, team)
+	if err := w.s.dispatch(w.e.Ctx, jobs.SupportChannelDispatchArgs{WorkspaceID: w.ws.ID, EventSeq: waiting}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.fake.posts) != 1 {
+		t.Fatalf("posted a private team's ticket: %q", w.fake.posts)
+	}
+	// Nor a message that a merge moved into such a ticket, from one that stays public.
+	hidden, message := ids.New(), ids.New()
+	w.e.Exec(`UPDATE tickets SET team_id=NULL WHERE id=$1`, w.ticket.ID)
+	w.e.Exec(`INSERT INTO tickets(id,workspace_id,number,subject,channel,brand_id,team_id,last_message_at)
+		SELECT $1,workspace_id,number+1000,'Hidden',channel,brand_id,$3,now() FROM tickets WHERE id=$2`, hidden, w.ticket.ID, team)
+	w.e.Exec(`INSERT INTO messages(id,workspace_id,ticket_id,kind,direction,author_type,body_text) VALUES($1,$2,$3,'reply','inbound','contact','Printer is down')`, message, w.ws.ID, hidden)
+	moved := event()
+	w.e.Exec(`UPDATE events SET data=jsonb_set(data,'{message,id}',to_jsonb($3::text)) WHERE workspace_id=$1 AND seq=$2`, w.ws.ID, moved, message)
+	if err := w.s.dispatch(w.e.Ctx, jobs.SupportChannelDispatchArgs{WorkspaceID: w.ws.ID, EventSeq: moved}); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.fake.posts) != 1 {
+		t.Fatalf("posted a message merged into a private team's ticket: %q", w.fake.posts)
+	}
+}

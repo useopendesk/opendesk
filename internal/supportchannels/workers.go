@@ -148,6 +148,10 @@ func (s *Service) dispatch(ctx context.Context, a jobs.SupportChannelDispatchArg
 	if t.Channel != domain.ChannelEmail {
 		return nil
 	}
+	// The ticket, or a message a merge moved, may be in a private team since the event.
+	if private, err := domain.InPrivateTeam(ctx, s.d.DB.Pool, a.WorkspaceID, data, nil); err != nil || private {
+		return err
+	}
 	rows, err := s.d.DB.Pool.Query(ctx, `SELECT d.id,d.connection_id,d.team_id,d.priority,d.external_channel_id,d.external_channel_name,d.enabled,d.include_notes,d.message_limit,d.mode,d.conditions,d.mirror,d.ollie_summary,d.ollie_warnings,d.ollie_personality,d.ollie_length,d.min_role,d.allowed_user_ids,d.created_at,c.provider,c.credentials_enc,existing.id IS NOT NULL
 		FROM support_channel_destinations d JOIN support_channel_connections c ON c.id=d.connection_id
 		LEFT JOIN support_channel_threads existing ON existing.destination_id=d.id AND existing.ticket_id=$3

@@ -878,14 +878,15 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[jobs.WebhookDel
 	var eventID uuid.UUID
 	var enabled, verified, granted bool
 	var sealed, sealedHeaders, body []byte
+	var teams []uuid.UUID
 	// granted: the event is outside a private team, the webhook is still granted its team, or
 	// the team is no longer private. A grant withdrawn after the event stops its retries too.
 	err := s.d.DB.Pool.QueryRow(ctx, `SELECT d.workspace_id, d.webhook_id, d.status, d.event_id, d.event_type, d.payload,
-		h.url, h.enabled, h.verified_at IS NOT NULL, h.secret_enc, h.headers_enc,
+		h.url, h.enabled, h.verified_at IS NOT NULL, h.secret_enc, h.headers_enc, h.private_team_ids,
 		d.team_id IS NULL OR d.team_id = ANY(h.private_team_ids)
 			OR NOT EXISTS (SELECT 1 FROM teams t WHERE t.workspace_id = d.workspace_id AND t.id = d.team_id AND t.private)
 		FROM webhook_deliveries d JOIN webhooks h ON h.id = d.webhook_id AND h.workspace_id = d.workspace_id
-		WHERE d.id = $1`, job.Args.DeliveryID).Scan(&wid, &hookID, &status, &eventID, &eventType, &body, &url, &enabled, &verified, &sealed, &sealedHeaders, &granted)
+		WHERE d.id = $1`, job.Args.DeliveryID).Scan(&wid, &hookID, &status, &eventID, &eventType, &body, &url, &enabled, &verified, &sealed, &sealedHeaders, &teams, &granted)
 	if db.IsNotFound(err) {
 		return nil // webhook or workspace deleted
 	}
@@ -903,6 +904,21 @@ func (w *deliverWorker) Work(ctx context.Context, job *river.Job[jobs.WebhookDel
 	if !enabled && eventType != webhookTestEvent {
 		_, err := s.d.DB.Pool.Exec(ctx, `UPDATE webhook_deliveries SET status = 'failed', last_error = 'webhook disabled' WHERE id = $1`, job.Args.DeliveryID)
 		return err
+	}
+	// What the event is about may be in a private team by now (ticket.deleted and ticket.hidden
+	// carry ids alone).
+	if granted && eventType != "ticket.deleted" && eventType != "ticket.hidden" {
+		var env struct {
+			Data json.RawMessage `json:"data"`
+		}
+		if err := json.Unmarshal(body, &env); err != nil {
+			return err
+		}
+		private, err := domain.InPrivateTeam(ctx, s.d.DB.Pool, wid, env.Data, teams)
+		if err != nil {
+			return err
+		}
+		granted = !private
 	}
 	if !granted {
 		_, err := s.d.DB.Pool.Exec(ctx, `UPDATE webhook_deliveries SET status = 'failed', last_error = 'private team no longer granted' WHERE id = $1`, job.Args.DeliveryID)

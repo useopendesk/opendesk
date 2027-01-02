@@ -267,7 +267,10 @@ func (s *svc) registerPlatform(api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			// What messages deleted since said is not replayed.
+			// What the caller may not read now, and what messages deleted since said, is not replayed.
+			if err := domain.HideReplay(ctx, s.d.DB.Pool, p, evs); err != nil {
+				return nil, httpx.Wrap(err)
+			}
 			if err := domain.RedactReplay(ctx, s.d.DB.Pool, p.WorkspaceID, evs); err != nil {
 				return nil, httpx.Wrap(err)
 			}

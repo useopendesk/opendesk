@@ -394,3 +394,79 @@ func TestDeliveryNeedsGrant(t *testing.T) {
 		t.Fatalf("delivery of a webhook still granted: %s", status)
 	}
 }
+
+// TestDeliveryFollowsTicketTeam: a delivery queued before its ticket moved to a private team
+// goes out only to a webhook granted that team; ids alone (ticket.deleted) still go to all.
+func TestDeliveryFollowsTicketTeam(t *testing.T) {
+	f := newGrantFixture(t, "ana")
+	granted := f.hook("ana")
+	r := f.users["ana"].do("POST", "/v1/webhooks", map[string]any{"url": f.recv + "/plain"})
+	if r.Status != 201 {
+		t.Fatalf("webhook: %d %s", r.Status, r.Raw)
+	}
+	plain := uuid.MustParse(r.str("id"))
+	ticket := uuid.New()
+	f.exec(`INSERT INTO tickets (id, workspace_id, number, subject, channel, brand_id, last_message_at)
+		VALUES ($1, $2, 1, 'Help', 'api', (SELECT id FROM brands WHERE workspace_id = $2 AND is_default), now())`, ticket, f.wid)
+	about := ticket
+	queue := func(typ string, data map[string]any) int64 {
+		var env events.Envelope
+		err := f.e.d.DB.Tx(f.ctx, func(tx pgx.Tx) (err error) {
+			env, err = events.Publish(f.ctx, tx, events.Event{WorkspaceID: f.wid, Type: typ, TicketID: &about, Data: data})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := (&dispatchWorker{s: f.e.s}).Work(f.ctx, &river.Job[jobs.WebhookDispatchArgs]{Args: jobs.WebhookDispatchArgs{WorkspaceID: f.wid, EventSeq: env.Seq}}); err != nil {
+			t.Fatal(err)
+		}
+		return env.Seq
+	}
+	run := func(hook uuid.UUID, seq int64) string {
+		var did uuid.UUID
+		f.scalar(`SELECT d.id FROM webhook_deliveries d JOIN events e ON e.id = d.event_id WHERE d.webhook_id = $1 AND e.workspace_id = $2 AND e.seq = $3`,
+			&did, hook, f.wid, seq)
+		job := &river.Job[jobs.WebhookDeliverArgs]{Args: jobs.WebhookDeliverArgs{DeliveryID: did}}
+		job.JobRow = &rivertype.JobRow{Attempt: 1, MaxAttempts: webhookMaxAttempts}
+		if err := (&deliverWorker{s: f.e.s}).Work(f.ctx, job); err != nil {
+			t.Fatal(err)
+		}
+		var status string
+		f.scalar(`SELECT rtrim(status || ' ' || last_error) FROM webhook_deliveries WHERE id = $1`, &status, did)
+		return status
+	}
+	before := queue("message.created", map[string]any{"ticket_id": ticket, "message": map[string]any{"body_text": "secret"}})
+	if got := run(plain, before); got != "succeeded" {
+		t.Fatalf("delivery of a ticket everyone sees: %s", got)
+	}
+	waiting := queue("message.created", map[string]any{"ticket_id": ticket, "message": map[string]any{"body_text": "secret"}})
+	updated := queue("ticket.updated", map[string]any{"ticket": map[string]any{"id": ticket, "subject": "Help"}})
+	gone := queue("ticket.deleted", map[string]any{"ticket_id": ticket})
+	f.exec(`UPDATE tickets SET team_id = $2 WHERE id = $1`, ticket, f.team)
+	for _, seq := range []int64{waiting, updated} {
+		if got := run(plain, seq); got != "failed private team no longer granted" {
+			t.Errorf("delivery to a webhook without the team: %s", got)
+		}
+		if got := run(granted, seq); got != "succeeded" {
+			t.Errorf("delivery to a webhook granted the team: %s", got)
+		}
+	}
+	if got := run(plain, gone); got != "succeeded" {
+		t.Errorf("ticket.deleted: %s", got)
+	}
+
+	// A merge moves a message to the private ticket, while its own stays where everyone sees it.
+	source, message := uuid.New(), uuid.New()
+	f.exec(`INSERT INTO tickets (id, workspace_id, number, subject, channel, brand_id, last_message_at)
+		VALUES ($1, $2, 2, 'Merged', 'api', (SELECT id FROM brands WHERE workspace_id = $2 AND is_default), now())`, source, f.wid)
+	about = source
+	merged := queue("message.created", map[string]any{"ticket_id": source, "message": map[string]any{"id": message, "body_text": "secret"}})
+	f.exec(`INSERT INTO messages (id, workspace_id, ticket_id, kind, direction, author_type, body_text) VALUES ($1, $2, $3, 'note', 'outbound', 'system', 'secret')`, message, f.wid, ticket)
+	if got := run(plain, merged); got != "failed private team no longer granted" {
+		t.Errorf("a merged message to a webhook without the team: %s", got)
+	}
+	if got := run(granted, merged); got != "succeeded" {
+		t.Errorf("a merged message to a webhook granted the team: %s", got)
+	}
+}

@@ -105,7 +105,9 @@ history a new thread opens with follows the same choice. Routing changes are aud
 and published like the other destination changes below.
 
 Private teams cannot have a destination. The dispatcher also rejects any event marked
-with private-team visibility, even if old or manually written data contains a mapping.
+with private-team visibility, even if old or manually written data contains a mapping, and
+any event, waiting or retried, whose ticket, or the ticket a merge moved its message to, is in a
+private team by then.
 Version 1 mirrors email tickets only.
 
 `include_notes` (default `false`) decides whether internal notes reach the destination.

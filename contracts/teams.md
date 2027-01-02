@@ -369,7 +369,10 @@ A ticket in a **private** team is visible only to:
   published, and the key's sockets close. A role change within the team keeps the grant.
   A webhook delivery of a private team's event goes out only while the webhook is still granted the
   team (or the team is no longer private): one queued or retrying when the grant ends is marked
-  `failed` with `last_error` "private team no longer granted".
+  `failed` with `last_error` "private team no longer granted". So is one whose ticket is, by the time
+  it goes out, in a private team the webhook is not granted, or that carries a message, thread or timeline
+  entry a merge moved to such a ticket, or a saved reply or view of such a team (`domain.InPrivateTeam`;
+  `ticket.deleted` and `ticket.hidden`, ids alone, still go out).
 
 Admins and owners are not exempt: they see a private team's tickets after `POST /v1/teams/{id}/join`.
 
@@ -412,7 +415,8 @@ and apply team envelopes whenever they arrive (they may come before or after the
 the private teams the caller may see. Joining `team:<wid>:<tid>` needs `tid` in `teams`. A change to
 someone's private teams (membership, join, leave, privacy) publishes `od.control.disconnect` for them
 so they reconnect with a fresh token. `GET /v1/events` answers the stand-in for events of private teams the
-caller cannot see; webhooks receive them only with the team in `private_team_ids`. On `ticket:<wid>:<tid>`
+caller cannot see, by who sees the ticket (or the team's saved reply or view) at the time of the
+request, whatever its team was when the event was written (contracts/events.md "Transport"); webhooks receive them only with the team in `private_team_ids`. On `ticket:<wid>:<tid>`
 (Presence, typing, Ollie's live previews) clients join a private team's ticket with `{team_id}`, and the
 gateway pushes what is scoped to that team only to sockets that have it (contracts/realtime.md).
 

@@ -60,7 +60,13 @@ view to its owner.
    change, an API key revoked; `user_id` is the key's id), and to refuse that user's (or, with a
    `session_id`, that session's) `ws` tokens issued at or before `at`, the revocation time in ms
    (contracts/realtime.md "Connect").
-5. Rows are kept 7 days for replay, then pruned. A replay (`GET /v1/events`) shows a message deleted since (or a
+5. Rows are kept 7 days for replay, then pruned. A replay (`GET /v1/events`) gives only what the caller may
+   read now (`domain.HideReplay`): an event about a ticket that is deleted or in a private team they do not
+   see, about a message, thread or timeline entry a merge moved to such a ticket, or about a saved reply or
+   view of such a team, is the `event.hidden` stand-in, whoever could read it when it was written.
+   `ticket.deleted` and `ticket.hidden` carry ids alone and are replayed as they were scoped. A team event
+   lists the members only of a team that is not private to the caller now. A replay
+   shows a message deleted since (or a
    note since sent as a reply) as its marker in every event about it, notifications about it without their preview,
    and a ticket with a deleted reply with its current preview (`domain.RedactReplay`).
 
