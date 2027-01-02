@@ -22,7 +22,7 @@ Scopes: `contacts:read` to read, `contacts:write` to change.
 | `POST` | `/v1/contacts/imports/{id}/cancel` | Stop an import; the people it added stay |
 | `GET` | `/v1/contacts/{id}/portal` | The contact's customer portal access: `status` (`none`, `invited`, `active`), the last sign-in and the brands an invitation can come from |
 | `POST` | `/v1/contacts/message/preview` | Count who a message to many contacts would reach, by `ids` or `query`, and who it leaves out |
-| `POST` | `/v1/contacts/message` | Send one message to many contacts, one ticket each with a shared `label` (a signed-in member, not an API key). Answers `202` with how it stands |
+| `POST` | `/v1/contacts/message` | Send one message to many contacts, one ticket each with a shared `label` (a signed-in member, not an API key or a connected AI client). Answers `202` with how it stands |
 | `GET` | `/v1/contact-messages`, `/v1/contact-messages/{id}` | The latest messages sent to many contacts and how far each got: `state`, `total`, `sent`, `failed` |
 | `POST` | `/v1/contact-messages/{id}/cancel` | Stop one that is still sending |
 | `POST` | `/v1/contacts/{id}/portal/invite` | Email the contact a 7-day link to choose a portal password, from `brand_id` or the default brand |

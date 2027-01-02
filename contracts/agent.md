@@ -965,7 +965,9 @@ token, secret or verifier.
   `collab:draft`, `collab:organize` and `collab:send` (never `settings:write` or `realtime`). On every MCP request the grant is loaded: the tools offered and the
   API checks use the user's **current** role and the granted scopes together (viewers read only;
   agents and up also write tickets, contacts, articles and wiki pages). Account routes and routes
-  API keys may not call refuse a grant.
+  API keys may not call refuse a grant (`auth.Principal.Person`): among them a message to many
+  customers, the member's own reply draft and scheduled reply, typing, deleting, restoring and purging
+  messages, and a ticket panel's buttons. In the wiki an AI client acts as its member (contracts/wiki.md).
 - **Revocation**: the user (or an admin) disconnects the client in Settings > AI clients, the client
   calls `/oauth/revoke` with its refresh or access token, the member is removed from the
   workspace, or the user's password changes or is reset (every grant of the user ends, like their

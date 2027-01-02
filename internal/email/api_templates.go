@@ -285,11 +285,10 @@ func (s *service) registerTemplateRoutes(api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			uid := p.ActorUserID()
-			if uid == nil || p.ActorAPIKeyID() != nil {
+			if !p.Person() {
 				return nil, httpx.Forbidden()
 			}
-			if !s.d.Limiter.Allow("template-test:"+uid.String(), testsPerHour, time.Hour) {
+			if !s.d.Limiter.Allow("template-test:"+p.UserID.String(), testsPerHour, time.Hour) {
 				return nil, httpx.RateLimited()
 			}
 			out, err := s.preview(ctx, p, in.Body)
@@ -297,7 +296,7 @@ func (s *service) registerTemplateRoutes(api huma.API) {
 				return nil, err
 			}
 			var to string
-			if err := s.d.DB.Pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1`, *uid).Scan(&to); err != nil {
+			if err := s.d.DB.Pool.QueryRow(ctx, `SELECT email FROM users WHERE id = $1`, p.UserID).Scan(&to); err != nil {
 				return nil, httpx.Wrap(err)
 			}
 			if err := s.d.Mailer.Send(ctx, mailer.Mail{To: to, Subject: "[Test] " + out.Subject, HTML: out.HTML, Text: out.Text}); err != nil {

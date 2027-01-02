@@ -32,8 +32,8 @@ func registerTyping(d *deps.Deps, api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			// Typing is a person's: an API key has no one to show.
-			if p.Kind != auth.KindUser {
+			// Typing is a person's: an API key or an AI client has no one to show.
+			if !p.Person() {
 				return nil, httpx.Forbidden()
 			}
 			ev, name, err := typingTarget(ctx, d.DB.Pool, p, in.ID)

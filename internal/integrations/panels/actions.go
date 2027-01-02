@@ -210,7 +210,7 @@ func (s *Service) registerActionRoute(api huma.API) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			if p.Kind != auth.KindUser {
+			if !p.Person() {
 				return nil, httpx.Forbidden() // an action is a person's: the URL is told who pressed it
 			}
 			tid, err := parseID(in.ID, "Ticket")

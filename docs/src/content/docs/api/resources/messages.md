@@ -173,7 +173,7 @@ Deleting leaves a marker in the conversation with who deleted it and when. Teamm
 - **Files** of a deleted message open for admins only, through links signed for it while it is deleted; links handed out before stop working.
 - **Purge** (admins, after deleting) removes the text, the subject, the files and the original email for good, for what should never have been written down, with what was made from it: notification previews, the text of Ollie's suggested reply and action card, and the ticket's AI summary. The ticket's subject stays, even when it came from that email: rename the ticket if it must change. Events already delivered to webhooks and copies posted to Slack, Discord or Telegram are not recalled. A purge cannot be undone and is recorded in the audit log.
 
-These routes are for teammates signed in to the app: an API key gets `403`. Deleting returns `204` and publishes `message.updated` with the marker, never the text; replaying events (`GET /v1/events`) shows earlier events about it as the marker too.
+These routes are for teammates signed in to the app: an API key or a connected AI client gets `403`. Deleting returns `204` and publishes `message.updated` with the marker, never the text; replaying events (`GET /v1/events`) shows earlier events about it as the marker too.
 
 
 ## Side conversations

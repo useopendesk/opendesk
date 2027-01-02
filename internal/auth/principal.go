@@ -120,6 +120,11 @@ type Principal struct {
 
 func (p *Principal) HasScope(s string) bool { return slices.Contains(p.Scopes, s) }
 
+// Person reports a member signed in as themselves: neither an API key nor an AI client
+// connected as them (GrantID). A route that is a person's own refuses both alike
+// (contracts/agent.md "OAuth").
+func (p *Principal) Person() bool { return p.Kind == KindUser && p.GrantID == uuid.Nil }
+
 // ActorUserID returns the user id for attribution, or nil for non-users.
 func (p *Principal) ActorUserID() *uuid.UUID {
 	if p.Kind == KindUser {

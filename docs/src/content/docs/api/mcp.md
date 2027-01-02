@@ -43,6 +43,7 @@ What it can do:
 - The app gets the access you approve, never more than your role allows: viewers read only; agents and up can also reply, update tickets and contacts, and draft articles. If your role changes, the connection follows at once.
 - In [Mail](/guides/collab/), it works only in the accounts you tick: it reads them, saves drafts, archives and moves mail, and [sends a draft after you say yes](#send-a-draft). Tick none and it gets no mail.
 - It never gets settings writes, and it can't reach your account (password, sessions, two-factor).
+- Some things stay yours to do in the app: sending one message to many customers, your own reply drafts and scheduled replies, deleting, restoring or purging messages, and the buttons of a ticket panel.
 - Everything it does shows up in opendesk as done by you.
 
 **Settings → AI clients** shows the mail accounts you picked. To change them, connect the app again. Disconnect it any time there. Admins see every member's connections and can disconnect any of them. Removing a member from the workspace, or changing or resetting your password, disconnects their clients too.

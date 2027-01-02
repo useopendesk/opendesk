@@ -191,7 +191,7 @@ func registerReplyDrafts(d *deps.Deps, api huma.API) {
 		if err != nil {
 			return nil, httpx.Wrap(err)
 		}
-		if p.ActorUserID() == nil {
+		if !p.Person() {
 			return nil, httpx.E(http.StatusForbidden, "forbidden", "A reply draft belongs to a signed-in member.")
 		}
 		return p, nil

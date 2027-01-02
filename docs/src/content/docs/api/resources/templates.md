@@ -120,7 +120,7 @@ type TemplatePreview = { subject: string; html: string; text: string; problems: 
 
 `html` is the whole email as the customer would see it: a signature or auto-reply inside its brand's layout, a layout or satisfaction email around sample content. Values come from `ticket_id` (a ticket you can see) or sample data, with you as the agent. Problems are returned, not refused, so an editor can show them as you type.
 
-`POST /v1/templates/test` takes the same body and sends the rendered email to your own login address, with `[Test]` before the subject. It needs a user, not an API key, and allows 10 an hour per user (`429` after that).
+`POST /v1/templates/test` takes the same body and sends the rendered email to your own login address, with `[Test]` before the subject. It needs a signed-in member, not an API key or a connected AI client, and allows 10 an hour per user (`429` after that).
 
 ## Ticket values
 

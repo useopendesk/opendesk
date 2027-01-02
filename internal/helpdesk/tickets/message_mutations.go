@@ -248,7 +248,7 @@ func registerMessageMutations(d *deps.Deps, api huma.API, tags []string) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			if p.Kind != auth.KindUser {
+			if !p.Person() {
 				return nil, httpx.Forbidden()
 			}
 			mid, err := hd.ParseID(in.MessageID, "Message")
@@ -322,7 +322,7 @@ func registerPurge(d *deps.Deps, api huma.API, tags []string) {
 			if err != nil {
 				return nil, httpx.Wrap(err)
 			}
-			if p.Kind != auth.KindUser {
+			if !p.Person() {
 				return nil, httpx.Forbidden()
 			}
 			mid, err := hd.ParseID(in.MessageID, "Message")
@@ -529,7 +529,7 @@ func messageDeleteRule(ctx context.Context, tx pgx.Tx, wid, uid uuid.UUID) (stri
 // their own internal notes, "all" any agent's notes and replies, "off" none. Never a
 // customer's, a bot's or an automation's message.
 func mayDelete(p *auth.Principal, rule string, t messageMutationTarget) bool {
-	if p.Kind != auth.KindUser {
+	if !p.Person() {
 		return false
 	}
 	if p.Role.AtLeast(auth.RoleAdmin) {

@@ -97,7 +97,7 @@ func registerScheduledReplies(d *deps.Deps, api huma.API) {
 		if err != nil {
 			return nil, httpx.Wrap(err)
 		}
-		if p.ActorUserID() == nil || p.Assistant {
+		if !p.Person() || p.Assistant {
 			return nil, httpx.E(http.StatusForbidden, "forbidden", "A scheduled reply belongs to a signed-in member.")
 		}
 		return p, nil
