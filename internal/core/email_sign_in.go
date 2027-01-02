@@ -244,12 +244,12 @@ type codeRow struct {
 	Attempts int
 }
 
-// checkCode judges one guess. A wrong one is counted in table, and the caller must commit it.
-func (s *svc) checkCode(ctx context.Context, tx pgx.Tx, table string, r codeRow, code string) (bool, error) {
+// checkCode judges one guess. A wrong one is counted, and the caller must commit it.
+func (s *svc) checkCode(ctx context.Context, tx pgx.Tx, r codeRow, code string) (bool, error) {
 	if r.Hash != nil && subtle.ConstantTimeCompare(r.Hash, s.codeHash(r.ID, code)) == 1 {
 		return true, nil
 	}
-	_, err := tx.Exec(ctx, `UPDATE `+pgx.Identifier{table}.Sanitize()+` SET attempts = attempts + 1 WHERE id = $1`, r.ID)
+	_, err := tx.Exec(ctx, `UPDATE email_sign_ins SET attempts = attempts + 1 WHERE id = $1`, r.ID)
 	return false, err
 }
 
@@ -282,7 +282,7 @@ func (s *svc) verifyEmailCode(ctx context.Context, in *emailCodeVerifyBody) (*au
 			return err
 		}
 		if in.Link == "" {
-			ok, err := s.checkCode(ctx, tx, "email_sign_ins", r, in.Code)
+			ok, err := s.checkCode(ctx, tx, r, in.Code)
 			if err != nil {
 				return err
 			}

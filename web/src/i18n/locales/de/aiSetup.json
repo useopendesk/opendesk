@@ -208,7 +208,6 @@
     "compare": "Dein Agent sollte diesen Code anzeigen",
     "warnTitle": "Hast du das angefordert?",
     "warnBody": "Stimme nur zu, wenn du das mit deinem eigenen Agenten gestartet hast und die Codes übereinstimmen. Jeder kann seinen Agenten beliebig nennen.",
-    "otherEmail": "Dein Agent hat {{asked}} erhalten, du bist aber als {{email}} angemeldet.",
     "keyNote": "Der Schlüssel gilt ein Jahr und nur in diesem Workspace. Du kannst ihn jederzeit unter Einstellungen, API-Schlüssel widerrufen.",
     "needsAdmin": "Nur ein Admin kann einem Agenten zustimmen. Bitte einen Admin von {{name}}, diese Seite zu öffnen.",
     "enterTitle": "Agenten verbinden",

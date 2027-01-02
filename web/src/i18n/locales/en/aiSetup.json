@@ -176,7 +176,6 @@
     "compare": "Your agent should show this code",
     "warnTitle": "Did you ask for this?",
     "warnBody": "Approve only if you started this with your own agent and the codes match. Anyone can name their agent anything.",
-    "otherEmail": "Your agent was given {{asked}}, but you are signed in as {{email}}.",
     "keyNote": "The key works for a year and only in this workspace. You can revoke it any time in Settings, API keys.",
     "needsAdmin": "Only an admin can approve an agent. Ask an admin of {{name}} to open this page.",
     "enterTitle": "Connect an agent",

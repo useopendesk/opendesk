@@ -208,7 +208,6 @@
     "compare": "Tu agente debería mostrar este código",
     "warnTitle": "¿Lo pediste tú?",
     "warnBody": "Aprueba solo si lo iniciaste con tu propio agente y los códigos coinciden. Cualquiera puede poner cualquier nombre a su agente.",
-    "otherEmail": "Tu agente recibió {{asked}}, pero tu sesión es de {{email}}.",
     "keyNote": "La clave funciona durante un año y solo en este espacio de trabajo. Puedes revocarla cuando quieras en Ajustes, Claves de API.",
     "needsAdmin": "Solo un administrador puede aprobar un agente. Pide a un administrador de {{name}} que abra esta página.",
     "enterTitle": "Conectar un agente",

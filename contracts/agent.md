@@ -1002,31 +1002,31 @@ and points at `GET /auth.md` on the API host, the instance's own guide for agent
 
 | method | path | body → response |
 | --- | --- | --- |
-| POST | `/v1/auth/agent/start` | `{client_name, email?, workspace_name?, scopes?}` → `{device_code, user_code, verification_uri, verification_uri_complete, code_emailed, scopes, expires_in, interval}` |
-| POST | `/v1/auth/agent/verify` | `{device_code, code, name?}` → `AgentAccess` |
+| POST | `/v1/auth/agent/start` | `{client_name, workspace_name?, scopes?}` → `{device_code, user_code, verification_uri, verification_uri_complete, message, code_emailed: false, scopes, expires_in, interval}` |
 | POST | `/v1/auth/agent/poll` | `{device_code}` → `AgentAccess` |
-| POST | `/v1/agent-requests/lookup` | `{code}` → `{user_code, client_name, email, ip, scopes, workspaces: [{id, name, role, can_approve, mail_accounts}], expires_at}` |
+| POST | `/v1/agent-requests/lookup` | `{code}` → `{user_code, client_name, workspace_name, ip, scopes, workspaces: [{id, name, role, can_approve, mail_accounts}], expires_at}` |
 | POST | `/v1/agent-requests/approve` | `{code, mail_account_ids?}` with `OD-Workspace` → 204 |
 | POST | `/v1/agent-requests/deny` | `{code}` → 204 |
 
 `AgentAccess = {status: "pending"|"approved"|"denied", api_key?, scopes?, expires_at?, workspace?: {id, name},
 email?, mcp_url?, api_url?, app_url?}`; `api_key` is in it once.
 
-- **Every way to a key goes through a person.** The start has no human check, because the caller is
-  not a human. It is limited instead: 20 an hour per IP, 5 a day per address, 300 an hour for the
-  instance. It answers the same for every address.
-- **A code opens a new account only.** `verify` takes the 6-digit code emailed to a new address and
-  opens the account, its workspace and the key, with at most the scopes OAuth grants by default and no mail, as a new
-  account has none to pick. An
-  address that has an account gets the approval link by email, never a code, and `verify` answers
-  `409 agent_approval_required`.
+- **The way to a key is a link.** The start emails nobody and asks for no address. The agent gives its
+  person `verification_uri_complete`, and they sign in or sign up and approve there. The start has no
+  human check, because the caller is not a human; it is limited to 20 an hour per IP.
+- **A new person** signs up from the link and lands back on it. They create a workspace there first,
+  with the agent's `workspace_name` filled in for them to keep or change, then approve. With sign-up
+  off, they need an invitation.
+- **Agents that follow an earlier copy of the guide** still end at the link. `email` in the start is
+  ignored, `code_emailed` is always `false`, and `message` says what to do. `POST /v1/auth/agent/verify`
+  always answers `409 agent_approval_required`, whatever it is sent: give the person the link and poll.
 - **An approval is an admin's.** `verification_uri_complete` is `APP_URL/connect?code=<user_code>`: the
   page shows the agent's name, where the request came from, the code to compare and the scopes.
   Approving takes the same as creating a key (admin of the workspace, `403 mfa_required`,
   `403 reauth_required`), and the approver has to be an admin still when the agent collects the key.
 - Mail scopes are for the accounts the approver picks ("Mail while connecting"). `collab:notes` is refused: `collab:draft` covers notes.
 - A request lasts 10 minutes and is answered once; after that, `410 request_expired`. `device_code` is
-  stored hashed. Limits per IP and hour: `verify` 60; `poll` 120 a minute; `lookup` 60 an hour per user.
+  stored hashed. Limits: `poll` 120 a minute per IP; `lookup` 60 an hour per user.
 - The key is a normal API key that ends after 365 days, listed and deleted in Settings > API keys.
   Audit `agent.approved`, and `api_key.created` with `agent: true`.
 

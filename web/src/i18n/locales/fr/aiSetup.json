@@ -208,7 +208,6 @@
     "compare": "Votre agent doit afficher ce code",
     "warnTitle": "Est-ce vous qui l’avez demandé ?",
     "warnBody": "Approuvez uniquement si vous avez lancé cette demande avec votre propre agent et que les codes sont identiques. N’importe qui peut donner n’importe quel nom à son agent.",
-    "otherEmail": "Votre agent a reçu {{asked}}, mais vous êtes connecté en tant que {{email}}.",
     "keyNote": "La clé fonctionne pendant un an et uniquement dans cet espace de travail. Vous pouvez la révoquer à tout moment dans Paramètres, Clés API.",
     "needsAdmin": "Seul un administrateur peut approuver un agent. Demandez à un administrateur de {{name}} d’ouvrir cette page.",
     "enterTitle": "Connecter un agent",

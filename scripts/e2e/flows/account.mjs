@@ -1,7 +1,7 @@
 // Account: register, verify, onboarding (workspace + forwarding mailbox),
 // log out, log in, refresh rotation on reload, TOTP setup and MFA login. Beside it:
-// signing up with an emailed code, logging in with the emailed link, and an AI agent
-// opening an account with the code its person reads to it.
+// signing up with an emailed code, logging in with the emailed link, and a new person
+// signing up through the link their AI agent gave them, then approving it.
 
 import { PASSWORD, api, assert, cfg, mailCode, mailLink, newPage, shot, totp, uid, until } from "../lib.mjs";
 
@@ -154,14 +154,35 @@ export async function run(t) {
     await otherCtx.close();
   });
 
-  await t.step("an agent opens an account with the code its person reads out", async () => {
+  await t.step("a new person signs up through their agent's link and approves it", async () => {
     const address = `agent-setup-${uid()}@example.com`;
     const guide = await api("GET", "/auth.md");
     assert(guide.status === 200 && guide.text.includes("/v1/auth/agent/start"), "the guide for agents is served");
-    const started = await api("POST", "/v1/auth/agent/start", { body: { client_name: "E2E agent", email: address, workspace_name: "Agent made" } });
-    assert(started.status === 200 && started.json.code_emailed, `start answered ${started.status}`);
-    const done = await api("POST", "/v1/auth/agent/verify", { body: { device_code: started.json.device_code, code: await mailCode(address), name: "Avery Agent" } });
-    assert(done.status === 200 && done.json.api_key, `verify answered ${done.status}`);
+    const started = await api("POST", "/v1/auth/agent/start", { body: { client_name: "E2E agent", workspace_name: "Agent made" } });
+    assert(started.status === 200, `start answered ${started.status}`);
+
+    const { page: person, ctx: personCtx, problems: personProblems } = await newPage("agent approval");
+    t.problems.push(personProblems);
+    await person.goto(`${cfg.app}/connect?code=${started.json.user_code}`);
+    await person.getByRole("link", { name: /create an account/i }).click();
+    await person.getByRole("button", { name: /continue with email/i }).click();
+    await person.getByLabel("Email").fill(address);
+    await person.getByRole("button", { name: "Continue", exact: true }).click();
+    await person.getByLabel("6-digit code").fill(await mailCode(address));
+    await person.getByLabel("Name").fill("Avery Agent");
+    await person.getByRole("button", { name: /create account/i }).click();
+    await person.waitForURL(/\/connect\?code=/);
+    const workspace = person.getByLabel("Workspace name");
+    await workspace.waitFor();
+    assert((await workspace.inputValue()) === "Agent made", "the agent's workspace name is filled in");
+    await person.getByRole("button", { name: "Continue", exact: true }).click();
+    await person.getByText(started.json.user_code).waitFor();
+    await person.getByRole("button", { name: "Approve", exact: true }).click();
+    await person.getByText("E2E agent is connected").waitFor();
+    await personCtx.close();
+
+    const done = await api("POST", "/v1/auth/agent/poll", { body: { device_code: started.json.device_code } });
+    assert(done.status === 200 && done.json.api_key, `poll answered ${done.status}`);
     const ws = await api("GET", "/v1/workspace", { token: done.json.api_key });
     assert(ws.status === 200 && ws.json.name === "Agent made", `the key reads its workspace: ${ws.status}`);
   });

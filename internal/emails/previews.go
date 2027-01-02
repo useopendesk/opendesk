@@ -79,8 +79,6 @@ func Previews(s Site, now time.Time) []Preview {
 		{Name: "account-email-change-requested", Title: "Sign-in email about to change", Mail: EmailChangeRequested(s, "maya@margin.app", false)},
 		{Name: "account-email-changed", Title: "Sign-in email changed", Mail: EmailChanged(s, "maya@margin.app")},
 		{Name: "account-sign-in-code", Title: "Sign-in code", Mail: SignInCode(s, "482913", s.App("/auth/email")+"#sample")},
-		{Name: "account-agent-code", Title: "Code for an AI agent", Mail: AgentCode(s, "Claude Code", "482913", s.App("/connect", "code", "K4TM-9RQD"))},
-		{Name: "account-agent-approval", Title: "Approve an AI agent", Mail: AgentApproval(s, "Claude Code", "K4TM-9RQD", s.App("/connect", "code", "K4TM-9RQD"))},
 		{Name: "account-reset-password", Title: "Reset your password", Mail: ResetPassword(s, s.App("/reset", "token", "sample"))},
 		{Name: "account-invitation", Title: "Invitation to a workspace", Mail: Invitation(s, Invite{Inviter: "Maya Chen", Workspace: ws, Role: "agent", Link: s.App("/invite", "token", "sample")})},
 		{Name: "account-2fa-disabled", Title: "Two-factor authentication turned off", Mail: TwoFactorDisabled(s)},

@@ -25,7 +25,7 @@ The server speaks MCP over Streamable HTTP. Each request stands alone, so there 
 
 Click **Connect an agent** at the top of opendesk, copy the prompt and paste it into Claude Code, Codex, Cursor or any other agent. It adds the MCP server, opens the sign-in page for you to approve, then tells you how many tickets are waiting. The prompt holds no key, so it is safe to paste.
 
-No account yet? The sign-in page has a prompt too. Your agent asks for your email address, you read it the 6-digit code you are emailed, and it opens your account and workspace. If the address already has an account, you get a link instead, and a workspace admin approves the agent there and ticks any mail accounts it may work in.
+No account yet? The sign-in page has a prompt too. Your agent gives you a link. Open it, sign up or sign in, and approve the agent there. In an existing workspace an admin approves, and ticks any mail accounts it may work in.
 
 Agents follow the guide at `https://api.opendesk.sh/auth.md` (self-hosted: `https://<your-domain>/auth.md`). A key made this way works for a year. Delete it in **Settings → API keys** to cut the agent off at once.
 

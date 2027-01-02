@@ -103,7 +103,7 @@ function EnterCode() {
 function FirstWorkspace({ req, onCreated }: { req: AgentRequest; onCreated: () => void }) {
   const { t: a } = useTranslation("auth");
   const { t } = useTranslation("aiSetup");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(req.workspace_name ?? "");
   const [missing, setMissing] = useState(false);
   const create = useMutation({
     mutationFn: () => api.workspaces.create(name.trim()),
@@ -145,7 +145,6 @@ export function ApproveAgent({ req }: { req: AgentRequest }) {
   const { t } = useTranslation("aiSetup");
   const qc = useQueryClient();
   const current = useSession((s) => s.workspaceId);
-  const email = useSession((s) => s.user?.email ?? "");
   const mine = req.workspaces.filter((w) => w.can_approve);
   const [wid, setWid] = useState(() => mine.find((w) => w.id === current)?.id ?? mine[0]?.id);
   const name = req.client_name;
@@ -183,7 +182,6 @@ export function ApproveAgent({ req }: { req: AgentRequest }) {
         </p>
       </div>
       <ConsentWarning title={t("connect.warnTitle")}>{t("connect.warnBody")}</ConsentWarning>
-      {req.email && email && req.email.toLowerCase() !== email.toLowerCase() && <Notice tone="info">{t("connect.otherEmail", { asked: req.email, email })}</Notice>}
       {mine.length ? (
         <>
           <WorkspacePicker value={wid} workspaces={mine} onChange={setWid} />

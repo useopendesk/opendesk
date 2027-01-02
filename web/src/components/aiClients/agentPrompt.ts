@@ -1,6 +1,6 @@
 // The prompts people paste into Claude Code, Codex, Cursor or any other agent. Neither
 // carries a secret: the first signs in through the browser, the second ends in an
-// approval or a code read out by the person. They are written for agents, in English.
+// approval there. They are written for agents, in English.
 
 import { config } from "@/lib/config";
 
@@ -36,12 +36,12 @@ export function connectPrompt({ url, workspace }: { url: string; workspace: stri
   ].join("\n");
 }
 
-/** For someone signed out: the agent reads the instance's own guide and opens the account with them. */
+/** For someone signed out: the agent reads the instance's own guide and gives them a link to sign up and approve it. */
 export function signUpPrompt(): string {
   return [
     `Set me up on opendesk, a helpdesk for shared email inboxes, live chat and a help center.`,
     "",
-    `Read ${apiOrigin()}/auth.md and follow it. Ask me for my email address first, and never for a password. I will read you the code I get by email, or approve you in my browser.`,
+    `Read ${apiOrigin()}/auth.md and follow it. Give me the link it gets you: I will sign in or sign up there and approve you. Never ask me for a password or a code.`,
     "",
     "When you are connected, tell me which workspace you are in and what to do next.",
   ].join("\n");

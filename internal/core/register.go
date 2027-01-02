@@ -60,7 +60,7 @@ func RegisterWorkers(d *deps.Deps, w *river.Workers) {
 	river.AddWorker(w, &systemEmailWorker{s: s})
 	river.AddWorker(w, &forgotWorker{s: s})
 	river.AddWorker(w, &emailCodeWorker{s: s})
-	river.AddWorker(w, &agentCodeWorker{s: s})
+	river.AddWorker(w, &agentCodeWorker{})
 	river.AddWorker(w, &dispatchWorker{s: s})
 	river.AddWorker(w, &deliverWorker{s: s})
 	river.AddWorker(w, &automationWebhookWorker{s: s})

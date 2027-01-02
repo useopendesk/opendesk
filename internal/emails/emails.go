@@ -282,46 +282,6 @@ func SignInCode(s Site, code, link string) mailer.Mail {
 	})
 }
 
-// AgentCode carries the code someone reads to their AI agent to open a new account.
-func AgentCode(s Site, client, code, link string) mailer.Mail {
-	opens := "Sharing the code opens your account and a workspace, and lets the agent work with its tickets, contacts and articles."
-	if s.Contact != "" { // opendesk Cloud; a self-hosted instance has its operator's terms
-		opens += " By sharing it you agree to the terms at " + strings.TrimRight(s.SiteURL, "/") + "/terms."
-	}
-	return s.build(mailer.Email{
-		Subject:   code + " is the opendesk code for your agent",
-		Preheader: "Read it to your agent to open your account. It works for 10 minutes.",
-		Heading:   "Set up opendesk with your agent",
-		Intro:     []string{"An AI agent that calls itself " + client + " asked to open an opendesk account for this address. If you asked it to, read it this code."},
-		Code:      code,
-		Outro: []string{opens,
-			"Already use opendesk with another address? Approve the agent there instead: " + link,
-			"The code works for 10 minutes and only once."},
-		Footer: mailer.Footer{
-			Reason:  "You get this email because an AI agent entered this address to set up opendesk. If you did not ask for that, ignore it and nothing happens.",
-			Contact: s.Contact,
-		},
-	})
-}
-
-// AgentApproval asks the owner of an existing account to approve their agent in the app: a
-// code alone never opens an account that already exists.
-func AgentApproval(s Site, client, userCode, link string) mailer.Mail {
-	return s.build(mailer.Email{
-		Subject:   "Approve an AI agent on opendesk",
-		Preheader: "An agent asked to connect to your account. Check it and approve it in opendesk.",
-		Heading:   "An agent wants to connect",
-		Intro:     []string{"An AI agent that calls itself " + client + " asked to connect to your opendesk account. If you asked it to, check the request and approve it."},
-		Facts:     []mailer.Fact{{Label: "Agent", Value: client}, {Label: "Code it shows", Value: userCode}},
-		Button:    &mailer.Button{Label: "Review the request", URL: link},
-		Outro:     []string{"The request works for 10 minutes. Nothing is connected until you approve it."},
-		Footer: mailer.Footer{
-			Reason:  "You get this email because an AI agent entered this address to connect to opendesk. If you did not ask for that, ignore it and nothing happens.",
-			Contact: s.Contact,
-		},
-	})
-}
-
 // SignupAttempt tells the owner of an address that someone tried to create an account
 // with it, so a probe for who has an account does not go unnoticed.
 func SignupAttempt(s Site) mailer.Mail {

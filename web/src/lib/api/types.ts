@@ -1963,8 +1963,8 @@ export type EmailCodeResponse = LoginResponse | SignupRequired;
 export type AgentRequest = {
   user_code: string;
   client_name: string;
-  /** The address the agent was given, or "". */
-  email: string;
+  /** The name the agent suggests for a first workspace. Servers before it leave it out. */
+  workspace_name?: string;
   ip: string;
   scopes: string[];
   workspaces: { id: string; name: string; role: Role; can_approve: boolean; mail_accounts: ConnectableMailAccount[] }[];

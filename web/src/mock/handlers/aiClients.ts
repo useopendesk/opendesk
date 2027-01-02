@@ -7,7 +7,7 @@
 
 import type { AgentRequest, AgentSetup, AgentSetupStep, AIClientConnection, AIClientServer, AIClientTool, ConnectableMailAccount, OAuthRequest, Role } from "@/lib/api/types";
 import { aiKeyOf } from "../aiKey";
-import { db, me, userRef, type WsData } from "../db";
+import { db, userRef, type WsData } from "../db";
 import { HttpError, del, forbidden, get, invalid, notFound, post, respond, s, type Ctx } from "../router";
 import { isRecord, nowIso, uuid } from "../util";
 import { connectableMailAccounts } from "./collab";
@@ -276,7 +276,7 @@ export function registerAiClients() {
       .map((ws) => ({ ws, role: roleIn(ws) }))
       .filter((x): x is { ws: WsData; role: Role } => x.role !== null)
       .map(({ ws, role }) => ({ id: ws.workspace.id, name: ws.workspace.name, role, can_approve: role === "owner" || role === "admin", mail_accounts: role === "owner" || role === "admin" ? connectableMailAccounts(ws) : [] }));
-    const out: AgentRequest = { user_code: code, client_name: "Claude Code", email: me().email, ip: "84.152.33.17", scopes: [...OAUTH_SCOPES], workspaces, expires_at: r.expires_at };
+    const out: AgentRequest = { user_code: code, client_name: "Claude Code", workspace_name: "", ip: "84.152.33.17", scopes: [...OAUTH_SCOPES], workspaces, expires_at: r.expires_at };
     return respond(200, out);
   });
   post("/v1/agent-requests/approve", (ctx) => {

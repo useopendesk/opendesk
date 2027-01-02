@@ -16,8 +16,7 @@ These endpoints act on the signed-in user, not a workspace, so they do not take 
 | `POST` | `/v1/auth/email-code/start` | `{email, redirect_to?, turnstile_token?}` → `{session, expires_in}`. Emails a 6-digit code and a link |
 | `POST` | `/v1/auth/email-code/verify` | `{session, code}` or `{link}` → access token, `mfa_required`, or `signup_required` with a `signup_token` for a new address |
 | `POST` | `/v1/auth/email-code/register` | `{signup_token, name}` → access token |
-| `POST` | `/v1/auth/agent/start` | `{client_name, email?, workspace_name?, scopes?}`: an AI agent asks for an API key. See [Copy a prompt for your agent](/api/mcp/#copy-a-prompt-for-your-agent) |
-| `POST` | `/v1/auth/agent/verify` | `{device_code, code, name?}` → a new account's API key |
+| `POST` | `/v1/auth/agent/start` | `{client_name, workspace_name?, scopes?}` → `{device_code, user_code, verification_uri_complete, ...}`: an AI agent asks for an API key and gives its person the link. See [Copy a prompt for your agent](/api/mcp/#copy-a-prompt-for-your-agent) |
 | `POST` | `/v1/auth/agent/poll` | `{device_code}` → `pending`, `denied`, or `approved` with the API key |
 | `POST` | `/v1/auth/refresh` | `{user_id?}` + the account's refresh cookie → new access token, rotates that account's refresh token |
 | `POST` | `/v1/auth/accounts` | The accounts this browser is signed in to, with their workspaces. Rotates nothing |

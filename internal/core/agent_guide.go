@@ -19,8 +19,8 @@ var agentGuideTmpl = template.Must(template.New("auth.md").Parse(agentGuideText)
 func (s *svc) agentGuide(w http.ResponseWriter, _ *http.Request) {
 	c := s.d.Cfg
 	var b bytes.Buffer
-	err := agentGuideTmpl.Execute(&b, map[string]any{"API": c.APIURL, "App": c.AppURL, "Site": c.SiteURL, "Cloud": c.BillingEnabled(),
-		"Mail": c.EmailSignIn, "Signup": c.SignupEnabled, "Scopes": oauthgrant.Scopes, "AllScopes": agentScopes()})
+	err := agentGuideTmpl.Execute(&b, map[string]any{"API": c.APIURL, "App": c.AppURL,
+		"Signup": c.SignupEnabled, "Scopes": oauthgrant.Scopes, "AllScopes": agentScopes()})
 	if err != nil {
 		s.d.Log.Error("render agent guide", "err", err)
 		http.Error(w, "Something went wrong.", http.StatusInternalServerError)

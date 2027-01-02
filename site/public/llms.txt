@@ -4,7 +4,7 @@
 
 ## For AI agents
 
-- [Set up opendesk for someone](https://opendesk.sh/auth.md): open an account or connect to one. All you need is the person's email address, never a password.
+- [Set up opendesk for someone](https://opendesk.sh/auth.md): give the person a link, where they sign in or sign up and approve you. Never ask for a password or a code.
 - MCP server: `https://api.opendesk.sh/mcp` (Streamable HTTP, OAuth or an API key)
 - [MCP server and its tools](https://docs.opendesk.sh/api/mcp/)
 - [API reference](https://docs.opendesk.sh/api/)

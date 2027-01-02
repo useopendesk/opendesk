@@ -208,7 +208,6 @@
     "compare": "Váš agent by měl zobrazovat tento kód",
     "warnTitle": "Požádali jste o to?",
     "warnBody": "Schvalujte jen tehdy, když jste požadavek spustili vlastním agentem a kódy se shodují. Svého agenta si může kdokoli pojmenovat jakkoli.",
-    "otherEmail": "Agent dostal adresu {{asked}}, ale jste přihlášeni jako {{email}}.",
     "keyNote": "Klíč platí rok a jen v tomto workspace. Kdykoli ho můžete zrušit v části Nastavení, Klíče API.",
     "needsAdmin": "Agenta může schválit jen administrátor. Požádejte administrátora {{name}}, aby otevřel tuto stránku.",
     "enterTitle": "Připojit agenta",

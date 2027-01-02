@@ -232,7 +232,8 @@ function Steps({ cfg, mode, title, subtitle, next, email: given, emailLocked, oa
           {codes && passwords && (step.kind === "email" ? swap({ kind: "password" }, a("flow.usePassword")) : swap({ kind: "email" }, a("flow.useCode")))}
         </div>
       )}
-      {step.kind === "choices" && <AgentSignUp />}
+      {/* Someone sent here by their agent has the prompt already. */}
+      {step.kind === "choices" && !next?.startsWith("/connect") && <AgentSignUp />}
       {mode === "register" && step.kind !== "password" && <Terms className="mt-6" />}
       {footer}
     </div>
