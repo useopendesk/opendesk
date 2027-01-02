@@ -437,9 +437,11 @@ in the fragment so it reaches no server log) for any browser. Either one spends 
 - An account with two-factor authentication still asks for its second factor (`mfa_required`).
 - An address without an account gets a `signup_token` (30 minutes, single use), and `register` with
   a name opens the account. With signup off, only an address with an open invitation gets one.
-- An account whose address was never confirmed belongs to whoever proves the address: its password,
-  passkeys, second factor, sessions and OAuth grants are removed, the address gets a security email
-  and the audit log an `email.claimed` entry.
+- An account whose address was never confirmed belongs to whoever proves the address, by an emailed code
+  or link, a password reset or a sign-in provider that verified it: its password, passkeys, second factor,
+  sessions and OAuth grants are removed, the address gets a security email and the audit log an
+  `email.claimed` entry. A password reset then sets the new password. A confirmed account keeps its passkeys
+  and second factor over a reset, and the reset's security email names the passkeys that still sign in.
 - On by default wherever platform mail is delivered; `EMAIL_SIGN_IN=false` switches it off.
 
 #### Sign in with Apple

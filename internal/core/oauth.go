@@ -573,7 +573,7 @@ func (s *svc) oauthFormPost(w http.ResponseWriter, r *http.Request) {
 // A code for a native flow carries its PKCE challenge, which exchange then requires.
 func (s *svc) resolveIdentity(ctx context.Context, id *fedIdentity, redirectTo, codeChallenge string, ri reqInfo) (string, string) {
 	var code, errCode string
-	var newUser uuid.UUID
+	var newUser, claimed uuid.UUID
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		data := map[string]string{"kind": "login", "method": id.Provider, "rt": redirectTo}
 		if codeChallenge != "" {
@@ -599,8 +599,9 @@ func (s *svc) resolveIdentity(ctx context.Context, id *fedIdentity, redirectTo, 
 			errCode = "email_unverified"
 			return nil
 		}
-		var hasPassword bool
-		err = tx.QueryRow(ctx, `SELECT id, `+auth.PasswordHashSQL+` IS NOT NULL FROM users WHERE email = $1`, id.Email).Scan(&uid, &hasPassword)
+		var hasPassword, verified bool
+		err = tx.QueryRow(ctx, `SELECT id, `+auth.PasswordHashSQL+` IS NOT NULL, email_verified_at IS NOT NULL FROM users WHERE email = $1 FOR UPDATE`, id.Email).
+			Scan(&uid, &hasPassword, &verified)
 		switch {
 		case err == nil && hasPassword:
 			data["kind"] = "link"
@@ -614,8 +615,11 @@ func (s *svc) resolveIdentity(ctx context.Context, id *fedIdentity, redirectTo, 
 			return err
 		case err == nil:
 			// A passwordless account whose address the provider verified.
-			if _, err := tx.Exec(ctx, `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1`, uid); err != nil {
-				return err
+			if !verified {
+				if _, err := s.claimAddress(ctx, tx, uid, ri); err != nil {
+					return err
+				}
+				claimed = uid
 			}
 			if err := s.insertIdentity(ctx, tx, uid, id); err != nil {
 				return err
@@ -664,6 +668,9 @@ func (s *svc) resolveIdentity(ctx context.Context, id *fedIdentity, redirectTo, 
 	}
 	if errCode != "" {
 		s.dropGrant(ctx, id.Grant)
+	}
+	if claimed != uuid.Nil {
+		s.disconnect(claimed, uuid.Nil)
 	}
 	if newUser != uuid.Nil {
 		s.d.Analytics.Capture(newUser.String(), "", "user_signed_up", map[string]any{"method": id.Provider})

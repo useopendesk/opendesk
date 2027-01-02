@@ -314,8 +314,14 @@ func (s *svc) verifyEmailCode(ctx context.Context, in *emailCodeVerifyBody) (*au
 		}
 		if !verified {
 			totp, claimed = false, true
-			if err := s.claimAddress(ctx, tx, uid, ri); err != nil {
+			had, err := s.claimAddress(ctx, tx, uid, ri)
+			if err != nil {
 				return err
+			}
+			if had {
+				if err := s.notifySecurity(ctx, tx, uid, emails.AddressClaimed, ""); err != nil {
+					return err
+				}
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE email_sign_ins SET used_at = now() WHERE id = $1`, r.ID)
@@ -337,16 +343,18 @@ func (s *svc) verifyEmailCode(ctx context.Context, in *emailCodeVerifyBody) (*au
 }
 
 // claimAddress gives an account whose address was never confirmed to the person who just
-// proved they own it: what was set up before then to get in stops working.
-func (s *svc) claimAddress(ctx context.Context, tx pgx.Tx, uid uuid.UUID, ri reqInfo) error {
-	var had bool
+// proved they own it: what was set up before then to get in stops working. Every way of
+// proving an address runs it (an emailed code or link, a password reset, a sign-in provider)
+// and sends its own security email; had reports that there was something to remove. The
+// caller disconnects the user once tx commits.
+func (s *svc) claimAddress(ctx context.Context, tx pgx.Tx, uid uuid.UUID, ri reqInfo) (had bool, err error) {
 	if err := tx.QueryRow(ctx, `SELECT password_hash IS NOT NULL OR totp_enabled OR EXISTS (SELECT 1 FROM passkeys WHERE user_id = $1)
 		FROM users WHERE id = $1`, uid).Scan(&had); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE users SET email_verified_at = now(), password_hash = NULL, password_expires_at = NULL,
 		totp_enabled = false, totp_secret_enc = NULL, updated_at = now() WHERE id = $1`, uid); err != nil {
-		return err
+		return false, err
 	}
 	for _, q := range []string{
 		`DELETE FROM totp_recovery_codes WHERE user_id = $1`,
@@ -354,23 +362,20 @@ func (s *svc) claimAddress(ctx context.Context, tx pgx.Tx, uid uuid.UUID, ri req
 		`UPDATE one_time_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
 	} {
 		if _, err := tx.Exec(ctx, q, uid); err != nil {
-			return err
+			return false, err
 		}
 	}
 	if err := revokeOtherSessions(ctx, tx, uid, uuid.Nil); err != nil {
-		return err
+		return false, err
 	}
 	p := userPrincipal(uid, ri)
 	if _, err := oauthgrant.Revoke(ctx, tx, p, uid, uuid.Nil, uuid.Nil, oauthgrant.ReasonSignedOut); err != nil {
-		return err
+		return false, err
 	}
 	if _, err := auditUser(ctx, tx, p, uid, "email.claimed", nil); err != nil {
-		return err
+		return false, err
 	}
-	if !had {
-		return nil
-	}
-	return s.notifySecurity(ctx, tx, uid, emails.AddressClaimed, "")
+	return had, nil
 }
 
 func (s *svc) registerWithEmail(ctx context.Context, token, rawName string) (*authOut, error) {

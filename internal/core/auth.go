@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -271,6 +272,24 @@ func (s *svc) registerAuth(api huma.API) {
 					return errInvalidToken()
 				}
 				uid = *o.UserID
+				// The link proves the address: one nobody had confirmed is claimed by who resets it.
+				var claim bool
+				err = tx.QueryRow(ctx, `SELECT email = $2 AND email_verified_at IS NULL FROM users WHERE id = $1 FOR UPDATE`, uid, o.Email).Scan(&claim)
+				if db.IsNotFound(err) {
+					return errInvalidToken()
+				}
+				if err != nil {
+					return err
+				}
+				detail := ""
+				if claim {
+					if _, err := s.claimAddress(ctx, tx, uid, ri); err != nil {
+						return err
+					}
+					detail = "It also confirmed this address. Any passkeys and authenticator set before then were removed."
+				} else if detail, err = keptPasskeys(ctx, tx, uid); err != nil {
+					return err
+				}
 				tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2, password_expires_at = NULL, updated_at = now(),
 					email_verified_at = CASE WHEN email = $3 THEN COALESCE(email_verified_at, now()) ELSE email_verified_at END
 					WHERE id = $1`, uid, hash, o.Email)
@@ -293,7 +312,7 @@ func (s *svc) registerAuth(api huma.API) {
 				if _, err := auditUser(ctx, tx, userPrincipal(uid, ri), uid, "password.reset", nil); err != nil {
 					return err
 				}
-				return s.notifySecurity(ctx, tx, uid, emails.PasswordReset, "")
+				return s.notifySecurity(ctx, tx, uid, emails.PasswordReset, detail)
 			})
 			if err != nil {
 				return nil, httpx.Wrap(err)
@@ -363,6 +382,19 @@ func (s *svc) registerAuth(api huma.API) {
 			}
 			return nil, nil
 		})
+}
+
+// keptPasskeys names, for the email about a password reset, the passkeys that still sign in
+// after it, or is empty when there are none.
+func keptPasskeys(ctx context.Context, q db.Querier, uid uuid.UUID) (string, error) {
+	var names []string
+	if err := q.QueryRow(ctx, `SELECT COALESCE(array_agg(name ORDER BY created_at, id), '{}') FROM passkeys WHERE user_id = $1`, uid).Scan(&names); err != nil {
+		return "", err
+	}
+	if len(names) == 0 {
+		return "", nil
+	}
+	return "Passkeys that still sign in: " + strings.Join(names, ", ") + ". Remove any you do not recognize in your security settings.", nil
 }
 
 func (s *svc) handleRegister(ctx context.Context, in *coreRegisterBody) (*authOut, error) {
